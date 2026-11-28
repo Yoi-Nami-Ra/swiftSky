@@ -21,7 +21,7 @@ request each trigger the workflow, which runs on this Mac and passes; a delibera
 the job fail and is then reverted; and the 001 plan and CLAUDE.md no longer say there is no remote or CI.
 
 **Already done before this spec**: the private repository `Yoi-Nami-Ra/swiftSky` exists, it is `origin`
-(reached through the `yoinamira-github` ssh host alias, see CLAUDE.md), and `main` is pushed with its full
+(reached through a local ssh host alias at the time), and `main` is pushed with its full
 history. The ticket's scope items 1 and 2 therefore need no work here, beyond recording that they hold.
 
 > **Amended 2026-11-26 (SKY-102).** The text below records the original design. Today: the job runs on the
