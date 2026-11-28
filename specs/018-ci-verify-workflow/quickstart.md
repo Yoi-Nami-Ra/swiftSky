@@ -1,6 +1,6 @@
 # Quickstart: CI Running the Verification Script
 
-> **Amended 2026-11-26 (SKY-102)**: see the note at the top of [spec.md](./spec.md); `.github/CI.md` describes CI today. The runner steps (D1, D6) and the self-hosted expectations are **superseded**: **never attach a self-hosted runner.**
+> **Amended 2026-11-26 (SKY-102)**: see the note at the top of [spec.md](./spec.md); `.github/CI.md` describes CI today. The runner steps (D1, D6) and the self-hosted expectations are **superseded**, and so are L2's expected shape (today `verify.yml` has three triggers, `runs-on: xcode-27` and three steps) and the statement below that no agent pushes or changes GitHub settings (an agent may, with the developer's explicit go-ahead): **never attach a self-hosted runner.**
 
 **Feature**: 018-ci-verify-workflow
 

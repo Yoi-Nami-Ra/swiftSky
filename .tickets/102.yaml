@@ -29,6 +29,12 @@ description: |
 
   Done when (added): every new check has passed once on GitHub, and the
   repository settings are on.
+
+  From the PR #13 review (2026-11-27): the ruleset on `main` requires a pull
+  request but no checks, so constitution Principle II ("MUST gate merges") is
+  still met only by hand. The ruleset must also get the required status checks
+  and the code scanning results rule for CodeQL listed in `.github/CI.md`. This
+  ticket is not done until it has them.
 platform: macos
 status: in-progress
 phase: Backlog

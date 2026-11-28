@@ -264,13 +264,15 @@ artifacts, keep them consistent with these templates.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there
   first; 30-minute limit). `codeql.yml` scans `actions`, `c-cpp` and `swift`; the `c-cpp` and Swift jobs
-  build the macOS app (not iOS) on `macos-26` with Xcode 26.5 because CodeQL supports Swift up to 6.3.
+  build the macOS app (not iOS, not the tests) on `macos-26` with Xcode 26.5 because CodeQL supports
+  Swift up to 6.3, so macOS app code must compile with both Xcode 26.5 and Xcode 27.
   Both workflows run on pushes to `main`, pull requests against `main` and by hand, and CodeQL also weekly.
   `dependency-review.yml` runs on those pull requests, and `dependabot.yml` updates the actions weekly.
   **Merge rule**: merge a pull request only when its checks passed for its current head; it is kept by
-  hand (no branch protection or ruleset is set up). **Never attach a self-hosted runner**: the repository
-  is public and these workflows run on fork pull requests. Pushing and any GitHub setting need the
-  developer's explicit go-ahead. `actionlint` checks the workflows locally.
+  hand. The ruleset on `main` requires a pull request for every change (ticket-only commits too) and
+  blocks force pushes and deletion, but requires no checks (`CI.md`). **Never attach a self-hosted
+  runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
+  GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
   simulator with `--no-ship --no-debug-overlay`, attaches lldb and counts Metal calls over 10 s (presents,
   draws, pipeline bindings, `setViewport:`, pipeline-state and buffer creation), then samples the bound

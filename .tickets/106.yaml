@@ -1,0 +1,41 @@
+id: 106
+title: "Show that verify turns red on a failing change"
+type: task
+description: |
+  Follow-up from the review of PR #13 (SKY-102; merged 2026-11-27 as a8d3a09,
+  reviewed head 3aea6d5).
+
+  specs/018-ci-verify-workflow FR-013 and SC-004 ask for a deliberately
+  failing change to make the job fail, on a throwaway pull request. It has not
+  been recorded as done: T008–T010 in that spec's tasks.md are unchecked,
+  although SKY-9 is done. The `verify` run history seen during the review had 4
+  successes, 16 cancellations and no failures. It matters because `verify` now
+  runs on a GitHub-hosted runner. Out of the PR's scope because the gap
+  predates it.
+
+  Scope:
+  - Push a deliberately failing test on a throwaway branch (quickstart D4 uses
+    `Tests/SwiftSkySimulationTests/CIMustFail.swift`), open a pull request and
+    confirm that `verify` fails and its log names the failing stage and test.
+  - Close the pull request unmerged and delete the branch. `main` accepts
+    changes only through pull requests, and must never contain the broken
+    commit.
+  - Record the result in specs/018-ci-verify-workflow (T008–T010 and the run
+    URLs in quickstart.md). The old wording of those tasks assumes the
+    self-hosted runner, so read it against today's GitHub-hosted workflow.
+    T009 and quickstart D5 (a newer push cancels the older pull-request run,
+    FR-007a, SC-001a) use the same throwaway pull request.
+
+  Pushing needs the developer's explicit go-ahead.
+
+  Done when: a `verify` run on the throwaway pull request has failed because of
+  the deliberate test, its URL is recorded in the 018 quickstart, the pull
+  request is closed unmerged with its branch deleted, and T008–T010 are checked
+  off or carry a note saying why not.
+platform: macos
+status: ready
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: []
+designs: []
