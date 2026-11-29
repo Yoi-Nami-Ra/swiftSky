@@ -500,13 +500,16 @@ requirement and FR-031's frame-boundary rule.
   sustained run under thread and address sanitisers reports zero data races and zero memory errors on
   both platforms.
 - **SC-016** *(amended 2026-11-29, SKY-37)*: Resizing the macOS window continuously for 10 seconds under
-  thread sanitiser produces zero data races, and the app's own code causes no main-thread stall exceeding
-  one frame interval — confirming that FR-029's non-blocking marshalling and FR-031's frame-boundary
-  application actually hold under load. During a live resize (a window drag, from `live resize began` up
-  to the first summary after `live resize ended`) the main thread's stretches are AppKit's resize work and
-  are recorded, not bounded: that half passes when a sample of the drag puts the app's own code at under
-  5% of the main thread's busy samples. Outside a live resize, no main-thread stall may exceed one frame
-  interval.
+  thread sanitiser produces zero data races, and the same drag on the optimised instrumented build keeps
+  the app's own share of the main thread small — confirming that FR-029's non-blocking marshalling and
+  FR-031's frame-boundary application actually hold under load. During a live resize (a window drag, from
+  `live resize began` up to the first summary after `live resize ended`) the main thread's stretches are
+  AppKit's resize work and are recorded, not bounded: that half passes when a sample of one drag of at
+  least 10 seconds, on the optimised instrumented build, puts the app's own code at under 5% of the main
+  thread's busy samples. The share bounds the app's total work in the drag, not any single stretch: a
+  sampled call graph has no time order, so one app-side stall shorter than about 5% of the drag's busy
+  time would pass. Outside a live resize, no main-thread stall may exceed one frame interval (measured
+  idle, 012 quickstart check 8).
 - **SC-017**: Launching and quitting the app 20 consecutive times, including quits issued mid-draw,
   produces zero crashes and zero hangs on exit.
 - **SC-018**: The project exposes exactly two run destinations — one iOS, one macOS. No Mac Catalyst or

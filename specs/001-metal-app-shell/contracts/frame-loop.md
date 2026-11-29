@@ -101,7 +101,9 @@ case).
   FR-012d).
 
 **Invariant to hold under sanitiser (SC-015, SC-016)**: no data race, and no main-thread stall longer
-than one frame interval during ten seconds of continuous resizing.
+than one frame interval during ten seconds of continuous resizing. Since SC-016's amendment of
+2026-11-29 (SKY-37), stretches during a live resize are AppKit's and are recorded, not bounded; the app's
+own code must stay under 5% of the main thread's busy samples there.
 
 ---
 

@@ -29,7 +29,7 @@ request) and `specs/010-ship-path-prediction` (giving an order also predicts its
 logic layer; nothing draws it yet) and `specs/011-draw-allocation-counter` (001 FR-021d's draw-path
 allocation counts in the frame summary; check 25, zero allocations per frame, PASS on iOS and, by SKY-4, on macOS) and `specs/012-main-thread-stall-probe` (the main thread's worst busy
 stretch in the frame summary; check 29's continuous resize: no races, and since SKY-37's amendment of SC-016
-the app's own code under 5% of the main thread during a drag, whose stretches are AppKit's resize work) and
+the app's own code under 5% of the main thread's busy samples during a drag, whose stretches are AppKit's resize work) and
 `specs/013-render-interpolation` (the ship drawn between its last two ticks, so it moves smoothly on
 120 Hz displays) and `specs/014-order-overlay` (while an order is flown: a marker at the destination, a
 ring around the ship and the remaining planned path, in every build) and

@@ -212,7 +212,8 @@ seconds, read the sanitizer output and the summaries, and compare with SC-003 an
   the stall figures of every summary covering the drag. A race or stall found MUST be fixed and the drag
   repeated before PASS is recorded. A stall whose sampled main-thread stack shows the time spent wholly
   in system code, with none of the app's code on it, is still a FAIL: it is recorded with that evidence
-  and a follow-up ticket, and is not waived.
+  and a follow-up ticket, and is not waived. *(Since 2026-11-29, SKY-37: for live resize, 001 SC-016 as
+  amended replaces this with the app's share of the drag's busy samples; see Note 2026-11-29.)*
 - **FR-012**: This feature's quickstart MUST describe the drag procedure — the two builds, how to read
   the sanitizer output and the summaries, and the PASS rule — so it can be repeated by hand for later
   resize work.
@@ -253,7 +254,9 @@ seconds, read the sanitizer output and the summaries, and compare with SC-003 an
   throughout (summaries keep being written). This is the race half of 001 check 29 (SC-015).
 - **SC-004**: The optimised build with the instrumentation compiled in (011 research R12), with the
   same drag, reports in every summary covering the drag (FR-013) a worst main-thread stretch no longer than the
-  frame interval and a count over the interval of 0. This is the stall half of 001 check 29 (SC-016).
+  frame interval and a count over the interval of 0. This is the stall half of 001 check 29 (SC-016);
+  since SC-016's amendment (2026-11-29, SKY-37) these figures are recorded for check 29 and its stall half
+  is the app's share of the drag's busy samples.
   The sanitizer build's stall figures are recorded beside it for information.
 - **SC-005**: Optimised instrumented builds of `main` (before) and of this branch (after), run idle for
   30 seconds each on the same Mac, are recorded side by side: the after run's mean frame time is within

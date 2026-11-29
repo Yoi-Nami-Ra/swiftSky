@@ -2,30 +2,46 @@
 
 usage: python3 -I main-thread-share.py <sample.txt>
 
-Reads the main thread's call graph only. A sample's own time is its count minus its children's; waits in
-`mach_msg2_trap` under `__CFRunLoopServiceMachPort` are idle, everything else is busy. A busy sample is the
-app's when a frame in the `swiftSky` image other than `main` is on its stack. Contract C6 passes the stall
-half of 001 check 29 when the app's share is under 5%.
+Reads the main thread's call graph only, which `sample` heads either `Thread_N: Main Thread …` or
+`Thread_N   DispatchQueue_1: com.apple.main-thread …`, and which can come in several blocks, one per queue.
+A sample's own time is its count minus its children's; waits in `mach_msg2_trap` under
+`__CFRunLoopServiceMachPort` are idle, everything else is busy. A busy sample is the app's when a frame in
+the `swiftSky` image other than `main` is on its stack. Take the sample from the optimised instrumented
+build: in Debug the app's code is in `swiftSky.debug.dylib` and would not be counted.
+
+Exit status: 0 when the app's share is under 5% (contract C6 passes the stall half of 001 check 29), 1 when
+it is not, 2 when the file cannot decide it (no main thread, no busy samples, or no `swiftSky` frame at all).
 """
 import re
 import sys
 
 NODE = re.compile(r"^([ +!:|]*)(\d+) (.*)$")
+THREAD = re.compile(r"^ +\d+ (Thread_\d+)")
+MAIN = re.compile(r"^ +\d+ Thread_\d+(: Main Thread|\s+DispatchQueue_1: com\.apple\.main-thread)")
 APP = re.compile(r"\(in swiftSky\)")
+END = ("Total number in stack", "Sort by top of stack", "Binary Images")
 
-rows, in_main = [], False
+if len(sys.argv) != 2:
+    print("usage: python3 -I main-thread-share.py <sample.txt>", file=sys.stderr)
+    sys.exit(2)
+
+rows, main_id, in_main = [], None, False
 with open(sys.argv[1]) as f:
     for line in f:
-        if re.match(r"^ +\d+ Thread_\S+: Main Thread", line):
-            in_main = True
-            continue
-        if in_main and re.match(r"^ +\d+ Thread_", line):
+        if line.startswith(END):
             break
+        thread = THREAD.match(line)
+        if thread:
+            if main_id is None and MAIN.match(line):
+                main_id = thread.group(1)
+            in_main = thread.group(1) == main_id
+            continue
         m = NODE.match(line.rstrip("\n")) if in_main else None
         if m:
             rows.append((len(m.group(1)), int(m.group(2)), m.group(3)))
 if not rows:
-    sys.exit("no main-thread call graph found")
+    print("no main-thread call graph found", file=sys.stderr)
+    sys.exit(2)
 
 idle = busy = app = 0
 stack = []
@@ -51,5 +67,12 @@ for i, (depth, count, text) in enumerate(rows):
     if any(APP.search(t) and not t.startswith("main ") for t in frames):
         app += own
 
-share = 100 * app / busy if busy else 0.0
-print(f"idle {idle}  busy {busy}  app {app}  app share {share:.1f}%  -> {'PASS' if share < 5 else 'FAIL'} (< 5%)")
+if busy == 0 or not any(APP.search(t) for _, _, t in rows):
+    print(f"idle {idle}  busy {busy}  app {app}  -> cannot decide: no busy samples, or no swiftSky frame "
+          "(wrong process, or a Debug build)", file=sys.stderr)
+    sys.exit(2)
+
+share = round(100 * app / busy, 1)
+passed = share < 5
+print(f"idle {idle}  busy {busy}  app {app}  app share {share:.1f}%  -> {'PASS' if passed else 'FAIL'} (< 5%)")
+sys.exit(0 if passed else 1)

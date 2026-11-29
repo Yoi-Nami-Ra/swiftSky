@@ -557,7 +557,7 @@ for a symbol that carries no instrumentation. Recorded as a judgement, not hidde
 | # | Check | Expected | Criterion |
 |---|-------|----------|-----------|
 | 28 | Build with strict concurrency checking | Zero warnings | SC-015 |
-| 29 | Resize continuously 10 s under Thread Sanitizer | Zero data races; the app's own code under 5% of the main thread's busy samples during the drag (SC-016 as amended by SKY-37) | SC-015, SC-016 |
+| 29 | Resize continuously 10 s under Thread Sanitizer | Zero data races; on the optimised instrumented build, the app's own code under 5% of the main thread's busy samples in a sample of the drag (SC-016 as amended by SKY-37) | SC-015, SC-016 |
 | 30 | Sustained run under Address Sanitizer | Zero memory errors | SC-015 |
 | 31 | Launch and quit 20 times, some quits mid-draw | Zero crashes, zero hangs on exit | SC-017, FR-032 |
 
@@ -666,9 +666,9 @@ Post-change: `./Scripts/verify.sh` from a clean `.build` reports `VERIFICATION P
 **Check 30 — PASS (2026-07-28).** Address Sanitizer build, 35-second sustained run: 2,994 frames,
 zero ASan reports, zero bytes on stderr.
 
-**Check 29 — PASS (2026-11-29, SKY-37), under SC-016 as amended.** Races passed on 2026-10-01 (012); the
-stall half passed on 2026-11-29 with the app's own code at 1.4% of the main thread's busy samples during
-sampled drags. The 2026-10-01 record follows, then SKY-37's.
+**Check 29 — PASS (2026-11-29, SKY-37), under SC-016 as amended.** Races passed on 2026-10-01 (012), on
+macOS 26.7 and not re-run on 27.2 or after SKY-47; the stall half passed on 2026-11-29 with the app's own
+code at 1.4% of the main thread's busy samples during sampled drags. The 2026-10-01 record follows, then SKY-37's.
 
 *2026-10-01 (012): races PASS; stalls PASS mid-drag, FAIL at release from system code.*
 Apple M1 Pro, macOS 26.7, 120 Hz built-in display; drags made by hand (Accessibility permission is not
@@ -689,7 +689,8 @@ the `live resize began` / `live resize ended` markers to the log.
 *2026-11-29 (SKY-37): stalls PASS under the amended SC-016.* Apple M1 Pro, macOS 27.2, 120 Hz; the
 optimised instrumented build; drags by hand. Evidence: 012 quickstart check 6 (row of 2026-11-29).
 - On macOS 27.2 the release went over the interval in 2 of 5 baseline drags (9.5 and 9.2 ms, down from
-  15.4 ms), and stretches of 10–12 ms came back mid-drag, which passed on 26.7.
+  15.4 ms), and stretches over the interval came back mid-drag (10.9–28.7 ms in drags 1–2, the worst
+  right after the window came forward from 8 h in the background), which passed on 26.7.
 - Four small changes each failed to keep the drag within budget and were reverted: another redraw
   policy, presenting with the transaction, deferring the end-of-resize work, lighter scene sizing (the
   last made mid-drag worse).
