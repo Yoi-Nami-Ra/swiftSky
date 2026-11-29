@@ -126,3 +126,6 @@ this spec; the quickstart links to them rather than repeating them.
 > **Amended 2026-11-27 (SKY-102).** The two reasons in this row no longer hold: the repository is public,
 > and `main` has a ruleset. The gate is still procedural, because the ruleset requires no checks and no
 > code scanning results. SKY-102 tracks adding both; `.github/CI.md` lists them.
+>
+> **Amended 2026-11-29 (SKY-102).** The ruleset now requires both, so the gate is enforced and this
+> violation no longer applies.

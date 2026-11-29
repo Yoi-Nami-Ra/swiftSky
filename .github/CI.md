@@ -21,28 +21,29 @@ app code must compile with both Xcode 26.5 and Xcode 27: a newer Swift feature o
 ## Merge rule
 
 A pull request is merged only when its checks **passed for its current head**: not while one is red,
-cancelled, queued or missing. **This rule is kept by hand.** The ruleset on `main` requires no checks, so
-GitHub does not enforce it yet (SKY-102 tracks that).
+cancelled, queued or missing. GitHub enforces it (SKY-102): the ruleset on `main` has both of these.
 
-To enforce it, add both of these to the ruleset:
+- Required status checks, by name, from GitHub Actions: `verify`, `analyze (actions)`, `analyze (c-cpp)`,
+  `analyze (swift)` and `dependency-review`. The branch need not be up to date with `main` first.
+- The **Require code scanning results** rule for CodeQL, blocking on errors and on security alerts of high
+  severity or above. The `analyze` jobs can pass while there are new alerts; this rule blocks on them, and
+  while an analysis is still running. The combined `CodeQL` check is not a substitute: it has shown success
+  while `analyze (swift)` was still running.
 
-- Required status checks, by name: `verify`, `analyze (actions)`, `analyze (c-cpp)`, `analyze (swift)`
-  and `dependency-review`.
-- The **Require code scanning results** rule for CodeQL. The `analyze` jobs can pass while there are new
-  alerts; this rule blocks on alerts at the chosen severity, and while an analysis is still running. The
-  combined `CodeQL` check is not a substitute: it has shown success while `analyze (swift)` was still
-  running.
+Every one of these workflows runs on every pull request against `main` (no path filters), so a required
+check is never missing for a reason other than a failed or unapproved run. A new path filter would make a
+required check wait forever.
 
 A pull request runs its own copy of the workflows and `Scripts/verify.sh`, so read its changes to
 `.github/` and `Scripts/` before trusting its checks.
 
 ## Repository settings
 
-These are not in the tree. As of 2026-11-27:
+These are not in the tree. As of 2026-11-29:
 
 - Ruleset `main: pull requests only`: every change to `main`, ticket-only commits included, goes through
-  a pull request (no approval needed); force pushes and deleting the branch are blocked; nobody can bypass
-  it. There is no classic branch protection.
+  a pull request (no approval needed) whose required checks and code scanning results pass (see "Merge
+  rule"); force pushes and deleting the branch are blocked; nobody can bypass it. There is no classic branch protection.
 - Secret scanning with push protection, Dependabot alerts and security updates, and private vulnerability
   reporting are on.
 - CodeQL "default setup" is off (`codeql.yml` is the advanced setup).
