@@ -49,6 +49,10 @@ menus, no settings, no audio.
 
 - Q: May later features build management screens (docked, market, galaxy map, outfitter) as SwiftUI views, as SKY-89 recommends? → A: Yes — a second narrow exception to FR-001 and FR-007 (FR-007a). Management screens may be SwiftUI views shown over the rendering surface; the HUD and everything drawn in the game world stay in the rendering pipeline. The constitution needs no change: its Technology section already names SwiftUI for menus, settings and chrome, and Principle IV already covers their accessibility. This feature itself still builds no such screen.
 
+### Amendment 2026-11-29 (SKY-37)
+
+- Q: Must a live window resize keep every main-thread stretch within one frame interval (SC-016), when the stretches are AppKit's own resize work? → A: No — during a live resize the stretches are recorded, and the bar is that the app's own code stays under 5% of the main thread's busy samples; outside a live resize the one-interval bound still holds. On macOS 27.2 AppKit drives the resize through its own gesture (`_resizeChangedForDirectTouch:`), and the main thread's work in a sampled drag was AppKit layout, Core Animation commits and SwiftUI hosting layout, with the app's code at 1.4%. Four small changes (presenting with the transaction, another redraw policy, lighter scene sizing, deferring the end-of-resize work) did not keep it within budget (012 quickstart check 6). Hosting the Metal view outside SwiftUI stays out of scope.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Player launches the app on macOS and sees a black window (Priority: P1)
@@ -495,9 +499,14 @@ requirement and FR-031's frame-boundary rule.
 - **SC-015**: The project builds clean under strict concurrency checking with zero warnings, and a
   sustained run under thread and address sanitisers reports zero data races and zero memory errors on
   both platforms.
-- **SC-016**: Resizing the macOS window continuously for 10 seconds under thread sanitiser produces zero
-  data races and no main-thread stall exceeding one frame interval — confirming that FR-029's non-blocking
-  marshalling and FR-031's frame-boundary application actually hold under load.
+- **SC-016** *(amended 2026-11-29, SKY-37)*: Resizing the macOS window continuously for 10 seconds under
+  thread sanitiser produces zero data races, and the app's own code causes no main-thread stall exceeding
+  one frame interval — confirming that FR-029's non-blocking marshalling and FR-031's frame-boundary
+  application actually hold under load. During a live resize (a window drag, from `live resize began` up
+  to the first summary after `live resize ended`) the main thread's stretches are AppKit's resize work and
+  are recorded, not bounded: that half passes when a sample of the drag puts the app's own code at under
+  5% of the main thread's busy samples. Outside a live resize, no main-thread stall may exceed one frame
+  interval.
 - **SC-017**: Launching and quitting the app 20 consecutive times, including quits issued mid-draw,
   produces zero crashes and zero hangs on exit.
 - **SC-018**: The project exposes exactly two run destinations — one iOS, one macOS. No Mac Catalyst or

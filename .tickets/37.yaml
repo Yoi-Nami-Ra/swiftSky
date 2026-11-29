@@ -52,7 +52,7 @@ description: |
     001 SC-016 carries the exemption with that evidence cited.
   - 001 check 29 is no longer open in the 001 quickstart's roll-up.
 platform: macos
-status: ready
+status: in-progress
 phase: Phase0
 priority: medium
 parent: null

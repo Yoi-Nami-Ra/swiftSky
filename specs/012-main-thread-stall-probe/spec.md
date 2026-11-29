@@ -67,6 +67,13 @@ will appear in Profiling builds once that is fixed, with no change here.
   Its source is found from a sampled main-thread stack; a cause wholly inside the system is recorded in
   check 29 as a FAIL with that evidence and a follow-up ticket, never waived (FR-011).
 
+### Note 2026-11-29 (SKY-37)
+
+- The follow-up this rule asked for ended in an amendment, not a waiver: 001 SC-016 now bounds the
+  app's own share of the main thread during a live resize (under 5% of its busy samples) instead of
+  every stretch, and keeps the one-interval bound outside a live resize (001 Clarifications, amendment
+  2026-11-29). The probe, the markers and the procedure are unchanged; quickstart check 6 has the runs.
+
 ## User Scenarios & Testing *(mandatory)*
 
 The users of this feature are the developers of swiftSky, who need to know whether a change makes the
