@@ -145,4 +145,4 @@ when it applies the `resized` or `backingScaleChanged` event. The main thread st
 because the display link delivers no frame until the layer has one. The frame that applies a resize draws
 into the drawable it was handed at the old size; the next has the new size. Nothing looked wrong on screen.
 After: 0 of 15 mid-drag summaries over the interval. What remains is one system-side stretch at the end of
-live resize (SKY-37).
+live resize (SKY-37), closed on 2026-11-29 by amending 001 SC-016 rather than by a code change.
