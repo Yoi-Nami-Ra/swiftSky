@@ -1,6 +1,6 @@
 # Quickstart: CI Running the Verification Script
 
-> **Amended 2026-11-26 (SKY-102)**: see the note at the top of [spec.md](./spec.md); `.github/CI.md` describes CI today. The runner steps (D1, D6) and the self-hosted expectations are **superseded**: **never attach a self-hosted runner.**
+> **Amended 2026-11-26 (SKY-102)**: see the note at the top of [spec.md](./spec.md); `.github/CI.md` describes CI today. The runner steps (D1, D6) and the self-hosted expectations are **superseded**, and so are L2's expected shape (today `verify.yml` has three triggers, `runs-on: xcode-27` and three steps) and the statement below that no agent pushes or changes GitHub settings (an agent may, with the developer's explicit go-ahead): **never attach a self-hosted runner.**
 
 **Feature**: 018-ci-verify-workflow
 
@@ -17,14 +17,14 @@ Runner commands were in `.github/RUNNER.md` (removed by SKY-102); the original w
 ### L1 — The remote is in place (FR-001, SC-001)
 
 ```sh
-git remote -v                          # origin → git@yoinamira-github:Yoi-Nami-Ra/swiftSky.git
+git remote -v                          # origin → git@<ssh-alias>:Yoi-Nami-Ra/swiftSky.git
 git config --get remote.origin.url     # git@github.com:Yoi-Nami-Ra/swiftSky.git
 git fetch --prune && git rev-parse main origin/main
 ```
 
 Expected: both URLs as shown; before this feature, `main` and `origin/main` name the same commit.
 
-**Result 2026-10-07 (T001)**: PASS. `origin` → `git@yoinamira-github:Yoi-Nami-Ra/swiftSky.git`, stored
+**Result 2026-10-07 (T001)**: PASS. `origin` → `git@<ssh-alias>:Yoi-Nami-Ra/swiftSky.git`, stored
 URL `git@github.com:Yoi-Nami-Ra/swiftSky.git`; after `git fetch --prune`, `main` = `origin/main` =
 `e4a3040` (`main` had moved on from this branch's base `cd2b055` through other merged work).
 

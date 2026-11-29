@@ -122,3 +122,7 @@ this spec; the quickstart links to them rather than repeating them.
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | **Merge gate is procedural, not enforced** — Principle II says CI "MUST gate merges"; here a written rule (FR-014: no merge unless `verify / verify` passed for the pull request's current head) stands in for a host-enforced required check | The ticket puts branch protection out of scope, and protection rules on a private repository depend on the account's plan, which this feature does not change | **Branch protection / a ruleset requiring `verify / verify`** is the enforced gate and the obvious follow-up; it is a GitHub settings change for the developer, outside this ticket. Until then every pull request shows the result, and the rule is in `.github/RUNNER.md` and CLAUDE.md. |
+
+> **Amended 2026-11-27 (SKY-102).** The two reasons in this row no longer hold: the repository is public,
+> and `main` has a ruleset. The gate is still procedural, because the ruleset requires no checks and no
+> code scanning results. SKY-102 tracks adding both; `.github/CI.md` lists them.

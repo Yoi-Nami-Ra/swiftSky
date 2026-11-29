@@ -1,0 +1,29 @@
+id: 105
+title: "Remove stale runner notes from CLAUDE.local.md"
+type: task
+description: |
+  Follow-up from the review of PR #13 (SKY-102; merged 2026-11-27 as a8d3a09,
+  reviewed head 3aea6d5).
+
+  The "CI runner" section of CLAUDE.local.md is out of date. It says the
+  self-hosted `verify` runner is meant to run on this Mac following
+  `.github/RUNNER.md`, that a dispatched run queues until a runner is
+  installed, and that branch protection is not set up. PR #13 deleted
+  RUNNER.md and forbids any self-hosted runner (`.github/CI.md`), and `main`
+  now has the ruleset "main: pull requests only".
+
+  Out of the PR's scope because CLAUDE.local.md is not tracked: it is local to
+  the developer's Mac. The edit is therefore made in the main checkout's file
+  and produces no commit.
+
+  Done when: CLAUDE.local.md no longer says a self-hosted runner is planned,
+  points at RUNNER.md, or describes runs waiting for a runner, and its note on
+  protection of `main` is removed or matches the repository's current settings.
+  Its notes on Git and GitHub access stay.
+platform: macos
+status: ready
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: []
+designs: []

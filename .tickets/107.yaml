@@ -1,0 +1,41 @@
+id: 107
+title: "Follow the scene's screen for scale and frame rate on iOS"
+type: task
+description: |
+  Make the iOS surface ready for the iPhone Duo, whose scene moves between the
+  outer and the inner screen when the device folds or unfolds.
+
+  Change, in Sources/SwiftSkyPlatform/MetalSurfaceView.swift, iOS branches only:
+  - Read the backing scale from `traitCollection.displayScale` instead of
+    `window?.screen.scale ?? traitCollection.displayScale` (`backingScale`).
+  - Read the maximum frame rate from
+    `window?.windowScene?.screen.maximumFramesPerSecond` instead of
+    `window?.screen.maximumFramesPerSecond`.
+  Both then follow the screen the scene is on. The macOS branches stay as they
+  are.
+
+  Already verified beforehand on the iPhone Duo simulator (iOS 27.3): the app
+  fills the screen with no black bars closed, half open and open; the launch
+  screen (UILaunchScreen) and UIRequiresFullScreen (absent) prerequisites are
+  fine; iPad and iPhone landscape-only orientations stay as they are by design
+  (FR-006b); there is no UIScreen.main, interfaceOrientation,
+  userInterfaceIdiom or app-delegate lifecycle use to migrate; the safe area
+  is already handled per edge.
+
+  No new unit tests: both lines read live UIKit state, and the platform tests
+  must not create a window.
+
+  No speckit flow needed: this is a small two-line change. Do it directly.
+
+  Done when: ./Scripts/verify.sh passes, and on the iPhone Duo simulator in all
+  three postures (closed, half open, open) a tap orders the ship to the point
+  under the finger, the frame budget follows the screen, and folding or
+  unfolding mid-flight keeps the order, the planned path and the overlay
+  correct.
+platform: ios
+status: ready
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: []
+designs: []

@@ -15,7 +15,7 @@ description: |
 
   Scope:
   1. Confirm with the user which GitHub account owns the repository (it is
-     not jwojtasik-intive, the account `gh` is logged in to now), and log
+     not the work account `gh` is logged in to now), and log
      `gh` in to that account.
   2. Create a private GitHub repository named swiftSky under that account,
      add it as `origin`, and push `main` with its full history.

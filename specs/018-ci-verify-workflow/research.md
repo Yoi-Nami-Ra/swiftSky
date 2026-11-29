@@ -12,7 +12,7 @@ Sources: GitHub Actions documentation, the `actions/checkout` README and the `ac
 ## R1 — The remote and the push are already done
 
 **Decision**: No work. `origin` is `git@github.com:Yoi-Nami-Ra/swiftSky.git` (rewritten locally to the
-`yoinamira-github` ssh alias), and `origin/main` equalled local `main` (`cd2b055`) when this feature
+a local ssh host alias), and `origin/main` equalled local `main` (`cd2b055`) when this feature
 started. The quickstart re-checks it (FR-001, SC-001).
 
 **Rationale**: The ticket was written before the repository was created; CLAUDE.md records the remote.
