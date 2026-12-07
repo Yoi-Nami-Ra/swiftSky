@@ -125,6 +125,25 @@ run_stage "Sources/SwiftSkyRendering/Resources/ship.png is byte-identical to des
     ship_image_matches
 
 # ---------------------------------------------------------------------------
+# The app version. MARKETING_VERSION in the Xcode project is the only copy: Scripts/app-version.sh
+# reads it and fails when the targets disagree, and both Info.plists must take it as
+# $(MARKETING_VERSION) rather than a version of their own. The tickets skill bumps it when a phase
+# opens (.tickets/project.yaml `phases:`).
+# ---------------------------------------------------------------------------
+section "App version has one source"
+app_version_single_source() {
+    ./Scripts/app-version.sh >/dev/null || return 1
+    for plist in Apps/iOS/Info.plist Apps/macOS/Info.plist; do
+        if ! grep -A1 '<key>CFBundleShortVersionString</key>' "$plist" | grep -q '<string>$(MARKETING_VERSION)</string>'; then
+            printf '%s: CFBundleShortVersionString is not $(MARKETING_VERSION)\n' "$plist"
+            return 1
+        fi
+    done
+    return 0
+}
+run_stage "every target reads one MARKETING_VERSION" app_version_single_source
+
+# ---------------------------------------------------------------------------
 # Layer libraries — build for the host, which covers all three layer targets.
 # ---------------------------------------------------------------------------
 # --explicit-target-dependency-import-check=error is REQUIRED, not optional. Without it SwiftPM
