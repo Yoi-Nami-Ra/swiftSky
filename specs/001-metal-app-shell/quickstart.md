@@ -314,19 +314,35 @@ The app presents landscape on a portrait device and stays uniformly black. This 
 than a rotation gesture would have been: the device was already portrait *before* the app launched, so
 there was no landscape state to merely persist.
 
-**Check 12 — NOT VERIFIED (2026-07-28). Blocked, not failed.** Entering Split View needs an
-interactive drag from the dock, and no UI-automation path is available in this environment: the
-simulator-control MCP cannot load (`SimulatorKit.framework` is absent from the Xcode 27.0 Beta 4
-bundle), `xcrun simctl` has no input-injection or orientation subcommand, and AppleScript UI scripting
-is refused (`Not authorized to send Apple events to System Events`, error -1743) because Accessibility
-permission is not granted. Granting it is a system-settings change.
+**Check 12 — PASS (2026-12-07, SKY-6), by injected gestures on the iPadOS 27 windowing system.** The
+earlier blocker (no UI-automation path) fell: a scratch XCUITest driver project (built outside the
+repo, in `/tmp`, never committed) injects the gestures from a UI-test runner, and synthesized drags
+do reach iPadOS system UI. Two environment facts gate the method on this Xcode 27.3.0-Beta 2 / iOS
+27.3 simulator (iPad Air 11-inch (M4)): SpringBoard's accessibility server is flaky — alive right
+after a simulator reboot, dead soon after — and only while it is alive do element-resolved gestures
+(Safari's dock icon at frame (191.5, 1084.5, 68, 68)) engage the system's drag-and-drop; coordinate
+drags against a dead server do nothing. The dock itself reveals under a held partial swipe up from
+the bottom edge (to ~85% of the screen height, finger held ~2 s).
 
-Partial evidence that does exist: the same shared `MetalSurfaceView` filled two differently shaped
-surfaces black with no code change (iPhone 2622×1206, iPad 1668×2420), and `MetalSurfaceView`
-recomputes `drawableSize` from `bounds` on every `layoutSubviews`, with a zero-area surface handled as
-a routine state rather than an error. **To finish this check**, run the app on an iPad, drag a second
-app in from the dock to make Split View, and drag the divider to the 1/3 width where the surface
-becomes portrait-shaped.
+What was run: the instrumented Release build (`./Scripts/build-instrumented.sh ios`) installed on the
+simulator and launched with `--no-ship --no-debug-overlay` (uniformly black surface), then Safari
+dragged out of the dock with the finger held. iPadOS 26/27 windowing then presented the apps as
+windows; the swiftSky window — after the shrink gesture from full screen, and after its corner resize
+handle was dragged to the 1/3 position — covered exactly **274 pt of the 820 pt screen width (820/3 =
+273.3) by 776 pt tall: portrait-shaped (aspect 0.35), a size matching no device orientation**. This
+is the "resized window" multitasking mode that the FR-006b note names alongside Split View and Slide
+Over; the classic centre-divider Split View did not form on this windowing system in the time
+available, and an attempt to extend the window to full height (dragging its top-edge handle) did not
+take, leaving it 776 pt tall.
+
+Result, measured by programmatic pixel counts over `simctl io screenshot` framebuffer captures
+(1640×2360 px): the surface fills its window edge to edge and stays **uniformly black** — the only
+non-black pixels inside the window rect are the system's own translucent title-bar strip at the
+window's top and the corner resize grip (0.04% of the region); below that strip the count is zero
+non-black pixels. Three captures taken 4 s apart are pixel-identical, and the whole sequence was also
+recorded with `simctl io recordVideo`. No code change was needed or made: `MetalSurfaceView`
+recomputes `drawableSize` from `bounds` on every `layoutSubviews`, as the earlier partial evidence
+(iPhone 2622×1206, iPad 1668×2420) already suggested.
 
 **Check 14 — PASS after a fix (2026-07-28).** It failed first. The iOS scheme offered:
 
@@ -944,7 +960,6 @@ AppKit's "Termination complete". Check 10 is no longer open.
 
 | # | Check | Why it is still open |
 |---|-------|----------------------|
-| 12 | iPad Split View | Needs an interactive dock drag |
 | 29 | Continuous resize under TSan | Races PASS; stalls PASS mid-drag; one system-side stall at the end of live resize (SKY-37) |
 | 33 | Notice under VoiceOver, dismiss exits | iOS: dismissal PASS, Dynamic Type PASS after SKY-38 (17e, 17 Pro both landscape orientations, iPad Air; iPhone SE and iPad tall-window not run), VoiceOver needs a device (SKY-39); macOS: PASS (SKY-8), re-checked by hand after SKY-38: PASS; light and dark appearance: PASS after SKY-100 (17e, iPad Air, macOS) |
 | 36, 37 | VoiceOver on the surface, Reduce Motion | iOS: 37 PASS, 36 needs a device (SKY-39); macOS: both PASS (SKY-8) |
@@ -955,7 +970,9 @@ AppleScript returns `-1743`, `screencapture` returns `could not create image fro
 simulator-control MCP cannot load at all because
 `SimulatorKit.framework` is missing from the Xcode 27.0 Beta 4 bundle. `xcrun simctl` has no
 input-injection subcommand. These are environment limits, not product defects — the same checks are a
-few minutes of manual work for someone at the keyboard.
+few minutes of manual work for someone at the keyboard. Check 12's gestures, the one thing that fell
+to automation anyway, are the exception: a scratch XCUITest runner injects them (see the check 12
+block above; it is not in the repo).
 
 Separately, **SC-005's four baseline numbers cannot be produced on any hardware available here** and
 are the feature's one substantive outstanding deliverable. See the SC-005 block above for why
