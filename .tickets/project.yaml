@@ -1,7 +1,15 @@
 tag: SKY
 name: "swiftSky"
 platforms: [ios, ipad, macos]
-phases: [Phase0, Phase1, Phase2, Phase3, Backlog]
+phases:                             # urgency order; phase → app version that opens it
+  Phase0: 1.0.0
+  Phase1: 1.1.0
+  Phase2: 1.2.0
+  Phase3: 1.3.0
+  Backlog:                          # no version: not a release, never gated
+app-version:                        # how `/tickets start <phase>` reads and bumps the version
+  read: ./Scripts/app-version.sh
+  bump: ./Scripts/app-version.sh set {version}
 start: |                            # prompt run by `/tickets start <key>`
   * analyze {key} - show short summary of what should be done
      * if the ticket does not need the speckit flow (e.g. a small fix, config or docs change), say so here

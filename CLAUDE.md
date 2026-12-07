@@ -290,6 +290,10 @@ artifacts, keep them consistent with these templates.
   silicon only, and a covered window stops its frames too. It finds, attaches to and stops only the app it
   built (by its executable's path), never another `swiftSky` process. It closed 001's checks 4 and 5 on
   macOS. The lldb runs and the checks both probes share are in `probe-common.sh`, which they source.
+- `Scripts/app-version.sh` — the app version. `MARKETING_VERSION` in the Xcode project (four entries) is
+  its only copy; both Info.plists read it as `$(MARKETING_VERSION)`, and `verify.sh` checks both. Each
+  phase in `.tickets/project.yaml` names the version that opens it (Phase0 1.0.0, Phase1 1.1.0, …):
+  `/tickets start Phase1` bumps it, and no ticket in a phase can start before the phase is open.
 - `.claude/skills/speckit-*/` — the skill definitions backing each `/speckit.*` command, plus two
   project-authored variants that read the base skills at run time: `speckit-clarify-auto` (answers what the
   code, constitution and ticket settle, asks only the rest) and `speckit-implement-phased` (one `tasks.md`
