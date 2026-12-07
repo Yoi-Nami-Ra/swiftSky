@@ -36,7 +36,7 @@ description: |
   and the code scanning results rule for CodeQL listed in `.github/CI.md`. This
   ticket is not done until it has them.
 platform: macos
-status: in-progress
+status: done
 phase: Backlog
 priority: low
 parent: null

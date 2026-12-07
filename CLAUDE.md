@@ -28,7 +28,8 @@ and `specs/009-click-to-order-macos` (a primary click does the same on macOS, th
 request) and `specs/010-ship-path-prediction` (giving an order also predicts its planned path in the
 logic layer; nothing draws it yet) and `specs/011-draw-allocation-counter` (001 FR-021d's draw-path
 allocation counts in the frame summary; check 25, zero allocations per frame, PASS on iOS and, by SKY-4, on macOS) and `specs/012-main-thread-stall-probe` (the main thread's worst busy
-stretch in the frame summary; check 29's continuous resize: no races, no stall mid-drag) and
+stretch in the frame summary; check 29's continuous resize: no races, and since SKY-37's amendment of SC-016
+the app's own code under 5% of the main thread's busy samples during a drag, whose stretches are AppKit's resize work) and
 `specs/013-render-interpolation` (the ship drawn between its last two ticks, so it moves smoothly on
 120 Hz displays) and `specs/014-order-overlay` (while an order is flown: a marker at the destination, a
 ring around the ship and the remaining planned path, in every build) and
@@ -268,9 +269,10 @@ artifacts, keep them consistent with these templates.
   Swift up to 6.3, so macOS app code must compile with both Xcode 26.5 and Xcode 27.
   Both workflows run on pushes to `main`, pull requests against `main` and by hand, and CodeQL also weekly.
   `dependency-review.yml` runs on those pull requests, and `dependabot.yml` updates the actions weekly.
-  **Merge rule**: merge a pull request only when its checks passed for its current head; it is kept by
-  hand. The ruleset on `main` requires a pull request for every change (ticket-only commits too) and
-  blocks force pushes and deletion, but requires no checks (`CI.md`). **Never attach a self-hosted
+  **Merge rule**: merge a pull request only when its checks passed for its current head. The ruleset on
+  `main` enforces it: a pull request for every change (ticket-only commits too), the required checks
+  `verify`, `analyze (actions|c-cpp|swift)` and `dependency-review`, and CodeQL's code scanning results;
+  it blocks force pushes and deletion (`CI.md`). **Never attach a self-hosted
   runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
   GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted

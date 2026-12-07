@@ -49,4 +49,11 @@ and including the first one written after `live resize ended`.
   after a `budget=` change are start-up summaries and are excluded unless they cover the drag; a drag is
   started only after the second summary has been written.
 - Any overrun is a FAIL. Its source is found with `sample <pid>` during a repeat; a cause wholly in system
-  code is recorded as a FAIL with the sample and a follow-up ticket (spec Clarifications).
+  code is recorded as a FAIL with the sample and a follow-up ticket (spec Clarifications). Superseded for
+  001 check 29 by the amendment below.
+- *Amended 2026-11-29 (SKY-37, 001 SC-016)*: for 001 check 29 the stall half above is recorded, not
+  gated. It passes when a sample of one ≥ 10 s drag on the same build (quickstart step 7) puts the app's
+  own code (frames in the `swiftSky` image other than `main`) at under 5% of the main thread's busy
+  samples, waits in `mach_msg2_trap` under `__CFRunLoopServiceMachPort` not counted as busy;
+  `main-thread-share.py` counts it. The share bounds the app's total work in the drag, not a single
+  stretch. Outside a live resize the one-interval bound is checked idle (quickstart check 8).

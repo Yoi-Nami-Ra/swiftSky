@@ -51,8 +51,18 @@ description: |
   - Either the end of the drag stays within budget in all five drags, or
     001 SC-016 carries the exemption with that evidence cited.
   - 001 check 29 is no longer open in the 001 quickstart's roll-up.
+
+  Outcome (2026-11-29): step 4, wider than planned. On macOS 27.2 the
+  mid-drag stretches were back too, so SC-016 now exempts the whole live
+  resize, with a new bar: the app's own code under 5% of the main thread's
+  busy samples. Departures from the steps above, all recorded in 012's
+  quickstart check 6: (a) ran with presentsWithTransaction on for the whole
+  run, which includes the end of the drag; (c) and the first run of (d)
+  kept the end of the drag within budget (step 3's rule) but were not
+  shipped, because (c) made mid-drag worse and (d) failed its confirmation
+  run.
 platform: macos
-status: ready
+status: in-review
 phase: Phase0
 priority: medium
 parent: null
