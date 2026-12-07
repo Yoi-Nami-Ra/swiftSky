@@ -957,6 +957,7 @@ Checks 9 and 10 passed on 2026-11-04 (SKY-21): the menus were read through lldb 
 window was closed by hand. Check 9 is no longer open. Check 10's teardown-ordering half passed on
 2026-11-25 (SKY-97): a window close now posts `SurfaceEvent.willTerminate`, and the drain log line precedes
 AppKit's "Termination complete". Check 10 is no longer open.
+Check 12 passed on 2026-12-07 (SKY-6), in a 1/3-width resized window, and is no longer open.
 
 | # | Check | Why it is still open |
 |---|-------|----------------------|
