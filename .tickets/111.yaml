@@ -1,0 +1,36 @@
+id: 111
+title: "Add hardening warnings to the C allocation counter"
+type: task
+description: |
+  The project's only C code gets none of the clang hardening warnings.
+  Found by a read-only audit with Apple's Xcode skills
+  (audit-xcode-security-settings, 2026-12-05).
+
+  Sources/SwiftSkyAllocationCounter/AllocationCounter.c is a SwiftPM target,
+  so Xcode target-level clang warning settings (GCC_WARN_*, CLANG_WARN_*,
+  all unset on the app targets anyway) never reach it. Its only setting
+  today is the SWIFTSKY_INSTRUMENTATION define in Package.swift (`cSettings`
+  of the SwiftSkyAllocationCounter target).
+
+  Scope: add the skill's always-safe set to that target's `cSettings` in
+  Package.swift (`unsafeFlags` is fine in the root package):
+  -Werror=return-type, -Wuninitialized, -Wconditional-uninitialized,
+  -Wimplicit-fallthrough, -Wshorten-64-to-32 and
+  -Werror=implicit-function-declaration. verify.sh fails on any warning, so
+  fix whatever the new flags reveal. The body only compiles under
+  SWIFTSKY_INSTRUMENTATION, so check with a Debug build and with
+  Scripts/build-instrumented.sh, not Release alone.
+
+  Out of scope: Enhanced Security and the App Sandbox for the apps
+  (SKY-110); bounds annotations on the counter's header (SKY-113); full
+  -fbounds-safety.
+
+  Done when: the Debug build, the instrumented build and ./Scripts/verify.sh
+  all pass with the flags in place.
+platform: macos
+status: ready
+phase: Backlog
+priority: low
+parent: null
+blocked_by: []
+designs: []

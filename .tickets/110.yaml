@@ -1,0 +1,47 @@
+id: 110
+title: "Enable Enhanced Security and the macOS App Sandbox"
+type: task
+description: |
+  Neither app target opts into Xcode's Enhanced Security hardening, and the
+  macOS app is not sandboxed, which the Mac App Store requires. Covers both
+  apps, iOS and macOS (the platform field says macos only because it holds
+  one value). Found by a read-only audit with Apple's Xcode skills
+  (audit-xcode-security-settings, 2026-12-05), from an
+  `xcodebuild -showBuildSettings` snapshot with Xcode 27.3 beta 2.
+
+  Already in place: the macOS target has ENABLE_HARDENED_RUNTIME = YES
+  (swiftSky.xcodeproj/project.pbxproj lines 250 and 268).
+
+  Found missing, on both app targets: ENABLE_ENHANCED_SECURITY = NO,
+  ENABLE_POINTER_AUTHENTICATION = NO, ENABLE_SECURITY_COMPILER_WARNINGS = NO,
+  no CODE_SIGN_ENTITLEMENTS and no entitlements file. macOS also has
+  ENABLE_APP_SANDBOX = NO. iOS is eligible for
+  ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE; macOS is not, by
+  platform.
+
+  The skill's recommended state: an entitlements file per app with
+  com.apple.security.hardened-process, enhanced-security-version-string "2",
+  hardened-heap, dyld-ro and platform-restrictions-string "2"; the arm64e
+  slice; and on macOS the App Sandbox. The skill's own apply flow
+  (/audit-xcode-security-settings) is the suggested way to make the change.
+
+  Open questions:
+  - The arm64e and checked-arithmetic slices change the build output and
+    need a run on a device, not only the simulator.
+  - Does the instrumented build's malloc_logger hook
+    (Sources/SwiftSkyAllocationCounter, 011) still work under hardened-heap?
+  - Do it now, or just before distribution?
+
+  Out of scope: clang warning flags for the C allocation counter (SKY-111);
+  bounds annotations on its header (SKY-113).
+
+  Done when: both apps build and launch with the entitlements in place,
+  ./Scripts/verify.sh passes, and 011's allocation check still passes with
+  the instrumented build (Scripts/build-instrumented.sh).
+platform: macos
+status: refine
+phase: Backlog
+priority: low
+parent: null
+blocked_by: []
+designs: []

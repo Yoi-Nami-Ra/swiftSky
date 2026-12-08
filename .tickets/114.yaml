@@ -1,0 +1,58 @@
+id: 114
+title: "Move the Xcode project file to the JSON format"
+type: task
+description: |
+  Switch swiftSky.xcodeproj from the property-list project file
+  (project.pbxproj) to Apple's JSON project file (project.xcproj), which is
+  smaller, hierarchical, easier to review in diffs, less prone to merge
+  conflicts and easier for coding agents to edit. Source: Apple's article
+  "Updating your Xcode project configuration file format" (developer.apple.com,
+  Xcode 27.2+).
+
+  Current state: swiftSky.xcodeproj/project.pbxproj, objectVersion 56,
+  LastUpgradeCheck 2700, two app targets (iOS and macOS) and two build
+  configurations (Debug, Release). Xcode 27.3 is installed locally.
+
+  What the article says: in Xcode 27.2 and later the JSON file is the default
+  for new projects; Xcode 27 and later reads both formats. To convert, select
+  the project in the Project navigator, and in the File inspector choose JSON
+  under Project Format (Project Document). The .pbxproj is removed and a
+  .xcproj added inside the .xcodeproj; discarding those two file changes in git
+  undoes it. The format is open source (xcode-project-format).
+
+  Blocked by SKY-115 (decided 2026-12-07: wait). The article says the .xcproj
+  is compatible with Xcode 27 and later only. CLAUDE.md requires macOS app
+  code to compile with both Xcode 26.5 and Xcode 27, because the CodeQL c-cpp
+  and swift jobs build the macOS app on macos-26 with Xcode 26.5 (CodeQL
+  supports Swift only up to 6.3). A project Xcode 26.5 cannot open would break
+  those two required checks (`analyze (c-cpp)`, `analyze (swift)`). Of the
+  options (wait for CodeQL to support Swift 6.4 / Xcode 27, keep the .pbxproj,
+  or have the CodeQL jobs build without the project file), the choice is to
+  wait: convert only after SKY-115 has moved the CodeQL jobs to Xcode 27.
+
+  Other places to check: scripts and docs that name project.pbxproj (SKY-110's
+  description cites its line numbers; specs/001, 019 name it as history only,
+  leave those), Scripts/verify.sh and Scripts/build-instrumented.sh (both call
+  xcodebuild on swiftSky.xcodeproj and must still work), xcshareddata schemes
+  and the xcuserdata ignore rule, and the project's file-reference and
+  build-setting content, which the conversion must keep unchanged.
+
+  Scope: convert the project file only, in its own pull request. No target,
+  build-setting or source changes mixed in. Do not hand-edit the new file
+  beyond what Xcode writes.
+
+  Out of scope: changing build settings (SKY-110), the CI Xcode versions.
+
+  Done when: ./Scripts/verify.sh passes; both app targets build in Debug and
+  Release (Scripts/build-instrumented.sh both too); a diff of resolved build
+  settings before and after (`xcodebuild -showBuildSettings` for each
+  scheme and configuration) shows no change; CI's verify, CodeQL and
+  dependency-review checks pass on the pull request; and CLAUDE.md names the
+  new project file where it mentions the old one.
+platform: macos
+status: refine
+phase: Phase0
+priority: low
+parent: null
+blocked_by: [115]
+designs: []

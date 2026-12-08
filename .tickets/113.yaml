@@ -1,0 +1,37 @@
+id: 113
+title: "Annotate the allocation counter's install API bounds"
+type: task
+description: |
+  The allocation counter's install function takes a pointer and a count with
+  nothing tying them together, so bounds-safe callers can't be checked.
+  Found by a read-only audit with Apple's Xcode skills
+  (adopt-c-bounds-safety, header-only mode; 2026-12-05).
+
+  Sources/SwiftSkyAllocationCounter/include/AllocationCounter.h:29 declares
+  `sky_alloc_counter_install(const char *const *imageSubstrings, size_t count)`.
+  NULL selects the built-in list of graphics images (011 research R4).
+  Callers: Sources/SwiftSkyPlatform/FrameLoop.swift:242 passes `nil, 0`;
+  Tests/SwiftSkyPlatformTests/AllocationCounterTests.swift passes `nil, 0`
+  and, at line 73, a buffer's base address with a count of 1.
+
+  Scope: annotate the parameter `__counted_by(count)` (include
+  <ptrcheck.h>) in the header. The NULL-means-defaults convention must stay
+  expressible: use `__counted_by_or_null(count)` if `__counted_by` rejects
+  NULL with a zero count.
+
+  Out of scope: full -fbounds-safety on AllocationCounter.c. It walks raw
+  frame pointers and Mach-O load commands from inside the allocator, where a
+  trap is the worst outcome, and it never ships in Release. Hardening
+  warnings for the same target are SKY-111.
+
+  Done when: the Debug build, the instrumented build
+  (Scripts/build-instrumented.sh) and ./Scripts/verify.sh pass, and the
+  Swift call sites in FrameLoop and AllocationCounterTests compile
+  unchanged.
+platform: macos
+status: ready
+phase: Backlog
+priority: low
+parent: null
+blocked_by: []
+designs: []

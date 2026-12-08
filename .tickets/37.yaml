@@ -62,7 +62,7 @@ description: |
   shipped, because (c) made mid-drag worse and (d) failed its confirmation
   run.
 platform: macos
-status: in-review
+status: done
 phase: Phase0
 priority: medium
 parent: null

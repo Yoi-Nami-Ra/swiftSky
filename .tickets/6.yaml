@@ -15,7 +15,7 @@ description: |
   the landscape-only Info.plist. This ticket covers only the tall, narrow
   Split View window.
 platform: ipad
-status: ready
+status: qa
 phase: Phase0
 priority: low
 parent: null
