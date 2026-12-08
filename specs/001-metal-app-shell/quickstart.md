@@ -234,7 +234,8 @@ its constancy by the observation, as on iOS.
 | 8 | Drag a resize handle inward past 640×360 | Window stops shrinking at the minimum | FR-006a |
 | 9 | Open the File and Window menus | **No** New Window command, no Window menu entry that opens or lists a window | SC-014, FR-006c |
 | 10 | Close the window | App quits; no windowless process remains (`pgrep -x swiftSky` returns nothing) | FR-006d |
-| 11 | Rotate iOS device to portrait | App stays landscape, does not rotate | FR-006b |
+| 11a | Rotate the iPhone to portrait | App stays landscape, does not rotate | FR-006b |
+| 11b | Rotate the iPad to portrait, full screen | App turns with the device; the surface (and the failure notice, check 33) fills the portrait screen and lays out correctly | FR-006b |
 | 12 | Put the iOS app in Split View on iPad | Surface fills whatever size it is given, including portrait-shaped | FR-006b |
 | 13 | Minimise or fully occlude the macOS window | Frame production stops; resumes when visible | FR-008 |
 | 14 | Check Xcode's run destination list | Exactly two destinations; no Mac Catalyst, no "Designed for iPad" | SC-018, FR-016a |
@@ -300,7 +301,7 @@ thread), and the developer opened the menus and closed the window by hand.
   and drained before graphics resources are released) holds on a window close, not only on Apple-event
   quits (check 31). Afterwards `pgrep -x swiftSky` returned nothing: no windowless process remained.
 
-**Check 11 — PASS (2026-07-28).** Verified by putting the *device* in portrait and observing that the
+**Check 11 (now 11a, iPhone) — PASS (2026-07-28).** Verified by putting the *device* in portrait and observing that the
 app refuses to follow. The simulator's persisted device orientation was set to Portrait, confirmed by
 capturing the home screen first:
 
@@ -313,6 +314,30 @@ ios-check11.png     2622 x 1206   (the app, landscape, on that same portrait dev
 The app presents landscape on a portrait device and stays uniformly black. This is stronger evidence
 than a rotation gesture would have been: the device was already portrait *before* the app launched, so
 there was no landscape state to merely persist.
+
+**Checks 11a and 11b — PASS (2026-12-08, SKY-103).** FR-006b was amended: the iPhone stays landscape,
+the iPad accepts any window shape, and `UISupportedInterfaceOrientations~ipad` lists all four
+orientations. Debug build of this branch, iOS 27.3 simulators, checked by screenshot:
+
+- **11a, iPhone 17e — PASS.** Booted in portrait (390×844 pt); the app launched at 844×390, landscape,
+  with the debug overlay at the top left and the ship centred. The iPhone list is unchanged.
+- **11b, iPad Air 11-inch (M4), full screen — PASS.** Launched in portrait, the app ran at 820×1180:
+  the black surface filled the screen, the overlay sat inside the safe area at the top left and the
+  ship at the centre. A quarter turn gave 1180×820 with the same layout, and turning back gave
+  portrait again. A tap ordered the ship to the point under the finger (marker, ring and path drawn
+  there), so the tap mapping holds in portrait.
+- **11b, iPad mini (A20 Pro), full screen — PASS.** The same at 756×1158, and 1158×756 after a turn.
+- **11b, windowed** — not re-run here: reinstalling did not switch the Air out of full screen, and a
+  portrait-shaped Air window (274×776 pt, surface filling it) is already check 12's evidence (SKY-6).
+- **Failure notice, portrait — PASS on both iPads.** Release build with the fragment entry point
+  renamed to `swiftsky_quad_fragment_RENAMED_SKY103` (reverted, not committed): "swiftSky cannot
+  start", the body wrapped across the width inside the margins, and Quit at the right, on black, with
+  nothing clipped, at 820×1180 and 756×1158.
+- **The "all orientations" runtime issue is gone.** Launched with `simctl launch --console-pty` and
+  `SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=1` on the Air: a control copy of the app with the iPad list cut
+  back to the two landscape entries (re-signed ad hoc) printed `[UIKit App Config] Update the
+  Info.plist: Support for all orientations will soon be required.`; this build printed no such line.
+  The unified log (`log stream`) shows the line for neither, so use the console.
 
 **Check 12 — PASS (2026-12-07, SKY-6), by injected gestures on the iPadOS 27 windowing system.** The
 earlier blocker (no UI-automation path) fell: a scratch XCUITest driver project (built outside the
@@ -804,10 +829,11 @@ body in a `ScrollView` with Quit pinned below it. Release build with the fragmen
   right throughout, and tapping it ends the process.
 - **iPad Air 11-inch (M4), landscape — PASS.** At the same size the whole heading and body fit without
   scrolling and nothing is clipped. Tapping Quit ends the process.
-- **Portrait device orientation — not reachable.** The Info.plist allows `UIInterfaceOrientationLandscapeLeft` and
-  `…Right` only, on iPhone and iPad, so the device cannot turn the app to portrait. A quarter-turn on the 17e left
-  it in landscape. This does not cover iPad multitasking: `UIRequiresFullScreen` is absent, so Split View, Slide
-  Over and resized windows can still hand the app a tall, narrow window (see check 12). That case is below.
+- **Portrait device orientation — iPhone not reachable, iPad covered by check 11b.** The iPhone list allows
+  `UIInterfaceOrientationLandscapeLeft` and `…Right` only, and a quarter-turn on the 17e left it in landscape. The
+  iPad turns with the device: since SKY-103 its list holds all four orientations, and the notice in full-screen
+  portrait on the iPad Air and iPad mini is recorded under checks 11a and 11b. Resized windows can still hand the
+  app a tall, narrow window (see check 12). That case is below.
 
 **Check 33, iOS Dynamic Type — re-run after the PR #8 review fixes (2026-11-05).** Three changes: the scroll view is
 capped at the message's own height and does not bounce, so a message that fits stays one centred block with Quit;
@@ -857,10 +883,9 @@ the accessibility modifiers ahead of the frame; the iPhone 17e was re-run after 
   dragging the body scrolls to its last line ("may be incomplete.") with a visible grey scroll indicator, and
   tapping Quit ends the process.
 - **iPad Air 11-inch (M4) (iOS 27.3) — PASS** in the same four cases. The simulator was in portrait and the app ran
-  full screen in portrait, although the Info.plist allows landscape only on iPad. That contradicts "Portrait
-  device orientation — not reachable" above (observed by turning the 17e, not an iPad): iPadOS 27 does not seem
-  to hold the app to it, which is outside SKY-100 and needs its own ticket. Landscape was covered for layout by
-  SKY-38.
+  full screen in portrait, although the Info.plist then allowed landscape only on iPad: iPadOS 27 does not hold
+  an iPad app to that list. SKY-104 confirmed it and SKY-103 amended FR-006b to accept any iPad window shape (see
+  checks 11a and 11b). Landscape was covered for layout by SKY-38.
 - **macOS — PASS, checked by hand by the user** (`screencapture` is refused): one instance launched with
   `-NSRequiresAquaSystemAppearance YES`, which forces light appearance for that app only, and one in the system's
   dark appearance. Heading, body and Quit are readable in both.

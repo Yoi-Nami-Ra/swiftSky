@@ -7,9 +7,9 @@ import SwiftSkyPlatform
 /// exactly what User Story 2 exists to validate about the shared/platform split (FR-005).
 ///
 /// Single-scene by configuration rather than by code: `UIApplicationSupportsMultipleScenes` is `false`
-/// in Info.plist, so iPadOS offers no multi-window option (FR-006c). Landscape-only is likewise a plist
-/// declaration (FR-006b) — the surface still tolerates any size it is handed, because iPad multitasking
-/// can present shapes that match no device orientation.
+/// in Info.plist, so iPadOS offers no multi-window option (FR-006c). The orientations are likewise a plist
+/// declaration (FR-006b): landscape only on iPhone, all four on iPad — the surface tolerates any size it
+/// is handed, because iPad windows can take shapes that match no device orientation.
 @main
 struct SwiftSkyApp: App {
     var body: some Scene {

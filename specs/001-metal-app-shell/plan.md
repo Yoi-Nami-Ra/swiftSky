@@ -31,7 +31,7 @@ thinnest possible use of AppKit/UIKit for view hosting only. Zero third-party de
 
 **Testing**: Swift Testing, headless, simulation library only (rendering exempt per Principle II)
 
-**Target Platform**: iOS 26+ (iPhone, iPad — landscape only), macOS 26+ (native target only, no
+**Target Platform**: iOS 26+ (iPhone landscape only; iPad any window shape, FR-006b as amended by SKY-103), macOS 26+ (native target only, no
 Catalyst, no "Designed for iPad")
 
 **Project Type**: Cross-platform application — shared layer libraries with thin per-platform app targets
@@ -132,7 +132,7 @@ Sources/
 Apps/
 ├── iOS/
 │   ├── SwiftSkyApp.swift               # @main; single scene, no multi-window
-│   └── Info.plist                      # landscape only; no multiple scenes; black launch screen
+│   └── Info.plist                      # iPhone landscape only, iPad all four; no multiple scenes; black launch screen
 └── macOS/
     ├── SwiftSkyApp.swift               # @main; Window scene, defaultSize, contentMinSize
     └── Info.plist

@@ -106,8 +106,8 @@ the render layer, which knows nothing about what kind of window or view it belon
 
 - A surface with `widthPixels == 0 || heightPixels == 0` is **not renderable**; the loop skips drawing
   rather than attempting it (zero-area edge case).
-- Aspect ratio is unconstrained — any ratio is legal, including portrait-shaped sizes under iPad
-  multitasking despite the app being landscape-only (FR-006b).
+- Aspect ratio is unconstrained — any ratio is legal, including portrait-shaped sizes on iPad, in full
+  screen or a resized window (FR-006b).
 - Value type, so it transfers safely across the FR-030 boundary by copy.
 
 **State transitions**: replaced wholesale, never mutated in place. A new surface takes effect at a

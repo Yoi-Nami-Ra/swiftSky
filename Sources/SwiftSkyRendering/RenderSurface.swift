@@ -45,7 +45,7 @@ public struct RenderSurface: Sendable, Equatable {
     }
 
     /// Aspect ratio is deliberately unconstrained. Any legal size must be filled, including
-    /// portrait-shaped sizes handed to a landscape-only app under iPad multitasking (FR-006b).
+    /// portrait-shaped sizes on iPad, in full screen or a resized window (FR-006b).
     public var aspectRatio: Double? {
         guard isRenderable else { return nil }
         return Double(widthPixels) / Double(heightPixels)

@@ -28,6 +28,7 @@ menus, no settings, no audio.
 - Q: Does the app render continuously at display refresh, or only when the surface needs redrawing? → A: Continuous, display-paced while visible; fully stopped when not visible
 - Q: How does a renderer-initialisation failure reach the user, given FR-007 forbids visible platform-UI content? → A: Minimal platform-UI alert/text stating the reason, then terminate — a documented narrow exception to FR-007
 - Q: Which iOS orientations does the app support? → A: Landscape only, both left and right
+  *(Changed for iPad 2026-12-08, SKY-103: iPadOS 27 does not hold an app to landscape; see FR-006b.)*
 - Q: How is the idle memory budget expressed? → A: Measure and record the baseline, plus a loose absolute ceiling as a bloat tripwire
 - Q: Fixed or variable simulation timestep? → A: Fixed timestep with an accumulator, decoupled from render rate; render-side interpolation deferred
 - Q: Is CI in scope for this feature? → A: No pipeline — a checked-in verification script that CI can call verbatim later; constitution's CI clause recorded as deferred (no remote configured)
@@ -98,10 +99,11 @@ artefacts. Fully verifiable on its own and delivers the first runnable app.
 ### User Story 2 - Player launches the app on iOS and sees a black screen (Priority: P2)
 
 A person taps the swiftSky icon on an iPhone or iPad. The app fills the screen with a uniformly
-black surface, edge to edge, and stays that way. The app is landscape-only: rotating between the two
-landscape orientations keeps the surface filling the screen, and turning the device upright does not
-flip it into portrait. Sending the app to the background and returning to it leaves the screen black
-with no artefacts.
+black surface, edge to edge, and stays that way. On iPhone the app is landscape-only: rotating
+between the two landscape orientations keeps the surface filling the screen, and turning the device
+upright does not flip it into portrait. On iPad the app takes whatever window shape it is given,
+portrait included, and the surface fills it. Sending the app to the background and returning to it
+leaves the screen black with no artefacts.
 
 **Why this priority**: iOS is a required target platform, and it exercises the same shared code
 through a different platform entry point — which is what validates that the shared/platform split
@@ -120,8 +122,9 @@ surface stays correct throughout.
 2. **Given** the app is open in landscape, **When** the user rotates the device to the opposite
    landscape orientation, **Then** the black surface resizes to fill it with no stretching or
    letterboxing.
-3. **Given** the app is open, **When** the user rotates the device to portrait, **Then** the app
-   stays in landscape and does not rotate.
+3. **Given** the app is open on an iPhone, **When** the user rotates the device to portrait,
+   **Then** the app stays in landscape and does not rotate. On an iPad the app turns with the device
+   and the black surface fills the portrait screen (FR-006b).
 4. **Given** the app is open, **When** the user sends it to the background, **Then** the app stops
    producing frames; **When** the user returns to it, **Then** frames resume and the screen is black
    with no stale or corrupted content.
@@ -174,7 +177,7 @@ a violating reference, confirm the build fails, revert it, and record the eviden
   (mid-resize, collapsed, or during window teardown), the app must skip drawing rather than attempt
   to draw into a zero-sized surface.
 - **iPad multitasking sizes**: In Split View, Slide Over, or a resizable window, the surface can be
-  handed a portrait-shaped or unusually narrow size even though the app is landscape-only. It must
+  handed a portrait-shaped or unusually narrow size, and full screen turns with the device. It must
   fill whatever size it is given rather than assuming a landscape aspect ratio.
 - **Pixel density change mid-session**: When the surface's backing scale changes (moving between
   Retina and non-Retina displays, or a display resolution change), the drawable dimensions must
@@ -244,9 +247,12 @@ a violating reference, confirm the build fails, revert it, and record the eviden
 - **FR-006a**: The macOS window MUST open at 1280×720 points and MUST NOT be resizable below
   640×360 points. Its aspect ratio MUST NOT be locked — the surface must fill any legal size, since
   the user may resize freely and full screen imposes the display's own aspect.
-- **FR-006b**: On iOS the app MUST support landscape-left and landscape-right only, and MUST NOT
-  rotate into portrait. It MUST nonetheless tolerate arbitrary surface dimensions, since iPad
-  multitasking can present sizes that match no device orientation.
+- **FR-006b**: On iPhone the app MUST support landscape-left and landscape-right only, and MUST NOT
+  rotate into portrait. On iPad the app MUST accept any window shape the system gives it, full-screen
+  portrait included, and declares all four orientations. It MUST tolerate arbitrary surface
+  dimensions, since iPad multitasking can present sizes that match no device orientation.
+  *(Reworded 2026-12-08, SKY-103: it used to say landscape only on iPad too. iPadOS 27 ignores an
+  iPad app's orientation list, and no supported API holds an app to landscape (SKY-104 spike).)*
 - **FR-006c**: The app MUST support exactly one window/scene, and the platform's multi-window
   affordances MUST be explicitly disabled — no New Window command on macOS and no Window menu entry
   that opens or lists a window (the standard window-management items, such as Minimize, Zoom, the

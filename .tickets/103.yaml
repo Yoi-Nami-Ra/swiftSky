@@ -7,45 +7,64 @@ description: |
   `Apps/iOS/Info.plist` allows only `UIInterfaceOrientationLandscapeLeft`
   and `...Right` under `UISupportedInterfaceOrientations~ipad` (001
   FR-006b). The 001 quickstart's "Portrait device orientation - not
-  reachable" (around line 758) was observed by turning the iPhone 17e, not
+  reachable" (around line 791) was observed by turning the iPhone 17e, not
   an iPad, so it never covered this.
 
-  **Already in place**: the plist lists, `UIApplicationSupportsMultipleScenes`
-  false (FR-006c), and no `UIRequiresFullScreen` (deprecated as of iOS 26.0;
-  do not re-add it). `MetalSurfaceView` already fills any size it is given
-  and recomputes `drawableSize` on layout. There is no scene or orientation
-  code in `Sources` or `Apps`. FR-006b already requires tolerating arbitrary
-  surface sizes, since multitasking can hand the app sizes that match no
-  orientation.
+  **Already in place**: SKY-104 (spike, done) found that iPadOS 27 does not
+  hold an iPad app to landscape: the orientation list is ignored, windowed
+  mode is freely resizable, and full screen turns with the device. No
+  supported way holds landscape (`requestGeometryUpdate` fails with
+  UISceneErrorDomain 101, size restrictions are ignored,
+  `prefersInterfaceOrientationLocked` only freezes whatever orientation the
+  scene is in). TN3192 asks apps to support all orientations. UIKit also
+  logs "Support for all orientations will soon be required" at every launch.
+  The POC is on `poc/ipad-landscape` (never merged, not part of this
+  ticket). Also in place: `UIApplicationSupportsMultipleScenes` false
+  (FR-006c), no `UIRequiresFullScreen` (deprecated; do not re-add), and
+  `MetalSurfaceView` fills any size it is given. 001 check 12 and specs 005
+  and 007 already cover portrait-shaped surfaces.
 
-  **Scope**
-  1. Wait for SKY-104's findings (whether iPadOS 27 ignores the orientation
-     list and whether any supported way holds landscape).
-  2. If landscape can be held, in code or plist, do it on iPad, and keep
-     iPhone as it is (iPhone portrait is already refused, 001 check 11).
-  3. If it cannot be held, amend 001 FR-006b to: landscape only where the
-     platform allows; on iPad the app accepts any window shape, including
-     full-screen portrait. Keep the surface-fills-any-size sentence.
-  4. Re-run the quickstart's "Portrait device orientation" note on an iPad
-     (Air 11-inch and mini), and record there what the iPad does.
-  5. Check that the surface and the failure notice lay out correctly in
+  **Scope** (decided: amend the spec, do not enforce landscape)
+  1. Amend 001 FR-006b (`specs/001-metal-app-shell/spec.md`): on iPhone the
+     app supports landscape-left and landscape-right only; on iPad it
+     accepts any window shape, full-screen portrait included. Keep the
+     surface-fills-any-size sentence. Add a dated "Reworded ... SKY-103"
+     note, as FR-006c has.
+  2. `Apps/iOS/Info.plist`: list all four orientations under
+     `UISupportedInterfaceOrientations~ipad`. Leave the iPhone list alone.
+     Do not adopt `prefersInterfaceOrientationLocked`, and do not re-add
+     `UIRequiresFullScreen`.
+  3. 001 quickstart: split check 11 into an iPhone row (stays landscape) and
+     an iPad row (follows the device), and replace the "Portrait device
+     orientation - not reachable" note with what each iPad does.
+  4. Bring the other 001 statements in line: `research.md` R13,
+     `data-model.md` (~line 110), `tasks.md` T036, `checklists/requirements.md`
+     (~line 85), and the comments citing FR-006b in
+     `Sources/SwiftSkyRendering/RenderSurface.swift` and
+     `Apps/iOS/SwiftSkyApp.swift`.
+  5. Run the portrait check on the iPad Air 11-inch (M4) and the iPad mini
+     (A20 Pro), both iOS 27.3 simulators, windowed and full screen, and
+     record what each does in the quickstart.
+  6. Check that the surface and the failure notice lay out correctly in
      portrait on both iPads.
 
   **Out of scope**: the 1/3-width Split View check (SKY-6, 001 check 12);
-  any change to macOS; adding `UIRequiresFullScreen` back.
+  any change to macOS; any change to the iPhone orientations; adding
+  `UIRequiresFullScreen` back; locking orientation in code.
 
-  **Open questions**: SKY-104 (spike) must answer whether landscape can be
-  enforced on iPadOS 27 at all. The end state (scope 2 or 3) follows from it.
+  **Done when**: FR-006b is amended; the iPad plist lists all four
+  orientations and the "all orientations" runtime issue no longer appears at
+  launch; the 001 quickstart has the split check 11 and records what each
+  iPad does in portrait, with the surface and the failure notice shown laid
+  out correctly (checked by screenshot on both simulators); the iPhone is
+  still held to landscape (check 11, iPhone row). `./Scripts/verify.sh`
+  passes.
 
-  **Done when**: in portrait on an iPad Air 11-inch and an iPad mini, the app
-  is either held to landscape as FR-006b says, or FR-006b is amended, and in
-  both cases the 001 quickstart records what the iPad does and that the
-  surface and the failure notice lay out correctly there (checked by
-  screenshot on both simulators). `./Scripts/verify.sh` passes.
 platform: ipad
-status: refine
+status: qa
 phase: Phase0
 priority: medium
 parent: null
 blocked_by: [104]
 designs: []
+quest: main
