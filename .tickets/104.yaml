@@ -15,8 +15,8 @@ description: |
   window, which sizes)?
 
   Approach: reproduce on the iPad Air 11-inch (M4) and the iPad mini
-  (A20 Pro) simulators, both installed on iOS 27.2 (the ticket's "27.3"
-  does not match an installed runtime), in portrait and landscape, noting
+  (A20 Pro) simulators, both on iOS 27.3 (simulator runtime 24C5049d,
+  installed by 2026-12-08), in portrait and landscape, noting
   the iOS version, the window size and whether the window can be resized.
   Try the candidate ways to hold landscape in a throwaway POC kept out of
   the shipped code (a `poc/ipad-landscape` branch that is never merged,
@@ -31,8 +31,68 @@ description: |
   landscape work or not, the POC's location and verdict, and a
   recommendation for SKY-103: enforce landscape in code or plist, or
   amend FR-006b to accept any iPad window shape.
+
+  Findings (2026-12-08, iOS 27.3 simulators, Debug build of main at
+  58a3aa2 plus the POC):
+  - What the iPad does with the current plist: iPadOS 27 does not hold the
+    app to the `~ipad` landscape list. UIKit logs a runtime issue at every
+    launch: "Update the Info.plist: Support for all orientations will soon
+    be required." The scene sizes the probe logged (points, scene /
+    screen / interface orientation):
+    - iPad Air 11-inch (M4), windowed (its default after install): 528x1180
+      on an 820x1180 portrait screen; after turning the device to landscape
+      528x820 on 1180x820, still portrait-shaped. The window is
+      user-resizable, so any shape is reachable.
+    - iPad Air, full screen (green window button): 1180x820 landscape;
+      turning the device to portrait gives 820x1180, portrait. This is
+      SKY-103's bug.
+    - iPad mini (A20 Pro): launches full screen; 756x1158 portrait, and
+      turns freely between 1158x756 and 756x1158.
+  - Ways to hold landscape, tried in the POC:
+    - Landscape-only `supportedInterfaceOrientations` on the root view
+      controller and `application(_:supportedInterfaceOrientationsFor:)`:
+      ignored; the app ran full screen at 820x1180 portrait.
+    - `UIWindowScene.requestGeometryUpdate(.iOS(interfaceOrientations:
+      .landscape))`: fails with UISceneErrorDomain code 101, "The current
+      windowing mode does not allow for programmatic changes to interface
+      orientation."
+    - `sizeRestrictions.minimumSize` 1180x820: ignored (scene 820x1180
+      with min=1180x820); a minimum wider than the screen cannot be met.
+    - `prefersInterfaceOrientationLocked = true` (full screen): holds the
+      orientation the scene is in when the lock applies. Launched in
+      landscape, it stays landscape when the device turns to portrait, on
+      both iPads (scene 1180x820 / 1158x756, `isInterfaceOrientationLocked`
+      true, device portrait). Launched in portrait, it locks portrait
+      (820x1180). It does not shape a window, needs a UIKit root view
+      controller (the POC replaced the SwiftUI `App` with a UIKit app and
+      scene delegate), and Apple says the system does not guarantee it is
+      honoured. Not tried in windowed mode.
+    - `UIRequiresFullScreen`: not tried; TN3192 says from iOS 27 it no
+      longer opts an app out of resizing, and FR-006b's notes keep it out.
+  - Apple's guidance: TN3192 (revised 2026-10-09) asks apps to support all
+    interface orientations and resizing, and offers
+    `prefersInterfaceOrientationLocked` only for temporary locks (its
+    example is a driving game). A DTS reply on the developer forums
+    (thread 810952) says the same; scene size restrictions are a
+    best-effort preference (thread 802069).
+  - POC: branch `poc/ipad-landscape` (from origin/main 58a3aa2, never to be
+    merged), worktree `.claude/worktrees/poc-ipad-landscape`.
+    `Apps/iOS/SwiftSkyApp.swift` holds the probe and the approaches,
+    picked by launch argument (`--poc-mask`, `--poc-lock`,
+    `--poc-minsize`); `Apps/iOS/Info.plist` adds the scene manifest the
+    UIKit lifecycle needs; `poc-evidence/` holds the screenshots. Verdict:
+    no supported way holds an iPad app to landscape on iPadOS 27; the lock
+    is the only partial one.
+  - Recommendation for SKY-103: take its scope 3. Amend 001 FR-006b to
+    landscape only where the platform allows (iPhone), and on iPad accept
+    any window shape, full-screen portrait included, keeping the
+    surface-fills-any-size sentence. List all four orientations under
+    `UISupportedInterfaceOrientations~ipad`, which also clears the runtime
+    issue above. Do not adopt the lock: it would pin portrait as readily
+    as landscape, needs a lifecycle change away from the SwiftUI `App`,
+    and is not guaranteed.
 platform: ipad
-status: in-progress
+status: done
 phase: Phase0
 priority: medium
 parent: null

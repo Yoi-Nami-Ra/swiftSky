@@ -120,7 +120,7 @@ performance gate.
 
 ## Phase 4: User Story 2 - Player launches the app on iOS and sees a black screen (Priority: P2)
 
-**Goal**: The same shared code driving a black full-screen surface on iOS, landscape-only, through a
+**Goal**: The same shared code driving a black full-screen surface on iOS, landscape-only on iPhone, through a
 different platform entry point.
 
 **Independent Test**: Build and run the iOS target on a device and a simulator; observe a black
@@ -137,7 +137,7 @@ false; it is independently *testable*, which is what matters for the checkpoint.
 
 - [X] T034 [US2] Add the `UIViewRepresentable` variant for iOS to `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift` (depends on T023; FR-005, FR-007)
 - [X] T035 [US2] Implement the iOS app entry point with a single scene in `Apps/iOS/SwiftSkyApp.swift` (depends on T034, T030; FR-005, FR-006c)
-- [X] T036 [P] [US2] Configure `Apps/iOS/Info.plist` — supported orientations limited to `UIInterfaceOrientationLandscapeLeft` and `UIInterfaceOrientationLandscapeRight`, `UIApplicationSupportsMultipleScenes` set to `false`, and a `UILaunchScreen` dictionary with a black background and no image (FR-004a, FR-006b, FR-006c, research.md R13)
+- [X] T036 [P] [US2] Configure `Apps/iOS/Info.plist` — supported orientations limited to `UIInterfaceOrientationLandscapeLeft` and `UIInterfaceOrientationLandscapeRight` (on iPad all four since SKY-103, 2026-12-08), `UIApplicationSupportsMultipleScenes` set to `false`, and a `UILaunchScreen` dictionary with a black background and no image (FR-004a, FR-006b, FR-006c, research.md R13)
 - [X] T037 [US2] Wire iOS scene visibility and orientation/size changes into `SurfaceEvent` delivery, tolerating arbitrary surface dimensions including portrait-shaped iPad multitasking sizes, in `Sources/SwiftSkyPlatform/MetalSurfaceView.swift` (depends on T035; FR-006b, FR-008, FR-029)
 - [~] T038 [US2] Run quickstart checks 3, 11, 12 against the iOS build and record outcomes in `specs/001-metal-app-shell/quickstart.md` — **checks 3 and 11 PASS; check 12 (iPad Split View) blocked, needs an interactive dock drag with no UI-automation path available (quickstart check 12)**
 

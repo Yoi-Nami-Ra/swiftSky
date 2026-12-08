@@ -39,7 +39,7 @@ public final class DebugTextPattern {
     static let insetPoints = 8.0
 
     /// Every printable ASCII character in code order, split so no line exceeds 33 characters — narrow
-    /// enough for iPad Slide Over, the narrowest surface this landscape-only app gets (research.md R13).
+    /// enough for iPad Slide Over, the narrowest surface the app gets (research.md R13).
     static let line1: StaticString = " !\"#$%&'()*+,-./0123456789:;<=>?@"
     static let line2: StaticString = "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
     static let line3: StaticString = "abcdefghijklmnopqrstuvwxyz{|}~"

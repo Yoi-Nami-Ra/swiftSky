@@ -83,7 +83,8 @@ content-bearing features should pass this item cleanly, and it should be re-chec
    FR-007 forbade any visible platform-UI content. FR-007 and SC-002 were amended to carve out the
    exception explicitly.
 4. iOS orientations → landscape-left and landscape-right only (FR-006b). Made User Story 2's
-   rotation scenario testable, and added the iPad-multitasking edge case it implies.
+   rotation scenario testable, and added the iPad-multitasking edge case it implies. *(Changed for iPad
+   2026-12-08, SKY-103: iPad now accepts any window shape, portrait included.)*
 5. Idle memory budget → measure and record the baseline, plus a loose absolute ceiling as a bloat
    tripwire (SC-005). The ceiling's number is deferred to the plan by design.
 

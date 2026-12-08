@@ -26,8 +26,9 @@
 	<key>UIApplicationSupportsMultipleScenes</key>
 	<false/>
 
-	<!-- FR-006b: landscape only, both orientations. Portrait is explicitly out of scope; the surface
-	     must nonetheless fill any size it is given, including portrait-shaped iPad multitasking sizes. -->
+	<!-- FR-006b: iPhone is landscape only, both orientations. iPad lists all four: iPadOS 27 ignores a
+	     shorter list there and logs that all orientations will soon be required (SKY-103, SKY-104). The
+	     surface fills any size it is given, portrait-shaped iPad windows included. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
@@ -35,6 +36,8 @@
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>

@@ -287,7 +287,7 @@ profiling but not release". A named condition makes the intent explicit and grep
 
 ---
 
-## R13. Landscape-only iOS and black launch appearance (FR-006b, FR-004a)
+## R13. iOS orientations and black launch appearance (FR-006b, FR-004a)
 
 **Decision**: Info.plist supported orientations limited to `UIInterfaceOrientationLandscapeLeft` and
 `UIInterfaceOrientationLandscapeRight`; launch screen configured via the `UILaunchScreen` dictionary
@@ -295,6 +295,14 @@ with a black background colour and no image; the macOS window's background set b
 
 **Rationale**: FR-006b and FR-004a. The launch-screen default would show a light background, which is
 precisely the flash FR-004 forbids — so this is a required configuration, not a cosmetic one.
+
+**Amended 2026-12-08 (SKY-103)**: the iPad list (`UISupportedInterfaceOrientations~ipad`) now holds all
+four orientations; the iPhone list is unchanged. The SKY-104 spike found that iPadOS 27 ignores a
+landscape-only iPad list (full screen turns with the device, windows resize freely), that
+`requestGeometryUpdate` with a landscape mask fails (UISceneErrorDomain 101), that a minimum scene size
+is ignored, and that `prefersInterfaceOrientationLocked` only freezes the current orientation and needs
+a UIKit lifecycle. UIKit also logged "Support for all orientations will soon be required" at launch, and
+TN3192 asks apps to support every orientation. `UIRequiresFullScreen` stays absent.
 
 ---
 
