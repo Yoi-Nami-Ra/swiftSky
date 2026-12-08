@@ -327,8 +327,13 @@ orientations. Debug build of this branch, iOS 27.3 simulators, checked by screen
   portrait again. A tap ordered the ship to the point under the finger (marker, ring and path drawn
   there), so the tap mapping holds in portrait.
 - **11b, iPad mini (A20 Pro), full screen — PASS.** The same at 756×1158, and 1158×756 after a turn.
-- **11b, windowed** — not re-run here: reinstalling did not switch the Air out of full screen, and a
-  portrait-shaped Air window (274×776 pt, surface filling it) is already check 12's evidence (SKY-6).
+- **11b, windowed — PASS on both iPads** (run after the merge, on `4711229`). Dragging the window's
+  bottom-right corner inwards from full screen (an injected touch path, held 0.6 s before moving) made a
+  portrait window, about 420×895 pt on the Air and 396×913 pt on the mini, measured from screenshots.
+  The black surface filled it with the ship centred, and a tap ordered the ship to the point under the
+  finger. The failure notice (the same renamed-entry-point Release build as below) wrapped inside the
+  window, with Quit visible and nothing clipped. Seen, not changed: in a window, the system's window
+  controls cover the start of the debug overlay's `mean` and `worst` lines.
 - **Failure notice, portrait — PASS on both iPads.** Release build with the fragment entry point
   renamed to `swiftsky_quad_fragment_RENAMED_SKY103` (reverted, not committed): "swiftSky cannot
   start", the body wrapped across the width inside the margins, and Quit at the right, on black, with
