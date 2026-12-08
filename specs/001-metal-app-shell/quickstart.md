@@ -234,6 +234,7 @@ its constancy by the observation, as on iOS.
 | 8 | Drag a resize handle inward past 640×360 | Window stops shrinking at the minimum | FR-006a |
 | 9 | Open the File and Window menus | **No** New Window command, no Window menu entry that opens or lists a window | SC-014, FR-006c |
 | 10 | Close the window | App quits; no windowless process remains (`pgrep -x swiftSky` returns nothing) | FR-006d |
+| 10a | Press ⌘W (File ▸ Close) | Same as 10; the File menu holds only Close | FR-006d, SC-014 |
 | 11a | Rotate the iPhone to portrait | App stays landscape, does not rotate | FR-006b |
 | 11b | Rotate the iPad to portrait, full screen | App turns with the device; the surface (and the failure notice, check 33) fills the portrait screen and lays out correctly | FR-006b |
 | 12 | Put the iOS app in Split View on iPad | Surface fills whatever size it is given, including portrait-shaped | FR-006b |
@@ -283,8 +284,7 @@ thread), and the developer opened the menus and closed the window by hand.
   (`performClick:` → `sendAction:`) at 14:01:03.057, then AppKit's `terminate:` at 14:01:03.086 and
   `Termination complete` at 14:01:03.110. Afterwards `pgrep -x swiftSky` returned nothing: no windowless
   process remained.
-- **Not covered:** with no File menu there is no Close (⌘W) item either, so ⌘W was not tested as a way to
-  close the window (SKY-98).
+- **Not covered then:** with no File menu there was no Close (⌘W) item either. SKY-98 added one (check 10a).
 - **FR-006d's ordering half — PASS (2026-11-25, SKY-97).** SKY-97 added a
   `NSApplication.willTerminateNotification` observer that posts `SurfaceEvent.willTerminate` through the
   existing event path (`GameSurfaceView.swift`), and `FrameLoop.stopAndDrain()` now logs the drain itself
@@ -300,6 +300,18 @@ thread), and the developer opened the menus and closed the window by hand.
   The loop was stopped and drained 13 ms before "Termination complete", so FR-032's ordering (loop stopped
   and drained before graphics resources are released) holds on a window close, not only on Apple-event
   quits (check 31). Afterwards `pgrep -x swiftSky` returned nothing: no windowless process remained.
+
+**Check 10a — PASS (2026-12-08, SKY-98).** macOS, instrumented Release build, launched with
+`open -n swiftSky.app --args --no-ship --no-debug-overlay`. `Apps/macOS/SwiftSkyApp.swift` replaces the
+`.saveItem` command group with one Close item that calls `performClose` on the key window.
+
+- **Menus** (read through lldb, as for check 9): the menu bar is now swiftSky, **File**, Edit, View, Window
+  and Help. File holds only **Close** (⌘W). No New Window command appeared, the Window menu is as in check 9,
+  and `NSApp.windows` held one window. This replaces check 9's "there is no File menu".
+- **⌘W:** the developer pressed it and the app quit. The system log shows `performKeyEquivalent:` at
+  21:22:11.416, `drain drained elapsed=73.971987ms` at 21:22:11.496, AppKit's `terminate:` at 21:22:11.568
+  and `Termination complete` at 21:22:11.587. The process was gone afterwards.
+- **Not tested:** ⌘W with the About panel in front, which should close only the panel.
 
 **Check 11 (now 11a, iPhone) — PASS (2026-07-28).** Verified by putting the *device* in portrait and observing that the
 app refuses to follow. The simulator's persisted device orientation was set to Portrait, confirmed by

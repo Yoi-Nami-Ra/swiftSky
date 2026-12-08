@@ -3,7 +3,7 @@ import SwiftSkyPlatform
 
 /// macOS entry point.
 ///
-/// Everything here is scene declaration; no behaviour lives in this file (FR-014). The interesting
+/// Everything here is scene declaration and the Close menu command (FR-014). The interesting
 /// choice is `Window` rather than `WindowGroup`, and it is doing three jobs at once:
 ///
 ///   * exactly one window can exist (FR-006c)
@@ -32,5 +32,13 @@ struct SwiftSkyApp: App {
         // FR-006a: opens at 1280×720.
         .defaultSize(width: 1280, height: 720)
         .windowResizability(.contentMinSize)
+        // `Window` adds no File menu, so there is no Close item. This one acts as the close button of
+        // the key window: the game window (FR-006d), or the About panel when that is in front.
+        .commands {
+            CommandGroup(replacing: .saveItem) {
+                Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                    .keyboardShortcut("w")
+            }
+        }
     }
 }

@@ -18,7 +18,7 @@ description: |
   Done when: ⌘W closes the window and quits the app, no New Window command
   appears, and the quickstart records it.
 platform: macos
-status: ready
+status: qa
 phase: Phase0
 priority: medium
 parent: null
