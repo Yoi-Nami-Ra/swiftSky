@@ -7,6 +7,15 @@ description: |
   feed the Newtonian model (SKY-24), the autopilot (SKY-25) and path
   prediction (SKY-26). Outfits come from data.
 
+  Slot types (from the 2026-12 inbox idea "Slots"): at minimum a utility slot
+  type (missile launchers, fuel...) alongside the engine/weapon/shield/cargo
+  types; the typed-slot rules must cover it.
+
+  Engines (from the 2026-12 inbox idea "Engines"): engines are divided into
+  size classes — a bigger class gives more thrust but needs a bigger hull to
+  carry it — and into model lines that differ by performance and visuals.
+  Engine outfits should carry size class and model line as data.
+
   Done when: headless tests cover derived stats, slot rules and that more
   mass means less acceleration.
 platform: macos

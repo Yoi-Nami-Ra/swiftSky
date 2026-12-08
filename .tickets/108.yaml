@@ -1,0 +1,40 @@
+id: 108
+title: "Set allowedTouchTypes on the macOS click recognizer"
+type: bug
+description: |
+  The macOS click recognizer accepts direct touch on macOS 27 but not on
+  macOS 26, so the same build behaves differently on the two systems it
+  supports. Found by a read-only audit with Apple's Xcode skills
+  (macos-touch-gestures, 2026-12-05).
+
+  Sources/SwiftSkyPlatform/MetalSurfaceView.swift:231 (`registerForClicks`)
+  creates an NSClickGestureRecognizer without setting `allowedTouchTypes`. A
+  recognizer created in code accepts direct touch by default on macOS 27 but
+  not on earlier systems, so the skill says to set it explicitly on every
+  recognizer. The deployment target is macOS 26.0: a direct touch (Sidecar, a
+  touch display) orders the ship on macOS 27 and does nothing on macOS 26.
+
+  Already in place: `buttonMask = 0x1` (primary button only),
+  `numberOfClicksRequired = 1`, Control-click filtered in `clicked(_:)`,
+  `acceptsFirstMouse` returning `false` (009).
+
+  Scope: set `recognizer.allowedTouchTypes = .direct` in `registerForClicks`,
+  so a touch orders the ship as a tap does on iOS (008, 009). Keep
+  `buttonMask = 0x1` and everything else as it is.
+
+  Out of scope: other gestures (drags, hover, long press); reading Control
+  from the recognizer (SKY-109).
+
+  No speckit flow needed: this is a one-line change. Do it directly.
+
+  Done when: ./Scripts/verify.sh passes; a click still orders the ship and a
+  Control-click still does not; a direct touch is checked on a touch display
+  or Sidecar on macOS 27 if one is available, otherwise the report says that
+  check was not run.
+platform: macos
+status: ready
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: []
+designs: []

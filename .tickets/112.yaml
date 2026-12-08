@@ -1,0 +1,39 @@
+id: 112
+title: "Parameterise three Swift Testing loops"
+type: task
+description: |
+  Three tests loop over a fixed list of inputs inside one test, so a failure
+  doesn't say which input broke and the others stop being reported on their
+  own. Found by a read-only audit with Apple's Xcode skills (modernize-tests:
+  collapse tests that loop over fixed inputs into `@Test(arguments:)`;
+  2026-12-05).
+
+  Already in place: no XCTest anywhere, no @MainActor on tests, 28 tests
+  already parameterised, and `.serialized` only on AllocationCounterTests,
+  where it is justified (the malloc hook is process-wide).
+
+  Scope, each turned into `@Test(arguments:)` with its assertions unchanged:
+  - Tests/SwiftSkyRenderingTests/GlyphAtlasBitmapTests.swift:36, in
+    `cellMapping`: the five unprintable codes that map to cell 31 (the two
+    printable checks can stay where they are or become their own test).
+  - Tests/SwiftSkyRenderingTests/CameraTests.swift:138, `offSurface`: the
+    four far-away world points.
+  - Tests/SwiftSkyRenderingTests/CameraTests.swift:197,
+    `backingScaleIndependence`: the three world points.
+
+  Out of scope, deliberately left as loops: the corner lists in
+  Tests/SwiftSkyPlatformTests/ClickPositionTests.swift:82 and
+  MoveOrderRequestTests.swift:152 (their cases depend on the size
+  argument), and the sequential-frame loops in DebugTextPatternTests,
+  FrameTimeWindowTests and MainThreadStallTests.swift:78, where order
+  matters.
+
+  Done when: the three tests are parameterised with unchanged assertions and
+  ./Scripts/verify.sh passes.
+platform: macos
+status: ready
+phase: Backlog
+priority: low
+parent: null
+blocked_by: []
+designs: []

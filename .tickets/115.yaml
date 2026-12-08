@@ -1,0 +1,47 @@
+id: 115
+title: "Move CodeQL builds to Xcode 27 once CodeQL supports it"
+type: task
+description: |
+  Waiting on an outside release: CodeQL supporting Swift 6.4 / Xcode 27. Not
+  workable until then, so the ticket stays in refine. It is the wait that
+  SKY-114 (Move the Xcode project file to the JSON format) chose from its
+  open question.
+
+  Why: the CodeQL `c-cpp` and `swift` jobs in .github/workflows/codeql.yml
+  build the macOS app on macos-26 with Xcode 26.5, because CodeQL supports
+  Swift only up to 6.3. That is why CLAUDE.md says macOS app code must compile
+  with both Xcode 26.5 and Xcode 27, and why Xcode 27's JSON project file
+  (.xcproj, SKY-114) cannot be used yet: Xcode 26.5 cannot open it.
+
+  What to watch (data, check it yourself):
+  - CodeQL's supported languages and frameworks page, the Swift row and its
+    compiler versions:
+    https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/
+  - CodeQL's changelog, for a release that adds Swift 6.4 / Xcode 27 support:
+    https://codeql.github.com/docs/codeql-overview/codeql-changelog/
+  Ready to start when a CodeQL release lists Swift 6.4 (Xcode 27) as supported
+  and the CodeQL action bundles that release.
+
+  What changes when it lands:
+  - Move the `c-cpp` and `swift` jobs in .github/workflows/codeql.yml from
+    macos-26 + Xcode 26.5 to the Xcode 27 runner the verify workflow uses
+    (`xcode-27`), and remove the comment that explains the Xcode 26 choice.
+  - Drop CLAUDE.md's rule that macOS app code must compile with both
+    Xcode 26.5 and Xcode 27, and the CodeQL sentence in CLAUDE.md's CI entry
+    that explains it.
+  - Update .github/CI.md, which says the Swift job builds with Xcode 26
+    because CodeQL supports Swift up to 6.3.
+  - Then SKY-114 can drop its open question and go ahead.
+
+  Done when: both CodeQL jobs (`analyze (c-cpp)`, `analyze (swift)`) pass on
+  Xcode 27 on a pull request; CLAUDE.md and .github/CI.md no longer mention
+  Xcode 26.5 or the both-versions rule; the required checks on main still
+  pass for that pull request.
+platform: macos
+status: refine
+phase: Phase0
+priority: low
+parent: null
+blocked_by: []
+designs: []
+quest: side

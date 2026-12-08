@@ -1,0 +1,35 @@
+id: 109
+title: "Read Control from the click recognizer's modifierFlags"
+type: task
+description: |
+  The Control-click filter reads the global keyboard state instead of the
+  state of the click being handled. Found by a read-only audit with Apple's
+  Xcode skills (macos-touch-gestures, input kinds, Principle 6; 2026-12-05).
+
+  Sources/SwiftSkyPlatform/MetalSurfaceView.swift:244, `clicked(_:)`, filters
+  Control-click with `NSEvent.modifierFlags`: the keys held when the action
+  runs, not when the click happened. The skill says to decide from the
+  recognizer being handled, through its own `modifierFlags` (macOS 26.0+,
+  which is the deployment target).
+
+  Already in place: the filter itself and its reason (a Control-click is a
+  secondary click by Mac convention, but AppKit delivers it as a primary
+  click; Command, Option and Shift do not stop the order, 009 clarification).
+
+  Scope: replace `NSEvent.modifierFlags.contains(.control)` with
+  `recognizer.modifierFlags.contains(.control)`. Nothing else changes.
+
+  Out of scope: which touch types the recognizer accepts (SKY-108).
+
+  No speckit flow needed: this is a one-line change. Do it directly.
+
+  Done when: ./Scripts/verify.sh passes, and a Control-click still does not
+  order the ship while a plain, Command, Option and Shift click do (009
+  clarification).
+platform: macos
+status: ready
+phase: Backlog
+priority: low
+parent: null
+blocked_by: []
+designs: []
