@@ -441,8 +441,8 @@ Fixed by removing the branch entirely: renderer construction is now a lazy `@Mai
 `LoopHost`, so `body` has a resolved `Result` to switch on from its first evaluation and has no
 third state to fill. The pre-first-frame appearance is now taken where the spec puts it — and the
 macOS half of that had to be corrected too, because the plist's `NSRequiresAquaSystemAppearance
-= false` only forces *dark* appearance, whose window background is dark grey. Grey is a non-black
-frame under FR-004. `MetalSurfaceView.configureWindowBackground()` now sets the window black.
+= false` only stops the app opting out of Dark Mode, so it follows the system appearance and the
+window background is dark grey in dark and light in light, neither black. A non-black frame breaks FR-004. `MetalSurfaceView.configureWindowBackground()` now sets the window black.
 
 Post-fix audit — grep for `backgroundColor|NSColor|UIColor|draw(|.background(|Rectangle(|Color.`
 across `Sources/SwiftSkyPlatform/`, excluding `RendererFailureNotice.swift` — leaves two matches, both

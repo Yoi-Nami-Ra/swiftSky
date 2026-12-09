@@ -274,8 +274,9 @@ final class MetalSurfaceView: PlatformView {
     /// pre-first-frame appearance, whereas a black SwiftUI view would be the platform-UI layer drawing a
     /// user-visible pixel — the thing SC-002's audit exists to catch.
     ///
-    /// The Info.plist's `NSRequiresAquaSystemAppearance = false` alone is not enough: it forces dark
-    /// appearance, whose window background is dark grey, not black. Grey is a non-black frame (FR-004).
+    /// The Info.plist's `NSRequiresAquaSystemAppearance = false` alone is not enough: it only stops the
+    /// app opting out of Dark Mode, so the app follows the system appearance. The window background is
+    /// then dark grey in dark and light in light, never black. A non-black frame breaks FR-004.
     private func configureWindowBackground() {
         window?.backgroundColor = .black
     }
