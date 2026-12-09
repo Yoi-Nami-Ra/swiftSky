@@ -201,6 +201,10 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
+- `Sources/SwiftSkyPlatform/UserFacingText.swift` and `Resources/Localizable.xcstrings` (SKY-15) — every
+  user-facing string, the app targets' too. A new one gets a catalog key and a member there, with no
+  `defaultValue`, looked up with `bundle: .module`. The rendering layer holds no user-facing wording.
+  English only; debug-overlay text stays out.
 - `Sources/SwiftSkyPlatform/MoveOrderRequest.swift` — "order the ship to the world point under this
   view position": pure and platform-neutral, posted as `SurfaceEvent.moveOrderRequested` through the frame
   loop's one event queue, and converted in the loop against the surface it has applied up to that event.

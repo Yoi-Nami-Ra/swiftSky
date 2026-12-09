@@ -47,7 +47,7 @@ description: |
   SwiftSkyRendering; the platform tests still create no Metal device;
   `./Scripts/verify.sh` passes, including the Release strings check.
 platform: macos
-status: ready
+status: qa
 phase: Phase0
 priority: low
 parent: null

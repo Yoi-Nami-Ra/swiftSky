@@ -37,7 +37,7 @@ public struct RendererFailureNotice: View {
 
             HStack {
                 Spacer()
-                Button("Quit", action: onDismiss)
+                Button(UserFacingText.quit, action: onDismiss)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -45,8 +45,8 @@ public struct RendererFailureNotice: View {
         // Before the frame below, so the accessibility container is the text block and Quit, not the
         // whole screen.
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("swiftSky cannot start")
-        .accessibilityValue(error.userFacingDescription)
+        .accessibilityLabel(UserFacingText.failureTitle)
+        .accessibilityValue(UserFacingText.explanation(for: error))
         // The notice brings its own black, filling the space it is given (still centred), rather than
         // relying on the host. Nothing else is black on the failure path: the black window background
         // is set by `MetalSurfaceView`, which is never built here, and the apps' `.background(.black)`
@@ -63,10 +63,10 @@ public struct RendererFailureNotice: View {
 
     private var message: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("swiftSky cannot start")
+            Text(UserFacingText.failureTitle)
                 .font(.headline)
 
-            Text(error.userFacingDescription)
+            Text(UserFacingText.explanation(for: error))
                 .font(.body)
                 // No line limit and fixed vertical size, so large Dynamic Type sizes wrap rather than
                 // truncate: a truncated error message is no message at all.
@@ -85,11 +85,13 @@ public enum RendererFailureReporter {
     private static let log = Logger(subsystem: "com.swiftsky.app", category: "renderer")
 
     public static func report(_ error: RendererError) {
+        // English, the only language so far (SKY-15).
+        let explanation = UserFacingText.explanation(for: error)
         log.error(
-            "renderer initialisation failed code=\(error.diagnosticCode, privacy: .public) detail=\(error.userFacingDescription, privacy: .public)"
+            "renderer initialisation failed code=\(error.diagnosticCode, privacy: .public) detail=\(explanation, privacy: .public)"
         )
         #if DEBUG
-        assertionFailure("Renderer initialisation failed: \(error.diagnosticCode) — \(error.userFacingDescription)")
+        assertionFailure("Renderer initialisation failed: \(error.diagnosticCode) — \(explanation)")
         #endif
     }
 }

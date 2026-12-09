@@ -36,7 +36,7 @@ struct SwiftSkyApp: App {
         // the key window: the game window (FR-006d), or the About panel when that is in front.
         .commands {
             CommandGroup(replacing: .saveItem) {
-                Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                Button(UserFacingText.closeMenuItem) { NSApp.keyWindow?.performClose(nil) }
                     .keyboardShortcut("w")
             }
         }
