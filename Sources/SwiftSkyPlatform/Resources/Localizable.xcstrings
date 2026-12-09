@@ -1,0 +1,126 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "failure.geometryBufferCreationFailed" : {
+      "comment" : "Renderer-failure explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not allocate the graphics memory it needs to draw."
+          }
+        }
+      }
+    },
+    "failure.noGraphicsDevice" : {
+      "comment" : "Renderer-failure explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not find a graphics device on this system, so it cannot draw."
+          }
+        }
+      }
+    },
+    "failure.pipelineStateCreationFailed" : {
+      "comment" : "Renderer-failure explanation. %@ is the system's error description.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not set up its graphics pipeline: %@"
+          }
+        }
+      }
+    },
+    "failure.quit" : {
+      "comment" : "Button that dismisses the renderer-failure notice and quits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit"
+          }
+        }
+      }
+    },
+    "failure.shaderFunctionMissing" : {
+      "comment" : "Renderer-failure explanation. %@ is the shader function's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky's shader library is missing the function “%@”. The installation may be incomplete."
+          }
+        }
+      }
+    },
+    "failure.shaderLibraryUnavailable" : {
+      "comment" : "Renderer-failure explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not load its compiled graphics shaders. The installation may be incomplete."
+          }
+        }
+      }
+    },
+    "failure.shipImageUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ says which step failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not load the ship image (%@). The installation may be incomplete."
+          }
+        }
+      }
+    },
+    "failure.title" : {
+      "comment" : "Heading and accessibility label of the renderer-failure notice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky cannot start"
+          }
+        }
+      }
+    },
+    "menu.close" : {
+      "comment" : "macOS menu item that closes the key window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "surface.accessibilityLabel" : {
+      "comment" : "Accessibility label of the game surface.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky game surface"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

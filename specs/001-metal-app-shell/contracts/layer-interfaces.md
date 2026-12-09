@@ -99,8 +99,7 @@ public enum RendererError: Error {
     case shaderFunctionMissing(name: String)
     case pipelineStateCreationFailed(underlying: String)
     case geometryBufferCreationFailed
-    /// Human-readable text for the FR-024 notice. English-only in this feature.
-    public var userFacingDescription: String { get }
+    // The notice's wording is the platform layer's: UserFacingText.explanation(for:) (SKY-15).
 }
 
 // Renderer.swift

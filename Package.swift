@@ -52,6 +52,7 @@ let layerSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "swiftSky",
+    defaultLocalization: "en",
     platforms: [
         // FR-022: iOS 26 / macOS 26 floor. No availability fallbacks below this.
         .iOS(.v26),
@@ -98,6 +99,8 @@ let package = Package(
         .target(
             name: "SwiftSkyPlatform",
             dependencies: ["SwiftSkyRendering", "SwiftSkySimulation", "SwiftSkyAllocationCounter"],
+            // Every user-facing string (SKY-15); see UserFacingText.swift.
+            resources: [.process("Resources/Localizable.xcstrings")],
             swiftSettings: layerSettings
         ),
 

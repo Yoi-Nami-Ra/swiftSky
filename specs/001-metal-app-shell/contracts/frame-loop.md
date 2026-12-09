@@ -114,7 +114,7 @@ Renderer initialisation happens **before** the loop starts, on the main thread:
 1. Obtain the graphics device. On failure → `RendererError.noGraphicsDevice`.
 2. Construct `Renderer` (compiles shaders, creates pipeline state and quad). Any failure throws a
    `RendererError`.
-3. On any thrown error: present the FR-024 text-only notice with `userFacingDescription`, emit the
+3. On any thrown error: present the FR-024 text-only notice with `UserFacingText.explanation(for:)`'s wording (SKY-15), emit the
    FR-026 diagnostic, trap in debug builds, and terminate on dismissal. **Never** start the loop, and
    never fall back to a non-pipeline black surface (FR-027).
 4. On success: create the loop and post `visibilityChanged(true)`.

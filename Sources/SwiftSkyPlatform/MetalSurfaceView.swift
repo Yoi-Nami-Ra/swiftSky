@@ -73,18 +73,18 @@ final class MetalSurfaceView: PlatformView {
     /// FR-009: the surface must not be an unlabelled dead zone for assistive technology.
     ///
     /// A pure Metal surface has no accessible children, so without this a screen reader would find an
-    /// unnamed region and move on. English-only — localisation is out of scope for this feature.
+    /// unnamed region and move on.
     private func configureAccessibility() {
         #if os(macOS)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("swiftSky game surface")
+        setAccessibilityLabel(UserFacingText.surfaceAccessibilityLabel)
         #else
         isAccessibilityElement = true
         // Direct interaction: with VoiceOver on, a tap on the surface reaches the game and orders the
         // ship, rather than only selecting the element (008 FR-014, research R5).
         accessibilityTraits = [.image, .allowsDirectInteraction]
-        accessibilityLabel = "swiftSky game surface"
+        accessibilityLabel = UserFacingText.surfaceAccessibilityLabel
         #endif
     }
 
