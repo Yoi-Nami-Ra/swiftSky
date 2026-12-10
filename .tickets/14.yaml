@@ -5,7 +5,7 @@ description: |
   The macOS counterpart of SKY-13: replace the placeholder icon with a macOS app
   icon (macOS icon grid and shape rules differ from iOS). Needs a design first.
 platform: macos
-status: idea
+status: refine
 phase: Phase0
 priority: low
 parent: null
