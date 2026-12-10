@@ -2,13 +2,73 @@ id: 14
 title: "Add macOS app icon and branding"
 type: task
 description: |
-  The macOS counterpart of SKY-13: replace the placeholder icon with a macOS app
-  icon (macOS icon grid and shape rules differ from iOS). Needs a design first.
+  **Already in place** — The macOS target has no app icon: Apps/macOS holds
+  only Info.plist and SwiftSkyApp.swift, there is no asset catalog on the macOS
+  target (Apps/iOS/Assets.xcassets belongs to the iOS target) and no
+  ASSETCATALOG_COMPILER_APPICON_NAME build setting anywhere, so the app shows
+  the platform's placeholder icon (001 accepted that as out of scope). The
+  artwork exists, supplied by the user from an image tool, and is listed in
+  `designs`, checked on the file: design/icons/app-icon-macos.png, 1024 x 1024
+  px, sRGB, no alpha; a full-bleed square with a top-down gunmetal-and-red ship
+  with blue engine plumes on a dark navy space field, no text, not pre-rounded
+  and with no margin or shadow. It is the source of truth for this ticket's
+  icon. SKY-13 (iOS icon) uses its own two-layer artwork and does not reuse
+  this file.
+
+  **Scope**
+  1. Build an Icon Composer file, Apps/macOS/AppIcon.icon, with
+     design/icons/app-icon-macos.png as its single background layer: one flat
+     layer, no ship cut-out, no hand-made dark or tinted variant art, no manual
+     specular or blur tweaks. The system draws the macOS shape and margins. The
+     .icon bundle (icon.json plus an Assets/ folder with a byte-identical copy
+     of the PNG) is checked in. It is separate from SKY-13's iOS .icon because
+     the artwork differs. If the system's default look in any appearance is
+     unreadable, say so and ask rather than drawing variants.
+  2. Wire it to the macOS target only: add AppIcon.icon to its Resources in
+     swiftSky.xcodeproj and set ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon on
+     its Debug and Release configurations. The project is a hand-kept
+     objectVersion 56 file, so edit it by hand, carefully; do not let Xcode
+     rewrite it wholesale. Fallback: if actool in Xcode 27.3, CI's Xcode 27 or
+     CodeQL's Xcode 26.5 cannot build the .icon, use an AppIcon.appiconset with
+     the artwork pre-rounded and inset onto the macOS icon grid, and record why
+     in the commit.
+  3. Add a verify.sh check that the PNG inside AppIcon.icon/Assets is
+     byte-identical to design/icons/app-icon-macos.png, as it does for
+     ship.png (SKY-13 adds the same kind of check for the iOS layers).
+  4. "Branding" in this ticket means the icon only: the macOS window and its
+     appearance are unchanged.
+  5. Amend the 001 note that accepts the placeholder icon (spec.md, assumptions
+     near line 574) to say the macOS icon is now SKY-14's, and mention it in
+     CLAUDE.md's list of built work.
+
+  **Out of scope** — The iOS icon and its layered artwork (SKY-13). Hand-made
+  dark or tinted variant art. Any change to the window or launch appearance. Any
+  change to the artwork itself (regenerating or retouching the PNG is a new
+  design request, not this ticket).
+
+  **Done when**
+  - AppIcon.icon is checked in under Apps/macOS/, its PNG is byte-identical to
+    the design file, and verify.sh fails when they differ.
+  - A Release macOS build succeeds with Xcode 27.3 and the built app contains
+    the compiled icon (an icon entry in the built app's Info.plist and
+    Assets.car); checked once by hand and recorded in the commit message.
+  - The macOS app still compiles with Xcode 26.5, the version CodeQL's macOS
+    build uses.
+  - The icon is looked at in the Dock and Finder in light and dark appearance,
+    and the ship stays readable; the user approves how it looks.
+  - `./Scripts/verify.sh` passes.
+
+  **Open questions** — none. Settled 2026-12-10: Icon Composer .icon with one
+  flat layer, its own Apps/macOS/AppIcon.icon, plus a verify.sh byte-identity
+  check. Not yet verified, and checked during the work: that the hand-kept
+  Xcode project and both Xcode versions accept an .icon in Resources (the
+  appiconset fallback in Scope 2 covers it).
 platform: macos
-status: refine
+status: ready
 phase: Phase0
-priority: low
+priority: high
 parent: null
 blocked_by: []
-designs: []
+designs:
+  - design/icons/app-icon-macos.png
 quest: side

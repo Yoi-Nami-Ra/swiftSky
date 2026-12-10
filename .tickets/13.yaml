@@ -5,55 +5,84 @@ description: |
   **Already in place** — The iOS target has an asset catalog
   (Apps/iOS/Assets.xcassets) holding only the LaunchBackground colour set, and
   Apps/iOS/Info.plist points UILaunchScreen at it: the launch appearance is black
-  and empty by 001 FR-004a. There is no AppIcon set and no
+  and empty by 001 FR-004a. There is no app icon and no
   ASSETCATALOG_COMPILER_APPICON_NAME build setting, so the app shows the
   platform's placeholder icon (001 accepted that placeholder as out of scope).
+  The artwork exists, supplied by the user from an image tool, in design/icons/
+  and is listed in `designs`, checked on the files:
+  - app-icon-ios-background.png: 1024 x 1024 px, sRGB, no alpha; a dark
+    navy-to-teal space gradient with faint stars and no objects.
+  - app-icon-ios-foreground.png: 1024 x 1024 px, sRGB, real alpha, fully
+    transparent outside a top-down gunmetal-and-red ship with a blue engine
+    glow; the opaque ship spans about 756 x 728 px (x 134-890, y 168-896).
+  The two PNGs are the source of truth for the iOS icon.
 
   **Scope**
-  1. The artwork. The user supplies it, generated with an image tool from a
-     prompt the user is given; it does not exist in the repo yet. It is a
-     single 1024 x 1024 px sRGB PNG, opaque (no transparency), square corners
-     (iOS applies the rounded mask itself), no text. It lands at
-     design/icons/app-icon.png, a new folder beside design/sprites/ and
-     design/backgrounds/ (no design/README.md exists to say otherwise), and is
-     added to this ticket's `designs` once the file exists (`set` refuses a
-     path that is missing). The artwork is the source of truth.
-  2. Add AppIcon.appiconset to Apps/iOS/Assets.xcassets as a single
-     "universal" 1024 x 1024 iOS image (one image serves iPhone and iPad),
-     a byte-identical copy of design/icons/app-icon.png, and set
-     ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon on the iOS target's build
-     configurations in swiftSky.xcodeproj.
-  3. Launch branding stays as it is: the launch screen remains black and empty
+  1. Build a layered Icon Composer file, Apps/iOS/AppIcon.icon, from the two
+     layers: background as the fill/background layer, foreground as one layer
+     above it. Icon Composer is the way to hand-build it; the .icon bundle
+     (icon.json plus an Assets/ folder holding byte-identical copies of the two
+     PNGs) is checked in. Use Icon Composer's default light, dark and tinted
+     rendering with no hand-made variant art, and set no manual specular or
+     blur tweaks. If the default dark or tinted look is unreadable (the ship
+     vanishing), say so and ask rather than drawing variants.
+  2. Wire it to the iOS target only: add AppIcon.icon to the iOS target's
+     Resources in swiftSky.xcodeproj (a file reference in the resources build
+     phase, beside Assets.xcassets) and set
+     ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon on its Debug and Release
+     configurations. The project is a hand-kept objectVersion 56 file
+     (the macOS target has no icon either), so edit it by hand, carefully; do
+     not let Xcode rewrite it wholesale. One .icon serves iPhone and iPad.
+     Fallback: if actool in Xcode 27.3 or the CI toolchain cannot build the
+     .icon, fall back to AppIcon.appiconset in Assets.xcassets with one
+     universal 1024 x 1024 image that is a flattened render of the two
+     layers (exported from Icon Composer), and record why in the commit.
+  3. Keep the two layers in step: add a verify.sh check that the two PNGs
+     inside AppIcon.icon/Assets are byte-identical to design/icons/
+     app-icon-ios-background.png and app-icon-ios-foreground.png, as it
+     already does for ship.png.
+  4. Launch branding stays as it is: the launch screen remains black and empty
      (001 FR-004a), with no logo, text or image. "Branding" in this ticket
      means the icon only.
-  4. Amend the 001 note that accepts the placeholder icon (spec.md, assumptions
-     near line 574) to say the iOS icon is now SKY-13's, and mention it in
-     CLAUDE.md's list of built work.
+  5. Amend the 001 note that accepts the placeholder icon (spec.md,
+     assumptions near line 574) to say the iOS icon is now SKY-13's, and
+     mention it in CLAUDE.md's list of built work.
 
-  **Out of scope** — The macOS icon, whose grid and shape rules differ
-  (SKY-14). Dark and tinted icon variants and an Icon Composer (.icon) file:
-  one standard icon is enough for now. Any change to the launch screen. A
-  shipped-image check in verify.sh (see Done when for the one check wanted).
+  **Out of scope** — The macOS icon, with its own flat artwork
+  (design/icons/app-icon-macos.png) and grid rules (SKY-14). Hand-made dark
+  or tinted variant art. Any change to the launch screen. Any change to the
+  artwork itself (regenerating or retouching the PNGs is a new design
+  request, not this ticket).
 
   **Done when**
-  - design/icons/app-icon.png exists, measures 1024 x 1024 px, sRGB, has no
-    alpha channel (checked on the file), and the user has approved it.
-  - AppIcon.appiconset's image is byte-identical to it, and the iOS build
-    settings name AppIcon.
-  - `./Scripts/verify.sh` passes, and a Release iOS build for the simulator
-    has an icon in the built app (the built app's Assets.car or
-    AppIcon60x60@2x.png exists); checked once by hand and recorded in the
-    commit message.
-  - The launch screen still shows no flash: 001's launch checks (SKY-16)
-    are unaffected, and Info.plist's UILaunchScreen is unchanged.
+  - AppIcon.icon is checked in under Apps/iOS/, its two layer files are
+    byte-identical to the design PNGs, and verify.sh fails when they differ.
+  - A Release iOS build for the simulator succeeds with Xcode 27.3 and the
+    built app contains the compiled icon (an icon entry in the built app's
+    Info.plist and Assets.car, or the icon PNGs); checked once by hand and
+    recorded in the commit message.
+  - The icon is looked at in the simulator on the home screen in light, dark
+    and tinted appearance, and the ship stays readable in each; the user
+    approves how it looks.
+  - `./Scripts/verify.sh` passes, with the Xcode version CI uses building
+    the iOS app (verify.yml, `xcode-27`).
+  - The launch screen is unchanged: Info.plist's UILaunchScreen and the
+    LaunchBackground colour set are untouched, so 001's launch checks
+    (SKY-16) are unaffected.
 
-  **Open questions** — none. The user decided to supply the artwork, so the
-  first step is the file arriving; implementation cannot start before it.
+  **Open questions** — none. Settled 2026-12-10: the iOS icon is layered
+  (background plus foreground, built as an Icon Composer .icon), replacing
+  the earlier single flat PNG plan; dark and tinted looks come from Icon
+  Composer's defaults. Not yet verified, and checked during the work: that
+  the hand-kept Xcode project and CI's Xcode accept an .icon in Resources
+  (the appiconset fallback in Scope 2 covers it).
 platform: ios
 status: ready
 phase: Phase0
-priority: low
+priority: high
 parent: null
 blocked_by: []
-designs: []
+designs:
+  - design/icons/app-icon-ios-background.png
+  - design/icons/app-icon-ios-foreground.png
 quest: side
