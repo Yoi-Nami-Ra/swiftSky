@@ -574,6 +574,9 @@ requirement and FR-031's frame-boundary rule.
   in scope; the platform's default icon placeholder is accepted. FR-004a already requires the launch
   appearance to be black and empty, which is the only launch-time visual this feature specifies. Where
   the user stories say "taps the swiftSky icon", that refers to whatever placeholder the platform shows.
+  Amended by SKY-13: the iOS app icon is now SKY-13's, a layered Icon Composer file
+  (`Apps/iOS/AppIcon.icon`) built from `design/icons/`; the launch appearance stays black and empty
+  (FR-004a). The macOS icon is SKY-14's.
 - **No persistence, networking, audio, input handling, or gameplay** is included. Input arrives in a
   later feature, which is why FR-010's data-flow direction is specified now but not exercised.
 
