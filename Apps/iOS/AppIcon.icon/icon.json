@@ -1,0 +1,25 @@
+{
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "app-icon-ios-foreground.png",
+          "name" : "foreground"
+        }
+      ]
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "app-icon-ios-background.png",
+          "name" : "background"
+        }
+      ]
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "iOS"
+    ]
+  }
+}

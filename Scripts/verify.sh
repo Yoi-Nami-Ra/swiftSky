@@ -125,6 +125,22 @@ run_stage "Sources/SwiftSkyRendering/Resources/ship.png is byte-identical to des
     ship_image_matches
 
 # ---------------------------------------------------------------------------
+# The iOS app icon (SKY-13). design/icons/app-icon-ios-{background,foreground}.png are the source of
+# truth; Apps/iOS/AppIcon.icon (an Icon Composer file) holds copies of both as its two layers. A layer
+# that drifts from the design is a failure. To fix it, copy the design files over the layers:
+#
+#     cp design/icons/app-icon-ios-background.png design/icons/app-icon-ios-foreground.png \
+#         Apps/iOS/AppIcon.icon/Assets/
+# ---------------------------------------------------------------------------
+section "iOS app icon layers match the design files"
+ios_icon_layers_match() {
+    cmp -s design/icons/app-icon-ios-background.png Apps/iOS/AppIcon.icon/Assets/app-icon-ios-background.png &&
+        cmp -s design/icons/app-icon-ios-foreground.png Apps/iOS/AppIcon.icon/Assets/app-icon-ios-foreground.png
+}
+run_stage "Apps/iOS/AppIcon.icon/Assets layers are byte-identical to design/icons/app-icon-ios-*.png" \
+    ios_icon_layers_match
+
+# ---------------------------------------------------------------------------
 # The app version. MARKETING_VERSION in the Xcode project is the only copy: Scripts/app-version.sh
 # reads it and fails when the targets disagree, and both Info.plists must take it as
 # $(MARKETING_VERSION) rather than a version of their own. The tickets skill bumps it when a phase
