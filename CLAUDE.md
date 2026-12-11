@@ -48,6 +48,9 @@ from a bundled data file; the debug overlay shows the hold; nothing adds cargo y
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
+The macOS app icon (SKY-14) is `Apps/macOS/AppIcon.icon`, a one-layer Icon Composer file holding a
+byte-identical copy of `design/icons/app-icon-macos.png` (`verify.sh` checks), wired to the macOS target
+only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the window and its appearance are unchanged.
 001 was amended by SKY-90 (FR-007a): management screens (docked, market, galaxy map, outfitter) may be
 SwiftUI views shown over the surface, with their source in `Sources/SwiftSkyPlatform/Screens/` only, so
 001 check 41's audit can tell them apart; the HUD and everything drawn in the game world stay in Metal.

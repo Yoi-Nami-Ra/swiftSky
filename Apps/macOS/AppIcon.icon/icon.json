@@ -1,0 +1,17 @@
+{
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "app-icon-macos.png",
+          "name" : "background"
+        }
+      ]
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
