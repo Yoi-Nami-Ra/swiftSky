@@ -64,7 +64,7 @@ description: |
   Xcode project and both Xcode versions accept an .icon in Resources (the
   appiconset fallback in Scope 2 covers it).
 platform: macos
-status: qa
+status: done
 phase: Phase0
 priority: high
 parent: null
