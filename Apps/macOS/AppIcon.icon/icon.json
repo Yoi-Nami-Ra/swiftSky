@@ -4,7 +4,7 @@
       "layers" : [
         {
           "image-name" : "app-icon-macos.png",
-          "name" : "background"
+          "name" : "app-icon-macos"
         }
       ]
     }

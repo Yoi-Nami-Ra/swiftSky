@@ -141,18 +141,18 @@ run_stage "Apps/iOS/AppIcon.icon/Assets layers are byte-identical to design/icon
     ios_icon_layers_match
 
 # ---------------------------------------------------------------------------
-# The macOS app icon (SKY-14). design/icons/app-icon-macos.png is the source of truth;
-# Apps/macOS/AppIcon.icon (an Icon Composer file) holds a copy as its single layer. A layer
-# that drifts from the design is a failure. To fix it, copy the design file over the layer:
+# The macOS app icon (SKY-14). design/icons/app-icon-macos.png is the source of truth; the Icon
+# Composer file Apps/macOS/AppIcon.icon holds a copy as its one layer. A copy that drifts from the
+# design is a failure. To fix it, copy the design file over the one in the icon:
 #
-#     cp design/icons/app-icon-macos.png Apps/macOS/AppIcon.icon/Assets/
+#     cp design/icons/app-icon-macos.png Apps/macOS/AppIcon.icon/Assets/app-icon-macos.png
 # ---------------------------------------------------------------------------
-section "macOS app icon layer matches the design file"
-macos_icon_layer_matches() {
+section "macOS app icon matches the design file"
+macos_icon_matches() {
     cmp -s design/icons/app-icon-macos.png Apps/macOS/AppIcon.icon/Assets/app-icon-macos.png
 }
-run_stage "Apps/macOS/AppIcon.icon/Assets layer is byte-identical to design/icons/app-icon-macos.png" \
-    macos_icon_layer_matches
+run_stage "Apps/macOS/AppIcon.icon/Assets/app-icon-macos.png is byte-identical to design/icons/app-icon-macos.png" \
+    macos_icon_matches
 
 # ---------------------------------------------------------------------------
 # The app version. MARKETING_VERSION in the Xcode project is the only copy: Scripts/app-version.sh
