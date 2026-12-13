@@ -277,7 +277,7 @@ measurement on both platforms, on `main` and on this branch.
   (quickstart checks 1, 2): all existing and new tests pass, 10 identical passes, no `warning:`
   lines, the Release-instrumentation check passes; complete the Evidence table in
   `specs/023-camera-follows-ship/quickstart.md`. Depends on T008–T020
-- [ ] T024 Mark `.tickets/42.yaml` `status: done`. Depends on T023
+- [x] T024 Mark `.tickets/42.yaml` `status: done`. Depends on T023
 
 ---
 
