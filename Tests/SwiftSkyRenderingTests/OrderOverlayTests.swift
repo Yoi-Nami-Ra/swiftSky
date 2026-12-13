@@ -8,14 +8,15 @@ import Testing
 /// where the line, marker and highlight are placed. Headless: `OrderOverlay` is a value, and nothing
 /// here touches Metal (014 FR-017).
 ///
-/// An 800 × 600 pt surface at 2×: the world origin is at view (400, 300) pt, pixel (800, 600).
+/// An 800 × 600 pt surface at 2×: the world origin is at view (400, 300) pt, pixel (800, 600). The
+/// helper builds the frame's camera, centred on `.zero` unless a test says otherwise (023 R10).
 @Suite("OrderOverlay")
 struct OrderOverlayTests {
     static let surface = RenderSurface(widthPixels: 1_600, heightPixels: 1_200, backingScale: 2)
 
     /// World → surface pixels on `surface`, the way the camera and the overlay compute it.
     static func pixels(_ world: Vector2) -> Vector2 {
-        let view = Camera(surface: surface)!.view(fromWorld: world)
+        let view = Camera(surface: surface, centre: .zero)!.view(fromWorld: world)
         return Vector2(x: view.x * 2, y: view.y * 2)
     }
 
@@ -30,12 +31,15 @@ struct OrderOverlayTests {
         _ state: SimulationState,
         pose: ShipPose? = nil,
         poseTick: UInt64? = nil,
-        surface: RenderSurface = surface
+        surface: RenderSurface = surface,
+        centre: Vector2 = .zero
     ) -> OrderOverlay? {
-        OrderOverlay(
+        let camera = Camera(surface: surface, centre: centre)
+        return OrderOverlay(
             state: state,
             shipPose: pose ?? ShipPose(state.ship),
             poseTick: poseTick ?? state.tickCount - 1,
+            camera: camera,
             surface: surface
         )
     }
@@ -70,11 +74,21 @@ struct OrderOverlayTests {
         #expect(Self.overlay(state) == nil)
     }
 
-    @Test("Nothing is drawn on a surface without a camera")
+    @Test("Nothing is drawn without a camera")
     func noCamera() {
         let state = Self.ordered(to: Vector2(x: 300, y: 100))
         let empty = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 2)
         #expect(Self.overlay(state, surface: empty) == nil)
+        // The camera is handed in: nil on a good surface draws nothing either (023 contract C15).
+        #expect(
+            OrderOverlay(
+                state: state,
+                shipPose: ShipPose(state.ship),
+                poseTick: state.tickCount - 1,
+                camera: nil,
+                surface: Self.surface
+            ) == nil
+        )
     }
 
     // MARK: - Placement (FR-004–FR-006, FR-011, SC-001, SC-002)
@@ -93,7 +107,10 @@ struct OrderOverlayTests {
         let pose = ShipPose(position: Vector2(x: 0.3, y: -0.7), heading: 0.4)
         let overlay = try #require(Self.overlay(state, pose: pose))
         #expect(overlay.linePoints[0] == Self.pixels(pose.position))
-        let sprite = try #require(ShipSpritePlacement(position: pose.position, heading: pose.heading, surface: Self.surface))
+        let camera = Camera(surface: Self.surface, centre: .zero)
+        let sprite = try #require(
+            ShipSpritePlacement(position: pose.position, heading: pose.heading, camera: camera, surface: Self.surface)
+        )
         #expect(overlay.highlightCentre == sprite.centrePixels)
         #expect(overlay.highlightCentre == Vector2(x: 801, y: 601))
     }
@@ -123,6 +140,27 @@ struct OrderOverlayTests {
         let overlay = try #require(Self.overlay(state))
         #expect(overlay.markerCentre == Self.pixels(Vector2(x: -200, y: -50)))
         #expect(Array(Self.line(overlay).dropFirst().dropLast()) == state.plannedPath.points.map(Self.pixels))
+    }
+
+    @Test("A centre that is not the ship's position moves the overlay's points with it")
+    func pointsFollowTheCentre() throws {
+        let state = Self.ordered(to: Vector2(x: 300, y: 100))
+        let centre = Vector2(x: 1000, y: -500)
+        let zeroed = try #require(Self.overlay(state))
+        let shifted = try #require(Self.overlay(state, centre: centre))
+        // Every point moves by the centre in pixels: −cx·scale in x, +cy·scale in y (023 FR-002).
+        let offset = Vector2(x: -2 * centre.x, y: 2 * centre.y)
+
+        #expect(shifted.markerCentre == zeroed.markerCentre + offset)
+        #expect(shifted.highlightCentre == zeroed.highlightCentre + offset)
+        #expect(shifted.lineCount == zeroed.lineCount)
+        // The predicted path points are fractional, so their move is exact only to within a rounding.
+        for index in 0..<shifted.lineCount {
+            let moved = shifted.linePoints[index]
+            let expected = zeroed.linePoints[index] + offset
+            #expect(abs(moved.x - expected.x) <= 1e-9)
+            #expect(abs(moved.y - expected.y) <= 1e-9)
+        }
     }
 
     // MARK: - Reached points (FR-007, research R2)

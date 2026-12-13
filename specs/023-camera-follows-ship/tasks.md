@@ -126,7 +126,7 @@ US3's grid exists, so the centred-flight check runs in Phase 5 (check 11).
 > **NOTE**: written against contracts C1–C13; they pass once Phase 2 is complete — if one fails,
 > fix `Camera.swift` / `ShipSpritePlacement.swift`, not the test (005's T010 precedent).
 
-- [ ] T008 [P] [US1] Update `Tests/SwiftSkyRenderingTests/CameraTests.swift` (R10, C1–C12): every
+- [x] T008 [P] [US1] Update `Tests/SwiftSkyRenderingTests/CameraTests.swift` (R10, C1–C12): every
   existing test gains an explicit centre — `.zero` keeps each 005 expectation as its own case, so
   FR-004's equivalence is tested, not assumed (check 5); add: the world point c maps to
   `(halfWidth, halfHeight)` and to clip `(0, 0)` (C6, check 3); c ± half-extents map to the view
@@ -135,11 +135,11 @@ US3's grid exists, so the centred-flight check runs in Phase 5 (check 11).
   backing scales 1, 2 and 3, on 1,001 × 667 and portrait sizes (C9, FR-003, check 4); `nil` for a
   centre that is NaN or ±∞ in either coordinate, and for a finite centre with an unusable surface
   (C1, C2, FR-005, check 6); cameras differing only in `safeAreaInsets` are equal (C4)
-- [ ] T009 [P] [US1] Update `Tests/SwiftSkyRenderingTests/ShipSpritePlacementTests.swift` (R10):
+- [x] T009 [P] [US1] Update `Tests/SwiftSkyRenderingTests/ShipSpritePlacementTests.swift` (R10):
   with centre = ship position, the sprite's centre lands at the surface centre for ship positions
   across and beyond any screen and headings at many angles (FR-007, US1-4, US1-5, check 7);
   `nil` camera → `nil` placement (C15); centre `.zero` keeps the existing expectations
-- [ ] T010 [P] [US1] Update `Tests/SwiftSkyRenderingTests/OrderOverlayTests.swift` (R10): the test
+- [x] T010 [P] [US1] Update `Tests/SwiftSkyRenderingTests/OrderOverlayTests.swift` (R10): the test
   helper builds a `Camera(surface:centre:)` and passes it in — the expectations are unchanged; with
   a centre that is not the ship's position the overlay's points move with it (C15)
 
