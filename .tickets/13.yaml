@@ -77,7 +77,7 @@ description: |
   the hand-kept Xcode project and CI's Xcode accept an .icon in Resources
   (the appiconset fallback in Scope 2 covers it).
 platform: ios
-status: in-progress
+status: done
 phase: Phase0
 priority: high
 parent: null
