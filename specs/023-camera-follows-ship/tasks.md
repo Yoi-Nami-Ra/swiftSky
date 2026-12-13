@@ -165,7 +165,7 @@ on device, quickstart check 13 reads the logged `world=` under the finger.
   x right, y flipped (US2-2); `nil` camera → `.noCamera` with the state unchanged (C19); a
   non-finite world point still → `.invalidDestination` as in 008; the request stays pure and the
   state byte-identical on every dropped outcome
-- [ ] T012 [US2] On device, on both platforms, run quickstart check 13: tap/click while the camera
+- [x] T012 [US2] On device, on both platforms, run quickstart check 13: tap/click while the camera
   is moving and read the order line with `/usr/bin/log show --last 1m --style compact --predicate 'subsystem == "com.swiftsky.app" AND category == "frame"'`;
   the logged `world=` is the point under the finger at the time of the frame the player saw — while
   the ship flies, the same view position logs different `world=` values (SC-002, US2-3); record the
