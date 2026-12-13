@@ -78,7 +78,7 @@ Record results below as checks are run.
 
 | # | Result | Notes |
 |---|--------|-------|
-| 1 | *pending* | |
+| 1 | PASS (baseline, before any change — run in T001 on `sky-42/camera-follows-ship`) | `./Scripts/verify.sh` exited 0, all stages green (headless suite, iOS + macOS app builds, instrumented and plain Release); no `warning:` lines; instrumented macOS build carries the instrumentation, Release carries none. To be re-run at T023 for the after-figure |
 | 2 | *pending* | |
 | 3–9 | *pending* | |
 | 10a–10b | *pending* | |

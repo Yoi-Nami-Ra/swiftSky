@@ -41,7 +41,7 @@ validated on its own.
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `./Scripts/verify.sh` on the branch before any change and note the baseline: the full
+- [x] T001 Run `./Scripts/verify.sh` on the branch before any change and note the baseline: the full
   suite passes, no `warning:` lines, the Release-instrumentation check passes — the before-figure
   for quickstart check 1 (SC-004)
 
