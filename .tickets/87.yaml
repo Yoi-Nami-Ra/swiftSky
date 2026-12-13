@@ -5,39 +5,65 @@ description: |
   Why it's needed: SKY-49 (star, planets, station), SKY-55 (jump effect),
   SKY-62 (projectiles and hit flash), SKY-63 (NPC ship), SKY-64 (explosion,
   loot canister) and SKY-76 (a second hull) need art; today only
-  design/sprites/ship.png and design/sprites/planet.png exist.
+  design/sprites/ship.png and planet.png exist. These are default,
+  generic sprites so the features can be built and played.
 
-  These are default, generic sprites so the features can be built and
-  played. Specialised art (per faction, per hull, per station type) comes in
-  later follow-up design tickets.
+  Already in place: design/sprites/ship.png (80x80 px, drawn at 40 world
+  units) and design/sprites/planet.png (1024x1024 px, drawn at 200 world
+  units, SKY-43) set the format: square, transparent, sRGB, top-down.
+  design/backgrounds/space.jpg is the palette. The style anchor is the iOS
+  app icon's ship (SKY-13, design/icons/app-icon-ios-foreground.png):
+  gunmetal hulls, red accents (#7D3A39 family), steel-blue engine glows
+  (#6D90AF family), lighting biased to the lower right (TL/BR 0.80).
 
-  When it shows: whenever the feature that uses each sprite is on screen.
+  Delivered: nine sprites in design/sprites/, user-supplied artwork
+  (image tool), checked and post-processed to the format above:
+  1. star.png - amber star disc with turbulent corona. 1024x1024, SKY-49.
+  2. station.png - gunmetal ring station, red docking bays. 1024x1024,
+     SKY-49.
+  3. npc-ship.png - angular interceptor, red wing accents, blue engine
+     glows. 80x80 px (the ship pipeline's validated size), SKY-63.
+  4. hull-2.png - freighter with red cargo pods. 80x80 px, SKY-76.
+  5. projectile.png - amber plasma bolt. 64x64 px, SKY-62.
+  6. hit.png - single-frame spark burst. 128x128 px, SKY-62.
+  7. explosion.png - single-frame fireball. 512x512 px, SKY-64.
+  8. canister.png - red-brown hexagonal loot canister. 128x128 px, SKY-64.
+  9. jump.png - blue-white jump tear. 1024x1024 px, SKY-55.
+  All effect sprites are single frames: no sprite strips; motion and
+  decay come from code-side scale and fade (SKY-55 and SKY-62 already
+  describe short flashes). Fire effects (projectile, hit, explosion)
+  stay warm amber; jump and the engine glows follow the icon's cool
+  blues. npc-ship, hull-2, hit and canister were rescaled to the scoped
+  sizes and projectile and star trimmed/feathered for clean transparent
+  corners (Scripts/design/postprocess-sprites-87.swift, deterministic;
+  the supplied originals were not kept).
+  Scripts/design/generate-sprites-87.swift is the procedural generator
+  (SKY-43 style) used for the initial pass, kept as the style reference
+  for future sprite work.
 
-  Built from: design/sprites/ship.png and planet.png (square transparent
-  top-down PNG, lit from the upper left) and design/backgrounds/space.jpg for
-  palette.
+  Out of scope: specialised art (per faction, per hull, per station
+  type), which comes in later design tickets; sprite strips and any
+  animation pipeline work in the renderer.
 
-  Needed files, each in design/sprites/:
-  1. star.png - a star disc with glow.
-  2. station.png - a generic space station.
-  3. npc-ship.png - a generic NPC ship, clearly distinct from ship.png.
-  4. hull-2.png - a second player hull for the shipyard (SKY-76).
-  5. projectile.png and hit.png - a small bolt and a hit flash.
-  6. explosion.png - an explosion (single frame or a small strip).
-  7. canister.png - a loot canister.
-  8. jump.png - a jump flash effect.
-  Sizes and pixel densities follow planet.png's spec (SKY-43).
-
-  Open questions: who supplies them (provided by the user, or generated
-  with an image tool or rendered by script) - decide before this moves to
-  ready; whether effects are single frames or sprite strips.
-
-  Done when: every file above exists in design/sprites/, is approved, and
-  this ticket's `designs` lists them.
+  Done when: all nine files exist in design/sprites/ at the sizes above,
+  each a square transparent sRGB PNG; the user approves them; and this
+  ticket's `designs` lists all nine paths. SKY-49, SKY-55, SKY-62,
+  SKY-63, SKY-64 and SKY-76 build on them and unblock when this
+  closes.
 platform: macos
-status: refine
+status: qa
 phase: Phase1
 priority: medium
 parent: null
 blocked_by: []
-designs: []
+designs:
+  - design/sprites/star.png
+  - design/sprites/station.png
+  - design/sprites/npc-ship.png
+  - design/sprites/hull-2.png
+  - design/sprites/projectile.png
+  - design/sprites/hit.png
+  - design/sprites/explosion.png
+  - design/sprites/canister.png
+  - design/sprites/jump.png
+quest: side
