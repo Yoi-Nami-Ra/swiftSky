@@ -50,6 +50,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// `DisplayIntervalLearner` for why it is learned and the rules that keep stray gaps out.
     private var displayInterval = DisplayIntervalLearner()
 
+    /// The camera of the most recent **presented** frame (023 FR-008, contract C16): the world the
+    /// player is looking at, which input converts through at the next frame boundary. `nil` until
+    /// the first presented frame; a skipped frame does not update it. Loop thread only, written in
+    /// step 5 and read in step 1 — both inside the frame boundary, so no lock, queue or atomic
+    /// (FR-031 discipline, 023 R4).
+    private var lastDrawnCamera: Camera?
+
     private let renderer: Renderer
     private let layer: CAMetalLayer
 
@@ -252,9 +259,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// Applies queued events. Runs at a frame boundary only, which is what makes FR-031 hold rather
     /// than merely being intended.
     ///
-    /// Events apply in queue order, so a move order request is converted against the surface as it
-    /// stands after every earlier event in the same drain, and of several requests the last one is the
-    /// order flown (008 FR-005, FR-006, contracts C12).
+    /// Events apply in queue order, so of several move order requests the last one is the order flown
+    /// (008 FR-005, FR-006, contracts C12). A request converts through `lastDrawnCamera` — the camera
+    /// of the frame the player last **saw**, not the surface as it stands after every earlier event in
+    /// the same drain, which since 023 is the intended behaviour even when a resize has changed the
+    /// surface underneath (023 FR-008, research R6).
     ///
     /// Allocates nothing when the queue is empty, which is the common case.
     ///
@@ -293,13 +302,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .moveOrderRequested(let request):
                 #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, on: surface)
+                let outcome = request.apply(to: &state, camera: lastDrawnCamera)
                 // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
                 // written after the counted stretch.
                 pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
                 if case .ordered = outcome { arrivalLogged = false }
                 #else
-                _ = request.apply(to: &state, on: surface)
+                _ = request.apply(to: &state, camera: lastDrawnCamera)
                 #endif
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -454,6 +463,12 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // reached points always agree with the sprite (014 contract C4, FR-012).
         let poseTick = interpolates && state.tickCount > 0 ? state.tickCount - 1 : state.tickCount
 
+        // 4c. The frame's camera: the blended position only, hard-locked — no dead zone, no smoothing,
+        //     no lead, and the heading never rotates the view (023 FR-006, R3, contract C14). Built
+        //     once here, the only build per frame, and handed to everything drawn (023 FR-007). `nil`
+        //     only for a non-finite blended position, which a finite ship cannot produce (023 FR-005).
+        let camera = Camera(surface: surface, centre: shipPose.position)
+
         // 4a. Each arrival is logged once (008 FR-015, SC-007b): one comparison and one flag test, in
         //     debug and profiling builds only. Noted here, written after the counted stretch.
         #if SWIFTSKY_INSTRUMENTATION
@@ -468,16 +483,20 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #endif
 
         // 5. Draw. A `false` return is a skipped frame: retain accumulated time, count it, carry on
-        //    (FR-027a, FR-027b).
+        //    (FR-027a, FR-027b). The camera of a presented frame becomes the one input converts
+        //    through; a skipped frame was not drawn, so `lastDrawnCamera` keeps the previous frame's
+        //    camera — the world the player is still looking at (023 FR-008, contract C16).
         let frameStart = CACurrentMediaTime()
         let presented = renderer.render(
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
+            camera: camera,
             surface: surface,
             drawable: update.drawable,
             timestamp: now
         )
+        if presented { lastDrawnCamera = camera }
         let frameSeconds = CACurrentMediaTime() - frameStart
         return (presented ? .presented(seconds: frameSeconds) : .skipped, appliedEvent)
     }

@@ -17,7 +17,8 @@ private func surface(widthPoints: Double, heightPoints: Double, scale: Double) -
 private func destination(ofClickAt bottomLeft: Vector2, on surface: RenderSurface, heightPoints: Double) -> Vector2? {
     var state = SimulationState()
     let view = ClickPosition.viewPoint(fromBottomLeft: bottomLeft, heightPoints: heightPoints)
-    if case .ordered(let destination) = MoveOrderRequest(viewPoint: view).apply(to: &state, on: surface) {
+    if case .ordered(let destination) = MoveOrderRequest(viewPoint: view)
+        .apply(to: &state, camera: Camera(surface: surface, centre: .zero)) {
         return destination
     }
     return nil

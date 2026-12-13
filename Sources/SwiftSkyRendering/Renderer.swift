@@ -155,11 +155,16 @@ public final class Renderer {
     /// - Parameter poseTick: the latest tick at or behind `shipPose`: the tick before the latest when the
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
+    /// - Parameter camera: the frame's camera, built once per frame by the loop from the blended ship
+    ///   position (023 FR-006, FR-007, contract C15). Handed down to everything drawn in the world;
+    ///   `nil` draws no world content — the background quad and text still present, and the frame
+    ///   still returns `true` (023 contract C15, 007 FR-012's precedent).
     @discardableResult
     public func render(
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        camera: Camera?,
         surface: RenderSurface,
         drawable: any CAMetalDrawable,
         timestamp: Double
@@ -195,12 +200,15 @@ public final class Renderer {
         encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
 
-        // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009).
-        encodeOrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface, encoder: encoder)
+        // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
+        // drawn through the frame's one camera (023 FR-007).
+        encodeOrderOverlay(
+            state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface, encoder: encoder
+        )
 
-        // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006).
-        // Nothing here writes back to the logic layer.
-        encodeShip(at: shipPose, surface: surface, encoder: encoder)
+        // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
+        // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
+        encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
 
         // Text on top of the quad, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {
@@ -215,16 +223,23 @@ public final class Renderer {
         return true
     }
 
-    /// Draws the ship at its pose, or nothing when the surface has no camera (007 FR-012) or, in Debug,
-    /// when `--no-ship` hid it.
+    /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera
+    /// (007 FR-012, 023 FR-005, contract C15) or, in Debug, when `--no-ship` hid it.
     ///
     /// Allocation-free (007 FR-011): the placement is a value, and its four corners go to the GPU as 32
     /// bytes through `setVertexBytes`, which copies them into the command stream.
-    private func encodeShip(at pose: ShipPose, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+    private func encodeShip(
+        at pose: ShipPose,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsShip else { return }
         #endif
-        guard let placement = ShipSpritePlacement(position: pose.position, heading: pose.heading, surface: surface)
+        guard let placement = ShipSpritePlacement(
+            position: pose.position, heading: pose.heading, camera: camera, surface: surface
+        )
         else { return }
 
         let (a, b, c, d) = placement.clipCorners
@@ -242,8 +257,8 @@ public final class Renderer {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: ShipSprite.vertexCount)
     }
 
-    /// Draws the current order's marker, highlight and remaining path, or nothing when `OrderOverlay`
-    /// gives none (014 FR-001, FR-015).
+    /// Draws the current order's marker, highlight and remaining path, through the frame's `camera`,
+    /// or nothing when `OrderOverlay` gives none (014 FR-001, FR-015; 023 contract C15).
     ///
     /// Allocation-free (014 FR-013): the overlay and the copies below are stack values, and all of it
     /// goes to the GPU through `setVertexBytes` — at most 2,064 bytes of points, 32 of rings and 32 of
@@ -252,10 +267,13 @@ public final class Renderer {
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        camera: Camera?,
         surface: RenderSurface,
         encoder: any MTLRenderCommandEncoder
     ) {
-        guard let overlay = OrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface)
+        guard let overlay = OrderOverlay(
+            state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface
+        )
         else { return }
 
         let scale = overlay.scale

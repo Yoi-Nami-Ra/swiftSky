@@ -3,13 +3,16 @@ import SwiftSkySimulation
 
 /// Where the ship's image is drawn for one pose on one surface (007 FR-006–FR-008, research R6).
 ///
-/// Built every frame from the ship's position and heading. It is the whole of the placement: the vertex
-/// shader draws `clipCorners` as they are, so what the tests check is what is drawn (research R5). A
-/// plain value of doubles; building one allocates nothing (007 FR-011).
+/// Built every frame from the ship's position and heading, through the frame's camera (023 FR-007):
+/// the camera is handed in rather than built, so the sprite draws through the one camera value the
+/// frame was drawn with (023 R5). It is the whole of the placement: the vertex shader draws
+/// `clipCorners` as they are, so what the tests check is what is drawn (research R5). A plain value
+/// of doubles; building one allocates nothing (007 FR-011).
 ///
 /// The steps, in order:
-/// 1. The camera maps the ship's world position to view points (005 FR-004). No camera, no placement
-///    (007 FR-012).
+/// 1. The camera maps the ship's world position to view points (005 FR-004, 023 FR-002). No camera,
+///    no placement (007 FR-012, 023 contract C15) — the camera is `nil` exactly when the surface has
+///    none or its centre is non-finite (023 FR-005).
 /// 2. Those points, times the backing scale, are rounded to a whole surface pixel (007 FR-006a). With
 ///    the ship 40, 80 or 120 pixels across at 1×, 2× and 3×, a whole-pixel centre puts the image's
 ///    pixel grid on the surface's at every quarter turn, on any surface size (007 FR-010).
@@ -38,10 +41,12 @@ struct ShipSpritePlacement: Sendable, Equatable {
     let surfaceWidthPixels: Double
     let surfaceHeightPixels: Double
 
-    /// The placement for a ship at `position` facing `heading` on `surface`, or `nil` when the surface
-    /// has no camera (005 FR-008, 007 FR-012).
-    init?(position: Vector2, heading: Double, surface: RenderSurface) {
-        guard let camera = Camera(surface: surface) else { return nil }
+    /// The placement for a ship at `position` facing `heading` on `surface`, through the frame's
+    /// `camera`, or `nil` when there is no camera (007 FR-012, 023 FR-005, contract C15). The camera
+    /// carries the mapping (023 R5); the surface still carries the backing scale for the whole-pixel
+    /// rounding and the pixel extents for the clip conversion, which the camera does not (023 R5).
+    init?(position: Vector2, heading: Double, camera: Camera?, surface: RenderSurface) {
+        guard let camera else { return nil }
         let scale = surface.backingScale
 
         let view = camera.view(fromWorld: position)

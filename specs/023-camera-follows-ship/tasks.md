@@ -58,7 +58,7 @@ the product compiles again with the ship already hard-locked to the camera centr
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete — the story tests name
 these new shapes.
 
-- [ ] T002 In `Sources/SwiftSkyRendering/Camera.swift`: add `public let centre: Vector2`; replace
+- [x] T002 In `Sources/SwiftSkyRendering/Camera.swift`: add `public let centre: Vector2`; replace
   `public init?(surface: RenderSurface)` with `public init?(surface: RenderSurface, centre: Vector2)`
   — the only initialiser, the centre has no default (FR-001, R1) — returning `nil` for every 005
   reason (zero area, backing scale not finite and positive, a half-extent that is not a normal
@@ -71,22 +71,22 @@ these new shapes.
   centre of the whole surface, `centre: .zero` is 005's camera bit for bit, the camera is a plain
   32-byte value rebuilt whenever the surface or the centre changes, never updated in place, never
   allocating (FR-010, C13)
-- [ ] T003 [P] In `Sources/SwiftSkyRendering/ShipSpritePlacement.swift`: change the initialiser to
+- [x] T003 [P] In `Sources/SwiftSkyRendering/ShipSpritePlacement.swift`: change the initialiser to
   `init?(position: Vector2, heading: Double, camera: Camera?, surface: RenderSurface)` — the camera
   is handed in instead of built (R5); `nil` camera → `nil` placement (007 FR-012's precedent, C15);
   use `camera.view(fromWorld:)` for the centre and keep the `surface` parameter for the backing-scale
   rounding and pixel extents, exactly as before otherwise. Depends on T002
-- [ ] T004 [P] In `Sources/SwiftSkyRendering/OrderOverlay.swift`: change the initialiser to
+- [x] T004 [P] In `Sources/SwiftSkyRendering/OrderOverlay.swift`: change the initialiser to
   `init?(state: SimulationState, shipPose: ShipPose, poseTick: UInt64, camera: Camera?, surface: RenderSurface)`
   — the camera is handed in instead of built (R5); `nil` camera → `nil` overlay, alongside the
   guards it already has. Depends on T002
-- [ ] T005 In `Sources/SwiftSkyRendering/Renderer.swift`: change `render` to
+- [x] T005 In `Sources/SwiftSkyRendering/Renderer.swift`: change `render` to
   `render(state:shipPose:poseTick:camera:surface:drawable:timestamp:)` with `camera: Camera?` after
   `poseTick` (R5); hand the camera down to `encodeShip(at:camera:surface:encoder:)` and
   `encodeOrderOverlay(state:shipPose:poseTick:camera:surface:encoder:)` in place of building one;
   a `nil` camera draws no world content — the background quad and text still present, the frame
   still returns `true` (C15). Depends on T003, T004
-- [ ] T006 [P] In `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`: change `apply(to:on:)` to
+- [x] T006 [P] In `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`: change `apply(to:on:)` to
   `func apply(to state: inout SimulationState, camera: Camera?) -> MoveOrderOutcome` — the surface
   parameter is gone, the camera value *is* the drawn frame's surface and centre (R6, C17–C19):
   `nil` camera → `.noCamera`, state unchanged; otherwise
@@ -96,7 +96,7 @@ these new shapes.
   allocation-free (C19). Update the existing call sites in
   `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` to the new shape so the test target
   keeps compiling (its behavioural cases for US2 land in Phase 4, T011). Depends on T002
-- [ ] T007 In `Sources/SwiftSkyPlatform/FrameLoop.swift`: add step 4c after the blended pose (4b)
+- [x] T007 In `Sources/SwiftSkyPlatform/FrameLoop.swift`: add step 4c after the blended pose (4b)
   and before the draw (5) — `let camera = Camera(surface: surface, centre: shipPose.position)`, the
   blended position only, never the heading (FR-006, R3, C14); pass it to `renderer.render` (C15);
   add `private var lastDrawnCamera: Camera?` and write it in step 5 when `render` returns `true` —

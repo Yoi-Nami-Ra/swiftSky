@@ -5,10 +5,10 @@ import SwiftSkySimulation
 ///
 /// Posted by the iOS tap, and by SKY-11's click, carried into the frame loop inside
 /// `SurfaceEvent.moveOrderRequested`, and applied there at a frame boundary. The position is in the
-/// surface's **view** space: points from its top-left corner, +y down (005 FR-004). It is converted in
-/// the loop rather than on the main thread, against the surface the loop has applied up to that event,
-/// so a tap is always read against the geometry the player saw and never races a resize (008 research
-/// R2).
+/// surface's **view** space: points from its top-left corner, +y down (005 FR-004). It converts
+/// through the camera the last frame was **drawn** with (023 FR-008): the loop keeps that camera and
+/// hands it in, so a tap lands on the world point that was under the finger in the frame the player
+/// saw — never the geometry of a later frame or a same-drain resize (023 research R6).
 ///
 /// It lives in the platform layer because that is the only layer allowed to name both the rendering
 /// layer's `Camera` and the logic layer's `SimulationState` (001 FR-010). The logic layer sees only a
@@ -29,15 +29,18 @@ public struct MoveOrderRequest: Sendable, Equatable {
 
     /// Turns the request into the ship's move order, replacing any current order whole (006 FR-002).
     ///
-    /// Without a camera for `surface` — zero area or an unusable backing scale (005 FR-008) — or with a
-    /// world point that cannot be an order (006 FR-002), the request is dropped and `state` is left
-    /// exactly as it was (008 FR-006, FR-007). The outcome is returned rather than logged, so this stays
-    /// a pure function the tests can check; the frame loop decides what to log (research R6).
+    /// The camera is the one the last frame was drawn with (023 FR-008, contract C17–C19): its
+    /// half-extents are the drawn frame's surface and its centre the drawn frame's centre, so the
+    /// view position converts against the world the player saw. `nil` — no frame drawn with a camera
+    /// yet, or the drawn frame had none — or a world point that cannot be an order (006 FR-002) drops
+    /// the request and leaves `state` exactly as it was (008 FR-006, FR-007). The outcome is returned
+    /// rather than logged, so this stays a pure function the tests can check; the frame loop decides
+    /// what to log (research R6).
     ///
-    /// Pure and allocation-free: a camera is two `Double`s, built from a few divisions (005 FR-007,
-    /// 008 FR-011, FR-012).
-    func apply(to state: inout SimulationState, on surface: RenderSurface) -> MoveOrderOutcome {
-        guard let camera = Camera(surface: surface) else { return .noCamera }
+    /// Pure and allocation-free: one optional bind, one mapping through the camera value and one
+    /// `setOrder` — no camera is built here (023 research R6, FR-010, contract C19).
+    func apply(to state: inout SimulationState, camera: Camera?) -> MoveOrderOutcome {
+        guard let camera else { return .noCamera }
         let destination = camera.world(fromView: viewPoint)
         return state.setOrder(to: destination) ? .ordered(destination: destination) : .invalidDestination
     }
@@ -47,7 +50,7 @@ public struct MoveOrderRequest: Sendable, Equatable {
 enum MoveOrderOutcome: Equatable {
     /// The ship's order is now to `destination`, in world units.
     case ordered(destination: Vector2)
-    /// The surface had no camera; the state is unchanged.
+    /// No frame has been drawn with a camera yet, or the drawn frame had none; the state is unchanged.
     case noCamera
     /// The world point was not finite; the state is unchanged.
     case invalidDestination
