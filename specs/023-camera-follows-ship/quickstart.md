@@ -240,3 +240,44 @@ the comparison table of check 21.
   Landscape, view (1195.5, 818.5), centre (385.52, 445.00): world (976.02, 43.50) = (385.52 + 1195.5 - 605,
   445.00 + 417 - 818.5), residual below 0.001. T022 passes (iPhone and iPad parts).
 
+
+### Phase 4 (checks 3, 4, 6, 10, 11 and 17, iOS; 2026-12-13)
+
+- Code and gate: `./Scripts/verify.sh` passed with no `warning:` lines; `swift test` runs 139 + 145 + 89 tests
+  (the new `WorldGrid` and `DebugWorldGridOption` suites included), all passing. Files in the session
+  scratchpad `p4/` (screenshots, `grid.log`, `ipad.log`, the analysis scripts), not in the repo.
+- Checks 3 and 4 (T033, SC-006, FR-013): `strings -a` for `debug-world-grid` on the Release macOS executable
+  (`.build/release-check`) gives 0; on the instrumented macOS executable (`.build/instrumented`) gives 1. The
+  Release iOS executable (`.build/release-ios`) gives 0 too.
+- Check 6 (T034), iPhone 17 simulator, instrumented build, `--debug-world-grid --no-debug-overlay`, surface 874 x 402
+  pt, 3 px per point. At rest at the origin the vertical lines are 300 px apart, at pixel coordinate 1311 + 300 k
+  (the surface centre), the horizontal ones at 603 + 300 k: measured centroids equal the prediction (0.000 px).
+  Ten flights in different directions (taps at ten spread points), each with two screenshots 0.5 s apart
+  mid-flight and one after arrival. In each mid-flight shot the ship's world position was recovered from the
+  destination marker's pixel centre (a circle fit, radius 21.00 px = 7 pt x 3, in all 20 shots) and the grid's
+  line centroids (read in linear light) compared with `x = W/2 + 3 (100 k - cx)`, `y = H/2 - 3 (100 k - cy)`:
+  largest error 0.027 px (0.009 pt) in 19 of 20 shots; the other shot (flight 5, first) 0.254 px in y, because
+  the system's home indicator covers the lower half of the marker there and skews its ring fit, and one flight-7 reading (298 px) is a line cut by the left edge of the image
+  (column 0), not a placement error. Spacing 300.0 px in every shot; the lines at the top and bottom rows are in the
+  same columns and at the left and right edges in the same rows (axis-aligned while the ship turned: no
+  rotation). The ship moved between the two shots by (121.9, 38.0), (-71.0, 25.6), (62.8, -27.3), (-74.9, 33.2),
+  (1.6, -33.6), (29.7, 11.6), (-64.0, -4.0), (70.7, -2.0), (-7.2, 27.2) and (-24.1, -12.1) pt (flights 1 to 10), and
+  the grid lines landed where the new position puts them in both shots, so they scrolled by the opposite of each
+  displacement (+y up, 100 units = 100 pt). After arrival the lines are within 0.5 px (0.17 pt) of the position
+  in the `arrived` log line; that gap is the ship settling after arrival, not the grid: with the overlay on,
+  one rest shot (overlay `pos 176.04, -111.36`, log line 175.946, -111.300) matches the lines to 0.003 px in x and
+  0.027 px in y (position rounded to 0.01).
+- iPad Pro 11-inch (M5), instrumented build, ship at (544.41, 306.45) at rest after a flight, 2 px per point:
+  landscape (2420 x 1668 px) lines 200.0 px apart, largest deviation from the prediction 0.26 px in x and 0.14 px in
+  y (the same settling); after turning to portrait (1668 x 2420 px) the same 0.26 / 0.14 px, spacing 200.0 px: the
+  grid keeps its spacing and its world positions across the rotation. Turned back to landscape afterwards.
+- Check 10 (T024's re-check, US4 scenario 2): iPhone, launched with `--no-debug-overlay` and no switch, before and
+  after a tap and a flight: no grid pixel at row 12 or column 12 of either screenshot (a grid line always
+  crosses each of them with the switch on); the order overlay and ship are drawn as before.
+- Check 11 (SC-006): in all 20 mid-flight shots the fully covered stroke pixels (path line, ring, marker) are
+  sRGB (83, 225, 190) both off the grid (3,199 to 6,173 pixels per shot) and on a grid line's columns or rows
+  (28 to 248 pixels per shot): identical, 0/255 apart per component. The only other values in a shot, (82, 224, 188)
+  and one-off neighbours, are the edge fringe and occur both on and off the grid.
+- Check 17, iOS (T034): the plain Release iOS app built with the `xcodebuild` command of check 17, installed and
+  launched with `--debug-world-grid --no-debug-overlay`: row 12 and column 12 are black before and after a tap and
+  a flight (no grid); the switch's string is not in the executable (0 hits). macOS half of check 17: pending user (T044).

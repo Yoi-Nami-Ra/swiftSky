@@ -4,8 +4,9 @@ import QuartzCore
 import SwiftSkySimulation
 import os
 
-/// Draws the visible surface: the black background, the order overlay (014), the ship at its pose
-/// (007), both seen through one camera per frame (023), and any text. Owns
+/// Draws the visible surface: the black background, the debug world grid (023, instrumented builds
+/// only), the order overlay (014), the ship at its pose (007), all seen through one camera per frame
+/// (023), and any text. Owns
 /// Metal, the shaders, the black colour and the ship image.
 ///
 /// Knows nothing about windows, views, scenes, or app lifecycle — only a `CAMetalLayer` to present
@@ -69,6 +70,14 @@ public final class Renderer {
     /// `--no-ship`, so that with `--no-debug-overlay` the surface is uniformly black again and the
     /// 001–003 checks that expect it still apply (007 FR-014). The simulation is unaffected.
     public var drawsShip = true
+
+    /// Whether to draw the world grid, for `--debug-world-grid`. Set once, before the loop starts, by the
+    /// platform layer. Off by default, so no other check sees it (023 FR-011).
+    public var drawsWorldGrid = false
+
+    /// The grid's pipeline, built once (023 research R7). A failure is a `RendererError`, as for the
+    /// order overlay.
+    private let worldGrid: WorldGridPipeline
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -113,6 +122,9 @@ public final class Renderer {
             image: Self.loadShipImage()
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
+        #if SWIFTSKY_INSTRUMENTATION
+        self.worldGrid = try WorldGridPipeline(device: device, library: library, pixelFormat: pixelFormat)
+        #endif
 
         do {
             self.text = try TextRenderer(device: device, library: library, pixelFormat: pixelFormat, font: textFont)
@@ -202,6 +214,13 @@ public final class Renderer {
 
         // One camera for the frame, shared by everything drawn in the world (023 FR-008).
         if let camera = Camera(surface: surface, centre: cameraCentre) {
+            #if SWIFTSKY_INSTRUMENTATION
+            // The debug grid over the background and under the order overlay (023 FR-012).
+            if drawsWorldGrid {
+                encodeWorldGrid(camera: camera, surface: surface, encoder: encoder)
+            }
+            #endif
+
             // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009).
             encodeOrderOverlay(
                 state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface,
@@ -224,6 +243,28 @@ public final class Renderer {
         passDescriptor.colorAttachments[0].texture = nil
         return true
     }
+
+    #if SWIFTSKY_INSTRUMENTATION
+    /// Draws the world grid through `camera` (023 contract C4, C9): one 48-byte `setFragmentBytes` and
+    /// the background quad's four vertices. Allocation-free, with no loop.
+    private func encodeWorldGrid(camera: Camera, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+        let grid = WorldGrid(camera: camera, surface: surface)
+        var uniforms = WorldGridUniforms(
+            centrePixels: SIMD2(Float(grid.centrePixels.x), Float(grid.centrePixels.y)),
+            phase: SIMD2(Float(grid.phase.x), Float(grid.phase.y)),
+            pixelsPerPoint: Float(grid.scale),
+            spacing: Float(WorldGridStyle.spacing),
+            halfWidth: Float(WorldGridStyle.lineWidth / 2 * grid.scale),
+            colour: WorldGridStyle.colour
+        )
+        encoder.setRenderPipelineState(worldGrid.pipelineState)
+        encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
+        withUnsafeBytes(of: &uniforms) { bytes in
+            encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+        }
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
+    }
+    #endif
 
     /// Draws the ship at its pose through `camera`, or nothing in Debug when `--no-ship` hid it. The
     /// caller draws nothing of the world without a camera (007 FR-012, 023 FR-008).

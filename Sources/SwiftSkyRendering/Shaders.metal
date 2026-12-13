@@ -1,7 +1,8 @@
 // swiftSky shaders.
 //
-// Draws per frame, in one pass and in this order (007 FR-009, 014 FR-009): the black background, the
-// order overlay while an order is flown, the ship, then any text.
+// Draws per frame, in one pass and in this order (007 FR-009, 014 FR-009, 023 FR-012): the black
+// background, the debug world grid when asked for, the order overlay while an order is flown, the ship,
+// then any text.
 //
 // The background is a full-screen quad rendered as a triangle strip, filled black. It is trivial by
 // design: the point of 001 FR-002a is that a real draw path exists and is exercised. A pass that merely
@@ -267,4 +268,42 @@ fragment float4 swiftsky_overlay_fragment(
     const float d = distance(p, in.p0 + segment * t);
     const float coverage = clamp(in.halfWidth + 0.5 - abs(d - in.radius), 0.0, 1.0);
     return uniforms.colour * coverage;
+}
+
+// MARK: - Debug world grid (023-camera-follows-ship)
+//
+// One full-surface quad, drawn with `swiftsky_quad_vertex`, only in builds with SWIFTSKY_INSTRUMENTATION
+// and only for `--debug-world-grid`. This function is compiled in every build (research R9): the
+// library is the same for all of them, and nothing outside the instrumented build refers to it.
+//
+// `phase` is the camera centre reduced modulo the spacing on the CPU, so the arithmetic here stays on
+// small numbers however far the ship is from the origin. Blended with `max`, like the overlay.
+
+namespace swiftsky {
+
+/// Mirrors `WorldGridUniforms` on the Swift side — 48 bytes.
+struct GridUniforms {
+    float2 centrePixels;
+    float2 phase;
+    float pixelsPerPoint;
+    float spacing;
+    float halfWidth;
+    float unused;
+    float4 colour;  // linear, premultiplied
+};
+
+}  // namespace swiftsky
+
+/// The style colour times the coverage of the nearer of the two lines, premultiplied. `u` is the pixel's
+/// offset from the surface centre in points, +y up, plus the phase: lines are at its multiples of the
+/// spacing.
+fragment float4 swiftsky_grid_fragment(
+    swiftsky::RasterizerData in [[stage_in]],
+    constant swiftsky::GridUniforms &uniforms [[buffer(0)]])
+{
+    const float2 q = (in.position.xy - uniforms.centrePixels) / uniforms.pixelsPerPoint;
+    const float2 u = float2(q.x + uniforms.phase.x, -q.y + uniforms.phase.y);
+    const float2 d = abs(u - uniforms.spacing * rint(u / uniforms.spacing));
+    const float2 coverage = clamp(uniforms.halfWidth + 0.5 - d * uniforms.pixelsPerPoint, 0.0, 1.0);
+    return uniforms.colour * max(coverage.x, coverage.y);
 }

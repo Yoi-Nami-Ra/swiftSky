@@ -184,6 +184,7 @@ public struct GameSurfaceView: View {
             }
             let shipOptions = DebugShipOptions(arguments: arguments)
             renderer.drawsShip = !shipOptions.hidesShip
+            renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).showsGrid
             var setup = Setup(device: device, renderer: renderer)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
@@ -317,6 +318,19 @@ struct DebugCargoOption: Equatable {
 
     init(arguments: [String]) {
         showsCargo = !arguments.contains(Self.noCargoArgument)
+    }
+}
+
+/// `--debug-world-grid` (023 contract C10): draws the world grid, so the view's movement can be seen.
+/// Off by default, and independent of every other argument. Debug and instrumented Release builds only:
+/// in plain Release the type and its string do not exist (023 FR-013).
+struct DebugWorldGridOption: Equatable {
+    static let argument = "--debug-world-grid"
+
+    var showsGrid: Bool
+
+    init(arguments: [String]) {
+        showsGrid = arguments.contains(Self.argument)
     }
 }
 

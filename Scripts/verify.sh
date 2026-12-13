@@ -3,7 +3,8 @@
 #
 # Builds every destination and runs the headless test suite, then checks that the instrumented macOS
 # build (Scripts/build-instrumented.sh) carries the instrumentation and plain Release does not (019);
-# the Release check includes the debug overlay's cargo labels and `--no-debug-cargo` (022).
+# the Release check includes the debug overlay's cargo labels and `--no-debug-cargo` (022) and
+# `--debug-world-grid` (023).
 # Takes no arguments and needs no setup beyond a clean clone. Exits non-zero if any stage fails. It is
 # the CI job body, verbatim: the `verify` workflow (.github/workflows/verify.yml, spec 018) checks out
 # the commit, makes sure the Metal toolchain is there, and runs this file (constitution v1.1.0,
@@ -252,11 +253,17 @@ if [ -d swiftSky.xcodeproj ]; then
     section "Instrumented and Release builds (macOS)"
     instrumented_has_instrumentation() {
         app=$(./Scripts/build-instrumented.sh macos) || return 1
-        if strings -a "$app/Contents/MacOS/swiftSky" | grep -q 'dropped='; then
-            return 0
+        if ! strings -a "$app/Contents/MacOS/swiftSky" | grep -q 'dropped='; then
+            printf 'no frame-summary text (dropped=) in %s\n' "$app/Contents/MacOS/swiftSky"
+            return 1
         fi
-        printf 'no frame-summary text (dropped=) in %s\n' "$app/Contents/MacOS/swiftSky"
-        return 1
+        # The Release check below looks for this switch; it must exist here, or that check could pass
+        # for the wrong reason (023 FR-013).
+        if ! strings -a "$app/Contents/MacOS/swiftSky" | grep -q 'debug-world-grid'; then
+            printf 'no debug-world-grid in %s\n' "$app/Contents/MacOS/swiftSky"
+            return 1
+        fi
+        return 0
     }
     run_stage "instrumented macOS build carries the instrumentation" \
         instrumented_has_instrumentation
@@ -267,7 +274,7 @@ if [ -d swiftSky.xcodeproj ]; then
             -derivedDataPath .build/release-check CLANG_MODULES_PRUNE_AFTER=0 \
             CODE_SIGNING_ALLOWED=NO -quiet || return 1
         found=$(strings -a .build/release-check/Build/Products/Release/swiftSky.app/Contents/MacOS/swiftSky |
-            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | t  free ' || true)
+            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|debug-world-grid|hold    | t  free ' || true)
         if [ -n "$found" ]; then
             printf 'instrumentation found in the Release executable:\n%s\n' "$found"
             return 1
