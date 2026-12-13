@@ -13,7 +13,7 @@ confined.
 | Domain | Owns | Must never |
 |--------|------|-----------|
 | **Main thread** | Window/scene lifecycle, the `CAMetalLayer`'s view, event origination, the FR-024 notice | Block waiting for a frame (FR-029); touch `SimulationState` or `TimeAccumulator` |
-| **Loop domain** — one serial `DispatchQueue`, QoS `.userInteractive` (R4) | `SimulationState`, `TimeAccumulator`, the current `RenderSurface`, the `Renderer` | Call back synchronously into main-thread state; read the clock more than once per frame (FR-033) |
+| **Loop domain** — one serial `DispatchQueue`, QoS `.userInteractive` (R4) | `SimulationState`, `TimeAccumulator`, the current `RenderSurface`, the last drawn frame's camera (`lastDrawnCamera`, 023), the `Renderer` | Call back synchronously into main-thread state; read the clock more than once per frame (FR-033) |
 
 Because the queue is serial, the loop's state needs no lock — which is what lets the logic layer stay
 free of concurrency constructs entirely (FR-012c).
@@ -25,16 +25,32 @@ free of concurrency constructs entirely (FR-012c).
 Invoked by `CAMetalDisplayLink` on the loop's queue (R5). Ordering is normative.
 
 1. **Apply pending events** — drain the event queue and adopt any new `RenderSurface`. This happens
-   here and nowhere else, which is what makes FR-031's frame-boundary guarantee hold.
+   here and nowhere else, which is what makes FR-031's frame-boundary guarantee hold. A move order
+   request converts through the **last drawn frame's camera** — `lastDrawnCamera`, the camera of the
+   most recent *presented* frame, the world the player actually saw, never the surface as it stands
+   after the drain (023): the order lands on the point that was under the finger on screen. `nil`
+   until the first presented frame; a skipped frame does not update it.
 2. **Bail if not renderable** — if the surface has zero width or height, return without drawing.
 3. **Read the clock once** — exactly one timestamp per frame (FR-033). No other clock read may occur
    anywhere in the frame.
 4. **Advance the simulation** — `ticks = accumulator.consume(elapsed:)`, then
-   `state = Simulation.advance(state, ticks: ticks)`. `ticks` may be `0`; the frame still draws
+   `state = Simulation.advance(state, ticks: ticks, previousPose:)`, which records the ship's pose
+   immediately before the frame's last tick (013). `ticks` may be `0`; the frame still draws
    (FR-021 requires a frame per refresh regardless of change).
-5. **Draw** — `renderer.render(state:surface:into:)`. If it returns `false`, no drawable was available:
+4b. **Blend the drawn pose** — `ShipPose.blended(from: previousPose, to: ShipPose(state.ship),
+    fraction: accumulator.tickFraction)` (013): the pose the ship is drawn at, between the last two
+    ticks by how far the next tick has progressed — up to one tick behind the simulation, never
+    ahead of it. `--no-interpolation` (instrumented builds only) draws the tick pose instead.
+4c. **Build the frame's camera** — `Camera(surface: surface, centre: shipPose.position)`, the
+    blended position only (023): the centre is hard-locked to the ship — no dead zone, no smoothing,
+    no lead — and the heading never rotates the view. The one camera build per frame, handed to
+    everything drawn in step 5. `nil` only for a non-finite blended position, which a finite ship
+    cannot produce.
+5. **Draw** — `renderer.render(state:shipPose:poseTick:camera:surface:drawable:timestamp:)`, with
+   the blended pose and the frame's camera from 4c. If it returns `false`, no drawable was available:
    count a **skipped frame** and return **without** consuming the accumulator further (FR-027a,
-   FR-027b).
+   FR-027b). On `true`, the frame's camera becomes `lastDrawnCamera` (step 1's input-conversion
+   rule); a skipped frame leaves the previous frame's camera in place.
 6. **Record instrumentation** — frame duration, draw-path allocation count, skipped-frame and
    dropped-frame counters, kept separate per FR-027c. Compiled only under
    `SWIFTSKY_INSTRUMENTATION` (FR-021e) and allocation-free itself (FR-021f).

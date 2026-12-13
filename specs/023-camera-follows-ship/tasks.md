@@ -264,12 +264,12 @@ measurement on both platforms, on `main` and on this branch.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T021 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md` (plan, Project
+- [x] T021 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md` (plan, Project
   Structure): add the blended-pose step (013's 4b — never yet recorded in 001's sequence) and
   step 4c (build the frame's camera from the blended position) and the
   input-conversion rule (input converts through the last drawn frame's camera) to the normative
   sequence, so 001's contract stays accurate
-- [ ] T022 [P] Update `CLAUDE.md`: add spec 023 to the "Built so far" paragraph (the camera gains a
+- [x] T022 [P] Update `CLAUDE.md`: add spec 023 to the "Built so far" paragraph (the camera gains a
   required world-space centre, hard-locked to the ship's blended position; input converts through
   the drawn frame's camera; `--debug-world-grid` in instrumented builds) and add the centre,
   `DebugWorldGrid.swift` and the argument to Key locations

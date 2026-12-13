@@ -44,7 +44,11 @@ re-order after arrival starts `aligning` or `burning`, not `flipping` or `brakin
 `specs/021-ios-gpu-frame-capture` (001's checks 4 and 5 closed on iOS, and by SKY-19 on macOS, by an lldb
 probe instead of a GPU capture; no code changes) and
 `specs/022-ship-cargo-hold` (the ship gets a cargo capacity and a hold of commodity amounts, the commodity list
-from a bundled data file; the debug overlay shows the hold; nothing adds cargo yet).
+from a bundled data file; the debug overlay shows the hold; nothing adds cargo yet) and
+`specs/023-camera-follows-ship` (the camera gains a required world-space centre, hard-locked to the
+ship's blended position, so the ship stays mid-screen while it flies; input converts through the
+camera of the frame the player last saw; `--debug-world-grid` draws a faint world-fixed grid in
+instrumented builds).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -197,8 +201,11 @@ artifacts, keep them consistent with these templates.
   check looks for the labels and units, not the phase names: `AutopilotPhase`'s case names stay in
   reflection metadata in every build.
 - `Sources/SwiftSkyRendering/Camera.swift` and `GameSpace.swift` — the camera (world → view points,
-  view points → world, world → clip; `init?(surface:)` is `nil` for a zero-area surface or an
-  unusable backing scale) and
+  view points → world, world → clip; `init?(surface:centre:)` takes a required world-space centre —
+  the world point at the centre of the whole surface — and is `nil` for a zero-area surface, an
+  unusable backing scale or a non-finite centre in either coordinate; since 023 the frame loop
+  hard-locks that centre to the ship's blended position, so the ship stays mid-screen while it
+  flies) and
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
 - `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
@@ -207,13 +214,21 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
+- `Sources/SwiftSkyRendering/Debug/DebugWorldGrid.swift` (023) — the faint world-fixed grid,
+  instrumented builds only (`--debug-world-grid`): lines every 100 world units with world (0, 0) on
+  a crossing, its render pipeline built once by the renderer and drawn after the background and
+  before the order overlay with no geometry and no buffers — one 16-byte `setFragmentBytes` per
+  frame. Its `swiftsky_debug_grid_fragment` stays in the shared metallib for every build, dead code
+  in non-instrumented ones, which have neither the pipeline nor the argument to reach it.
 - `Sources/SwiftSkyPlatform/UserFacingText.swift` and `Resources/Localizable.xcstrings` (SKY-15) — every
   user-facing string, the app targets' too. A new one gets a catalog key and a member there, with no
   `defaultValue`, looked up with `bundle: .module`. The rendering layer holds no user-facing wording.
   English only; debug-overlay text stays out.
 - `Sources/SwiftSkyPlatform/MoveOrderRequest.swift` — "order the ship to the world point under this
   view position": pure and platform-neutral, posted as `SurfaceEvent.moveOrderRequested` through the frame
-  loop's one event queue, and converted in the loop against the surface it has applied up to that event.
+  loop's one event queue, and converted in the loop through `lastDrawnCamera` — the camera of the most
+  recent presented frame, the world the player last saw, not the surface as it stands after the drain
+  (023; `nil` before the first presented frame drops the request as `.noCamera`).
   The iOS tap recogniser (one tap, one finger) and the VoiceOver `.allowsDirectInteraction` trait are in
   `MetalSurfaceView.swift`. Debug and instrumented Release builds log `order view=… world=…` and `arrived world=…`
   lines under subsystem `com.swiftsky.app` (category `frame`). Read them with `/usr/bin/log`: in zsh a
@@ -269,7 +284,8 @@ artifacts, keep them consistent with these templates.
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn; together with
   `--no-debug-overlay` it leaves the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
-  draws the ship at its latest tick instead of between ticks (013). `--debug-main-stall`
+  draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
+  faint world-fixed grid (023). `--debug-main-stall`
   stalls the main thread once (012). `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
