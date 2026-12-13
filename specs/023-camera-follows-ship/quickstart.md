@@ -157,3 +157,16 @@ If a summary shows `allocs` above 0, find the source with lldb as the method's s
 
 To be filled in during implementation: the baseline sha, then each check's date, build and outcome, and
 the comparison table of check 21.
+
+### Baseline (Phase 1, 2026-12-13)
+
+- `BASE` = `107da12b5e31fae45bf67123825632f4520cf436` (HEAD before any code change).
+- `git diff --stat 8884608 "$BASE" -- Sources Tests Scripts Package.swift swiftSky.xcodeproj` is empty. Only
+  spec, plan and tasks files under `specs/023-camera-follows-ship/` (and the design documents of the commit)
+  differ from 8884608; no code.
+- `./Scripts/verify.sh` on that tree: VERIFICATION PASSED, all stages green, no `warning:` lines. Tests:
+  139 + 127 + 80 = 346 tests in 41 suites, all passed (three SwiftPM test targets).
+- Baseline worktree (detached, git-ignored): `.claude/worktrees/sky-42-baseline` at `BASE`. Built with
+  `./Scripts/build-instrumented.sh both`; both apps exist:
+  - iOS simulator: `.claude/worktrees/sky-42-baseline/.build/instrumented/Build/Products/Release-iphonesimulator/swiftSky.app`
+  - macOS: `.claude/worktrees/sky-42-baseline/.build/instrumented/Build/Products/Release/swiftSky.app`

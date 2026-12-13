@@ -28,9 +28,9 @@ this feature edits `.tickets/`; the ticket status is the parent session's.
 
 **Purpose**: record what "before" is, while no code has changed. Changes no source file.
 
-- [ ] T001 Record the baseline in the "Results" section of specs/023-camera-follows-ship/quickstart.md: `BASE=$(git rev-parse HEAD)` taken before any code change, and confirm `git diff --stat 8884608 "$BASE" -- Sources Tests Scripts Package.swift swiftSky.xcodeproj` is empty (8884608 is the commit the research names; if only spec or ticket files differ, say so; if code differs, report it). Run `./Scripts/verify.sh` once and note that it passes and the test count (precedent: 014 T001)
-- [ ] T002 Create the separate, git-ignored worktree: `git worktree add .claude/worktrees/sky-42-baseline "$BASE"` (research R14; no branch is switched in this checkout, the worktree is detached). Do not commit anything from it
-- [ ] T003 Build the instrumented baseline in the worktree: `(cd .claude/worktrees/sky-42-baseline && ./Scripts/build-instrumented.sh both)`; confirm both `.app` paths in the quickstart's "Paths" table exist under `.claude/worktrees/sky-42-baseline/.build/instrumented/` and record them in the Results section. Do NOT remove the worktree: Phases 5 and 6 need it (T046 removes it)
+- [x] T001 Record the baseline in the "Results" section of specs/023-camera-follows-ship/quickstart.md: `BASE=$(git rev-parse HEAD)` taken before any code change, and confirm `git diff --stat 8884608 "$BASE" -- Sources Tests Scripts Package.swift swiftSky.xcodeproj` is empty (8884608 is the commit the research names; if only spec or ticket files differ, say so; if code differs, report it). Run `./Scripts/verify.sh` once and note that it passes and the test count (precedent: 014 T001)
+- [x] T002 Create the separate, git-ignored worktree: `git worktree add .claude/worktrees/sky-42-baseline "$BASE"` (research R14; no branch is switched in this checkout, the worktree is detached). Do not commit anything from it
+- [x] T003 Build the instrumented baseline in the worktree: `(cd .claude/worktrees/sky-42-baseline && ./Scripts/build-instrumented.sh both)`; confirm both `.app` paths in the quickstart's "Paths" table exist under `.claude/worktrees/sky-42-baseline/.build/instrumented/` and record them in the Results section. Do NOT remove the worktree: Phases 5 and 6 need it (T046 removes it)
 
 **Checkpoint**: only quickstart.md changed; `verify.sh` passes; the baseline apps exist.
 
