@@ -14,6 +14,10 @@ struct OrderLogLine: Equatable {
     /// Where the request was given, in view points.
     let viewPoint: Vector2
 
+    /// The centre the last presented frame was drawn about, which the request was converted against
+    /// (023 FR-018).
+    let centre: Vector2
+
     /// The planned path's last point: the predicted end, or `nil` for an empty path.
     let predictedEnd: Vector2?
 
@@ -26,12 +30,13 @@ struct OrderLogLine: Equatable {
     /// Whether the prediction arrives.
     let arrives: Bool
 
-    /// The line for `outcome`, given at `viewPoint`, with the state's planned path after it was applied.
-    /// The path fields describe the new order only when `outcome` is `.ordered`; the dropped lines do not
-    /// print them.
-    init(_ outcome: MoveOrderOutcome, viewPoint: Vector2, path: PlannedPath) {
+    /// The line for `outcome`, given at `viewPoint` against `centre`, with the state's planned path after
+    /// it was applied. The path fields describe the new order only when `outcome` is `.ordered`; the
+    /// dropped lines do not print them.
+    init(_ outcome: MoveOrderOutcome, viewPoint: Vector2, centre: Vector2, path: PlannedPath) {
         self.outcome = outcome
         self.viewPoint = viewPoint
+        self.centre = centre
         predictedEnd = path.last
         predictedTicks = path.endTick
         points = path.count

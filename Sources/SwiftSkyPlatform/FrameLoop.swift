@@ -40,6 +40,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// The ship's pose one tick before `state`, for drawing between the two (013 FR-005). The initial
     /// pose until the first tick.
     private var previousPose = ShipPose(SimulationState().ship)
+
+    /// The centre the last presented frame was drawn about: the drawn ship's position (023 FR-009). A tap
+    /// is converted against it, because it is the world the player saw. Written only after a frame is
+    /// presented, so a skipped frame leaves it. The initial ship's position until the first frame.
+    private var lastDrawnCentre = ShipPose(SimulationState().ship).position
     private var accumulator = TimeAccumulator()
     private var surface = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 1)
     private var instrumentation: Instrumentation
@@ -254,7 +259,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     ///
     /// Events apply in queue order, so a move order request is converted against the surface as it
     /// stands after every earlier event in the same drain, and of several requests the last one is the
-    /// order flown (008 FR-005, FR-006, contracts C12).
+    /// order flown (008 FR-005, FR-006, contracts C12). It is converted about `lastDrawnCentre`, the
+    /// centre of the last presented frame, so every request in one drain uses the same centre, whatever
+    /// the ship has done since (023 FR-009, contracts C5, C6).
     ///
     /// Allocates nothing when the queue is empty, which is the common case.
     ///
@@ -293,15 +300,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .moveOrderRequested(let request):
                 #if SWIFTSKY_INSTRUMENTATION
-                // Phase 3 (SKY-42 T015, T017) replaces the origin with `lastDrawnCentre`.
-                let outcome = request.apply(to: &state, on: surface, centre: .zero)
+                let outcome = request.apply(to: &state, on: surface, centre: lastDrawnCentre)
                 // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
                 // written after the counted stretch.
-                pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
+                pendingOrderLines.append(OrderLogLine(
+                    outcome, viewPoint: request.viewPoint, centre: lastDrawnCentre, path: state.plannedPath
+                ))
                 if case .ordered = outcome { arrivalLogged = false }
                 #else
-                // Phase 3 (SKY-42 T015, T017) replaces the origin with `lastDrawnCentre`.
-                _ = request.apply(to: &state, on: surface, centre: .zero)
+                _ = request.apply(to: &state, on: surface, centre: lastDrawnCentre)
                 #endif
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -442,7 +449,8 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #endif
 
         // 4b. The pose the ship is drawn at: between the last two ticks, by how far the next tick has
-        //     progressed (013 FR-006). Up to one tick behind the simulation, never ahead of it.
+        //     progressed (013 FR-006). Up to one tick behind the simulation, never ahead of it. The
+        //     camera's centre is that pose's position (023 FR-007).
         #if SWIFTSKY_INSTRUMENTATION
         let interpolates = !debugNoInterpolation
         #else
@@ -455,6 +463,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // The latest tick at or behind the drawn pose, from the same switch, so the order overlay's
         // reached points always agree with the sprite (014 contract C4, FR-012).
         let poseTick = interpolates && state.tickCount > 0 ? state.tickCount - 1 : state.tickCount
+        // The view follows the drawn ship, exactly: the same pose as the sprite, so the ship is always at
+        // the surface's centre (023 FR-007). No smoothing, lead, delay or dead zone.
+        let cameraCentre = shipPose.position
 
         // 4a. Each arrival is logged once (008 FR-015, SC-007b): one comparison and one flag test, in
         //     debug and profiling builds only. Noted here, written after the counted stretch.
@@ -470,18 +481,19 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #endif
 
         // 5. Draw. A `false` return is a skipped frame: retain accumulated time, count it, carry on
-        //    (FR-027a, FR-027b).
+        //    (FR-027a, FR-027b). A presented frame records its centre as `lastDrawnCentre`, for the
+        //    next drain's orders (023 FR-009); a skipped one leaves it.
         let frameStart = CACurrentMediaTime()
         let presented = renderer.render(
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
-            // Phase 3 (SKY-42 T015) replaces the origin with the drawn ship's position.
-            cameraCentre: .zero,
+            cameraCentre: cameraCentre,
             surface: surface,
             drawable: update.drawable,
             timestamp: now
         )
+        if presented { lastDrawnCentre = cameraCentre }
         let frameSeconds = CACurrentMediaTime() - frameStart
         return (presented ? .presented(seconds: frameSeconds) : .skipped, appliedEvent)
     }

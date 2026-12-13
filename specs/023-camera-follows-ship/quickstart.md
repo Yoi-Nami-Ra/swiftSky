@@ -182,3 +182,61 @@ the comparison table of check 21.
 - Existing expected values are unchanged: the test diffs only add `centre: .zero` / `camera:` arguments and
   new cases. Removed tests (no longer writable, covered once in `CameraTests`): `ShipSpritePlacementTests`
   `noPlacementWithoutCamera` and `placementWithCamera`, and `OrderOverlayTests` `noCamera`.
+
+### Phase 3 (checks 5, 7, 8, 9, 10 and 22, iPhone part; 2026-12-13)
+
+- Code: `./Scripts/verify.sh` passed with no `warning:` lines; the instrumented iOS build
+  (`./Scripts/build-instrumented.sh ios`) was the app under test. Device: iPhone 17 simulator (iOS 27.3),
+  landscape, surface 874 x 402 pt (2622 x 1206 px screenshots, 3 px per point). Files in the session
+  scratchpad `p3/` (screenshots, `log.txt`, the analysis scripts), not in the repo.
+- Check 5 (T021, SC-001): after and baseline builds, `--no-debug-overlay`, no order, `xcrun simctl io
+  screenshot`: the two PNGs are pixel-identical (`ImageChops.difference` bbox `None`); the ship's bounding box
+  is (1253, 548, 1369, 658) in both, centred on (1311, 603), the surface centre. `--no-ship
+  --no-debug-overlay`: both builds are uniformly black (`getbbox()` is `None`).
+- Check 9 (T023, SC-003, SC-004, FR-018): 27 `order … centre=(cx, cy)` lines over the whole run, 27 of 27
+  within 0.1 of `x = cx + (vx - 437)`, `y = cy + (201 - vy)` (every residual below 0.001). Eleven of them were
+  given while the ship was moving (centres drifting between taps, e.g. (343.1, 145.2), (339.6, 313.9),
+  (463.4, -153.6)); the first order after the ship stopped at (1024.6, 332.3), 1077 units from the origin,
+  landed at the tapped point (world (810.6, 393.9) from view (223.0, 139.3)). No `order dropped` line.
+- Checks 7 and 8, iPhone part (T022): ten flights to different edges (one tap each from rest, a screenshot
+  1.5 s in, then waiting for arrival). The ring's centre was within 0.003 px of the surface centre (1311, 603) in
+  all ten, radius 83.99 px, fitted with the angles where the path line crosses it left out. The marker's world point,
+  recovered from its pixel position and the ring centre, put the ship on the straight line from its start to
+  the destination within 0.05 to 2.5 world units (the marker centre is estimated from the line's end, about
+  1 unit per 3 px), moving 47 to 233 units from the start: the marker stays on its world point and approaches
+  against the ship's motion, the path starts at the ring and ends at the marker. The ring stays around the
+  ship. The iPad rotation part is below.
+- Check 10 and the iOS parts of check 22 (T024): `--debug-ship-spin`: three screenshots differ, all changes
+  inside the ship's footprint around the centre, nothing else drawn, the view does not move.
+  `--no-ship`: no ship drawn (all black before the order); after a tap the ring is centred at (1311.2, 602.2)
+  and the marker moves with the world. `--no-interpolation`: the ring within 0.003 px of the centre, flight to
+  (-325.6, -133.6) arrived; the per-tick movement itself is not visible in a still image and was not
+  measured. Two quick taps: both lines logged (world (371.3, 145.3) then (371.3, -161.3)), the arrival is at
+  (371.27, -161.31): the last wins. A tap on the ship (view (437.0, 200.7)): order to world (371.37, -161.01),
+  the ship at (371.37, -161.35): it arrived back at (371.37, -161.35) after the overshoot. No grid exists
+  yet (re-check in Phase 4).
+- Check 8, iPad part (T022): iPad Pro 11-inch (M5) simulator, instrumented after build, `--no-debug-overlay`,
+  surface 834 x 1210 pt in portrait (1668 x 2420 px, 2 px per point) and 1210 x 834 pt in landscape (the
+  log's world positions give w/2 = 417, h/2 = 605). Two flights of about 500 units first took the ship to
+  (784.0, 1026.0), 1291 units from the origin. Ring centre fitted by a circle fit with the pixels around the
+  path line's crossing left out (15 degrees either side), from `xcrun simctl io screenshot`, each taken with
+  an order still being flown (the path line and marker are drawn), and the surface centre it is compared with:
+
+  | Turn | Shot | Ring centre (px) | Surface centre (px) | Ring radius (px) |
+  |---|---|---|---|---|
+  | landscape to portrait (order from (385.5, 445.0)) | before, landscape | (1209.5, 833.5) | (1210, 834) | 56.01 |
+  | landscape to portrait | after, portrait | (833.49, 1209.5) | (834, 1210) | 56.01 |
+  | portrait to landscape (order from (976.0, 43.5)) | before, portrait | (833.5, 1209.5) | (834, 1210) | 56.01 |
+  | portrait to landscape | after, landscape | (1209.5, 833.5) | (1210, 834) | 56.01 |
+
+  The half pixel is the table's convention only: it numbers pixels by index, so the middle index of an even
+  width is half a pixel below width / 2. Measured about the middle index, the ring is within 0.003 px of the
+  centre in every shot, and its radius is the same in both orientations: nothing scales and the ship is at
+  the new centre. A first attempt, ordered in portrait at
+  (784.0, 1026.0) (portrait shot: ring (833.5, 1209.5), radius 56.01), had arrived before the rotated shot
+  (the flight took about 18 s), so it was repeated with the shots taken straight after the tap and the rotation.
+  Orders: portrait at rest after the rotation, view (818.5, 1195.5), centre (976.05, 43.47): world
+  (1377.55, -547.03) = (976.05 + 818.5 - 417, 43.47 + 605 - 1195.5), residual below 0.001 in x and y.
+  Landscape, view (1195.5, 818.5), centre (385.52, 445.00): world (976.02, 43.50) = (385.52 + 1195.5 - 605,
+  445.00 + 417 - 818.5), residual below 0.001. T022 passes (iPhone and iPad parts).
+

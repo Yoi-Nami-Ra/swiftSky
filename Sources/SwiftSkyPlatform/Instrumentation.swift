@@ -227,9 +227,11 @@ struct Instrumentation {
     ///
     /// An applied order also reports its planned path (010 FR-014): the predicted end point and tick,
     /// interpolated exactly as `recordArrival` writes the arrival, so the two lines can be compared as
-    /// text (010 SC-009); the number of points; and whether the prediction arrives.
+    /// text (010 SC-009); the number of points; and whether the prediction arrives. Every variant ends
+    /// with the centre the request was converted about (023 FR-018).
     func recordOrder(_ line: OrderLogLine) {
         let viewPoint = line.viewPoint
+        let centre = line.centre
         switch line.outcome {
         case .ordered(let destination):
             let end = line.predictedEnd ?? destination
@@ -242,21 +244,24 @@ struct Instrumentation {
                 world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
                 predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
                 ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
-                arrives=\(arrives, privacy: .public)
+                arrives=\(arrives, privacy: .public) \
+                centre=(\(centre.x, privacy: .public), \(centre.y, privacy: .public))
                 """
             )
         case .noCamera:
             Self.log.notice(
                 """
                 order dropped view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
-                reason=no-camera
+                reason=no-camera \
+                centre=(\(centre.x, privacy: .public), \(centre.y, privacy: .public))
                 """
             )
         case .invalidDestination:
             Self.log.notice(
                 """
                 order dropped view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
-                reason=invalid-destination
+                reason=invalid-destination \
+                centre=(\(centre.x, privacy: .public), \(centre.y, privacy: .public))
                 """
             )
         }
