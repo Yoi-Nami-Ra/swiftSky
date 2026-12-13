@@ -273,7 +273,7 @@ measurement on both platforms, on `main` and on this branch.
   required world-space centre, hard-locked to the ship's blended position; input converts through
   the drawn frame's camera; `--debug-world-grid` in instrumented builds) and add the centre,
   `DebugWorldGrid.swift` and the argument to Key locations
-- [ ] T023 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
+- [x] T023 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
   (quickstart checks 1, 2): all existing and new tests pass, 10 identical passes, no `warning:`
   lines, the Release-instrumentation check passes; complete the Evidence table in
   `specs/023-camera-follows-ship/quickstart.md`. Depends on T008–T020
