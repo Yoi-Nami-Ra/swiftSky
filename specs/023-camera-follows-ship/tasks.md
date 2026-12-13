@@ -222,7 +222,7 @@ an instrumented build shows the grid scrolling and a plain Release build shows n
 - [x] T017 [P] [US3] Create `Tests/SwiftSkyPlatformTests/DebugWorldGridOptionTests.swift` (R9,
   R10, check 9): `draws` is true only with `--debug-world-grid`; independent of the other debug
   arguments when mixed with them; the argument string is exactly `"--debug-world-grid"` (C20, C22)
-- [ ] T018 [US3] Verify the grid on device and structurally, and record the evidence in
+- [x] T018 [US3] Verify the grid on device and structurally, and record the evidence in
   `specs/023-camera-follows-ship/quickstart.md`: run quickstart check 10b
   (`grep -n "debug-world-grid\|DebugWorldGrid\|swiftsky_debug_grid_fragment" Sources/`)
   — every Swift hit inside `#if SWIFTSKY_INSTRUMENTATION`, the fragment function in `Shaders.metal`
@@ -251,7 +251,7 @@ measurement on both platforms, on `main` and on this branch.
   — `Camera` is four `let Double`s with no reference or growable storage, `lastDrawnCamera` is one
   loop-thread stored property with no lock, `apply(to:camera:)` is pure arithmetic, and the grid's
   encode is one `setFragmentBytes` of a stack value (US4-2, FR-010)
-- [ ] T020 [US4] Run 011's check 25 by "the method" in
+- [x] T020 [US4] Run 011's check 25 by "the method" in
   `specs/011-draw-allocation-counter/quickstart.md` (quickstart check 14, R11): 60-second runs with
   orders, grid on and off, on macOS and in the iOS simulator, on a `main` checkout for the
   before-figure and on this branch after; record every summary's `allocs=` and the frame times in
