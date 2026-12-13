@@ -158,7 +158,7 @@ on device, quickstart check 13 reads the logged `world=` under the finger.
 
 ### Tests for User Story 2
 
-- [ ] T011 [P] [US2] Update `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` (R10,
+- [x] T011 [P] [US2] Update `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` (R10,
   C17–C19, check 8): the call shape landed in T006, so add the behavioural cases — with a camera of
   centre c drawn last frame, a tap at the surface centre
   orders c (US2-1); a tap at view offset d = (dx, dy) from the centre orders `c + (dx, −dy)` —

@@ -196,4 +196,75 @@ struct MoveOrderRequestTests {
         #expect(outcome == .invalidDestination)
         #expect(state == before)
     }
+
+    // MARK: - While the camera moves (023 US2)
+
+    @Test(
+        "A tap at the surface's centre orders the camera's centre, wherever it has flown (C17, US2-1)",
+        arguments: [
+            Vector2(x: 100, y: -50),
+            Vector2(x: 12_345.678, y: -98_765.432),
+            Vector2(x: -1e6, y: 1e6),
+        ] as [Vector2]
+    )
+    func centreTapOrdersFlownCentre(centre: Vector2) {
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        var state = flyingState()
+        let outcome = request(196.5, 426).apply(to: &state, camera: Camera(surface: surface, centre: centre))
+        #expect(near(destination(outcome), centre))
+        #expect(near(state.autopilot.order?.destination, centre))
+    }
+
+    @Test(
+        "A tap at view offset d = (dx, dy) from the centre orders c + (dx, −dy), x right, y flipped (C18, US2-2)",
+        arguments: [(100.0, 100.0), (-250.5, 400.25), (196.5, -426.0)] as [(Double, Double)]
+    )
+    func offsetTapOrdersOffsetWorld(dx: Double, dy: Double) {
+        let centre = Vector2(x: -12_345.25, y: 98_765.5)
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        var state = flyingState()
+        let outcome = request(196.5 + dx, 426 + dy).apply(to: &state, camera: Camera(surface: surface, centre: centre))
+        #expect(near(destination(outcome), Vector2(x: centre.x + dx, y: centre.y - dy)))
+    }
+
+    @Test("No frame drawn with a camera yet: nil drops the request as .noCamera, state unchanged (C19)")
+    func nilCameraDropsRequest() {
+        var state = flyingState()
+        let before = state
+        #expect(request(196.5, 426).apply(to: &state, camera: nil) == .noCamera)
+        #expect(state == before)
+    }
+
+    @Test(
+        "A non-finite world point is still .invalidDestination through a flown camera, state unchanged",
+        arguments: [(Double.infinity, 10.0), (10.0, -Double.infinity), (Double.nan, 10.0), (10.0, Double.nan)]
+    )
+    func nonFiniteStillInvalidAtFlownCentre(vx: Double, vy: Double) {
+        var state = flyingState()
+        let before = state
+        let camera = Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: Vector2(x: 12_345.678, y: -98_765.432))
+        let outcome = request(vx, vy).apply(to: &state, camera: camera)
+        #expect(outcome == .invalidDestination)
+        #expect(state == before)
+    }
+
+    @Test("The request is pure: equal states take the same path every way the request can go (C19)")
+    func pureOnEqualStates() {
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        let flownCamera = Camera(surface: surface, centre: Vector2(x: 12_345.678, y: -98_765.432))
+        let cases: [(Vector2, Camera?)] = [
+            (Vector2(x: 196.5, y: 426), flownCamera),   // .ordered, at the flown centre
+            (Vector2(x: 100, y: 700), flownCamera),     // .ordered, mid-flight re-order
+            (Vector2(x: 196.5, y: 426), nil),            // .noCamera
+            (Vector2(x: .nan, y: 10), flownCamera),      // .invalidDestination
+        ]
+        for (view, camera) in cases {
+            var first = flyingState()
+            var second = first
+            let a = MoveOrderRequest(viewPoint: view).apply(to: &first, camera: camera)
+            let b = MoveOrderRequest(viewPoint: view).apply(to: &second, camera: camera)
+            #expect(a == b)
+            #expect(first == second)
+        }
+    }
 }
