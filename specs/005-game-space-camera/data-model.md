@@ -24,6 +24,11 @@ The fixed mapping between the world and one surface (spec FR-003…FR-008).
 | `widthPoints` | `Double` (computed) | `2 × halfWidth` | — |
 | `heightPoints` | `Double` (computed) | `2 × halfHeight` | — |
 
+Amended by SKY-42 (023): a field `centre` (`Vector2`, let) is added: the world point drawn at the centre
+of the surface, finite in both coordinates. The construction is `init?(surface:centre:)`, which is also
+`nil` for a non-finite centre, and the mappings below subtract `centre` from the world coordinates
+(and add it back in view → world).
+
 **Construction**: `init?(surface: RenderSurface)`.
 
 - `nil` when `surface.isRenderable` is false (zero width or zero height) or `surface.backingScale` is

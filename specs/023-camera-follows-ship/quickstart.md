@@ -281,3 +281,102 @@ the comparison table of check 21.
 - Check 17, iOS (T034): the plain Release iOS app built with the `xcodebuild` command of check 17, installed and
   launched with `--debug-world-grid --no-debug-overlay`: row 12 and column 12 are black before and after a tap and
   a flight (no grid); the switch's string is not in the executable (0 hits). macOS half of check 17: pending user (T044).
+
+### Phase 5 (checks 18, 19 and 21, iOS; 2026-12-13)
+
+Logs and scripts are in the session scratchpad `p5/` (`base-noGrid.log`, `after-noGrid.log`, `after-grid.log`,
+`an.py`), not in the repo.
+
+- **Setup.** iPhone 17 simulator (iOS 27, the `iPhone 17` device), surface 874 x 402 pt, tap space 1568 x 721,
+  optimised instrumented builds (`./Scripts/build-instrumented.sh ios`): the baseline from the worktree
+  (`107da12`) and the after build from HEAD `de31f7c`. Logs streamed with `xcrun simctl spawn <udid> log stream
+  --style compact --predicate 'subsystem == "com.swiftsky.app" AND category == "frame"'`, started before the
+  app. Each run: fresh install, launched with no argument (the third run with `--debug-world-grid`), ten taps at
+  the same ten points in the same order (1300,150) (300,600) (1000,620) (200,200) (1400,500) (800,100)
+  (500,450) (1200,300) (250,650) (900,400), one every 6 to 7 s (the first within 2 s of launch in the baseline
+  run, within about 10 s in the others, because the tap space was reported as changed and a screenshot was
+  needed), so the ship flew for most of each run. The baseline run's first tap, 2 s after launch, gave no order
+  line (its first `order view=` is the second tap's), hence 9 orders there against 10 in the others. No build and no test ran during a run.
+- **What the fields are** (`Instrumentation.swift`, 011): a summary every 120 frames. `frames=`, `mean=`,
+  `worst=` and `ticks=` run from launch (so `mean=` of the last summary is the run's mean, and `worst=` the
+  worst frame so far); `allocs=`, `allocframes=`, `eventallocs=` and `gfxallocs=` count the 120 frames since the
+  previous summary. `gfxallocs ÷ frames` is therefore `gfxallocs ÷ 120`. All figures below are over the first
+  21 summaries of each run (2,520 frames), computed with `an.py`. `allocation counter ready` appeared in all
+  three runs.
+
+| Run (check) | Orders / arrivals in the 21 summaries | `allocs` first, then the other 20 | `allocframes` first, then the other 20 | `eventallocs` (first; others) | `mean` at 2,520 frames | `worst` so far | `budget` | `gfxallocs ÷ frames` first; others |
+|---|---|---|---|---|---|---|---|---|
+| Baseline, no grid (18) | 9 / 8 | 1; 0 in all 20 | 1; 0 in all 20 | 4487; 0 or 1 | 0.2448 ms | 5.161 ms | 16.666667 ms | 29.11; 28.00 to 28.01 |
+| After, no grid (19) | 10 / 9 | 1; 0 in all 20 | 1; 0 in all 20 | 4436; 0 or 1 | 0.2457 ms | 6.429 ms | 16.666667 ms | 29.11; 28.00 |
+| After, `--debug-world-grid` (19) | 10 / 10 | 1; 0 in all 20 | 1; 0 in all 20 | 4702; 0 or 1 | 0.2653 ms | 10.453 ms | 16.666667 ms | 29.11; 28.00 to 28.01 |
+
+- **Check 18 (T040), baseline.** As above: `allocs=0 allocframes=0` in every summary but the first, `skipped=0
+  dropped=0`.
+- **Check 19 (T040), after.** Without and with the switch: `allocs=0 allocframes=0` in every summary but the
+  first (the first, `allocs=1 allocframes=1`, is the one-off start-up allocation; the baseline's first summary
+  reads the same). That includes every summary that covers an `order …` or `arrived …` line: 19 order and
+  arrival lines fell in the 21 summaries of the second run and 20 in the third, and the summaries holding
+  them read `allocs=0 allocframes=0`, with `eventallocs=1` on the summaries that applied an order (the drain's
+  own copy of the event queue, as in 011 check 10) and 0 on the others. `skipped=0 dropped=0` in both. No
+  lldb search was needed, because `allocs` was 0 outside the first summary in all three runs.
+- **The order line** now ends with `centre=(x, y)`, e.g. the first order of the second run:
+  `order view=(724.666667, 83.666667) world=(287.666667, 117.333333) … centre=(0.000000, 0.000000)`, and the
+  second, given while the ship was flying: `world=(12.652021, -18.527792) … centre=(282.318687, 115.138875)`
+  (the world point differs from the baseline's for the same tap, as intended: taps are relative to the ship).
+- **Check 21 (T041), comparison, iOS** (macOS rows: `pending user`, T045; SC-007):
+
+| Run | `mean` | against baseline | `worst` | `budget` | `worst` under `budget` | `gfxallocs ÷ frames` (after the first summary) |
+|---|---|---|---|---|---|---|
+| Baseline, no grid | 0.2448 ms | reference | 5.161 ms | 16.67 ms | yes | 28.00 to 28.01 |
+| After, no grid | 0.2457 ms | +0.0009 ms | 6.429 ms | 16.67 ms | yes | 28.00: unchanged |
+| After, `--debug-world-grid` | 0.2653 ms | +0.0205 ms | 10.453 ms | 16.67 ms | yes | 28.00 to 28.01 |
+| macOS, baseline, no grid | pending user | | pending user | | | |
+| macOS, after, no grid | pending user | | pending user | | | |
+| macOS, after, with grid | pending user | | pending user | | | |
+
+  No `mean` rise is over 0.1 ms, so none needs explaining. `worst` is a maximum since launch: in the baseline
+  and the no-grid run it is already set by the first summary (the start-up frames), and in the grid run it
+  was 5.55 ms to the 19th summary and 10.45 ms from the 20th: one slow frame on a simulator that shares the
+  host with these scripts and the screenshot tool, 63% of the budget, and the summaries after it do not
+  repeat it (the per-interval means stay in 0.12 to 0.35 ms in every run).
+- **The grid run repeated**, because of that frame: the same build, switch and ten taps, with nothing else
+  running and no screenshot after the first tap. 44 summaries (5,280 frames), 10 orders, 10 arrivals:
+  `worst` 4.976 ms, `mean` 0.2381 ms (0.2299 ms at 2,520 frames), `allocs=0 allocframes=0` in all but the first
+  summary, `gfxallocs ÷ frames` 28.00, `skipped=0 dropped=0`. The slow frame did not recur, so it is not the
+  grid's cost.
+
+#### T042: the whole-tree gate (2026-12-13, HEAD `de31f7c` plus this phase's documentation and comment edits)
+
+- `./Scripts/verify.sh` (check 1; SC-005, SC-006): VERIFICATION PASSED, every stage PASS, and no `warning:`
+  line in its output: Metal compiler; the `ship.png` and both icon byte-identity checks; one
+  `MARKETING_VERSION`; `swift build` (layer boundary); no Metal device in the tests; `swift test`;
+  `xcodebuild` macOS and iOS; the instrumented macOS build carries the instrumentation (`dropped=` and
+  `debug-world-grid`); the plain Release macOS build carries none of 001 check 27's strings nor
+  `debug-world-grid`. The script prints no test count; the last count taken (Phase 4) is 139 + 145 + 89, and
+  this phase changed no test and no code, only comments.
+- SC-005, existing tests: `git diff 107da12 -- Tests` removes only (a) lines whose call gained an argument
+  (`apply(to:on:)` to `apply(to:on:centre:)`, `Camera(surface:)` to `Camera(surface:centre:)`,
+  `OrderLogLine(…)` and the placement and overlay initialisers likewise), and (b) three tests of the
+  placement and the overlay returning `nil` without a camera, which no longer exists as a case there:
+  `ShipSpritePlacement`'s initialiser is not failable and `OrderOverlay` takes the camera, so "no camera"
+  is now the renderer's case (the zero-area and non-finite-centre cases are tested in `CameraTests`, and
+  the `nil` overlay cases that remain are still tested). Everything else in the diff is added cases and added
+  arguments.
+- `git status`: nothing under `.tickets/` is changed by this feature. The eight modified `.tickets/` files
+  (101, 103, 114, 115, 15, 52, 6, 98) were already modified before it began and were not touched. The ticket's
+  own file, `.tickets/42.yaml`, changed in 107da12 on purpose.
+- Not checked on this machine: it has Xcode 27 only. That the macOS app still compiles with Xcode 26.5 is
+  proven by the CodeQL jobs on the pull request (R12), so it is **not yet checked**.
+
+#### Status of every check (iOS part done; macOS and the user's checks pending)
+
+| Check | Date | Build | Outcome |
+|---|---|---|---|
+| 1 (`verify.sh`) | 2026-12-13 | Debug, Release, instrumented | PASS (above) |
+| 2 | Phase 2, 2026-12-13 | tests | see Phase 2 |
+| 3, 4, 6, 10, 11, 17 (iOS part) | Phase 4, 2026-12-13 | instrumented iOS, Release strings | PASS (see Phase 4) |
+| 5, 7, 8, 9, 22 (iPhone part) | Phase 3, 2026-12-13 | instrumented iOS | see Phase 3 |
+| 18, 19, 21 (iOS) | Phase 5, 2026-12-13 | instrumented iOS, baseline and after | PASS (above): `allocs=0 allocframes=0` outside each first summary, `worst` under `budget`, `mean` +0.0009 ms (no grid), `gfxallocs ÷ frames` 28.00 unchanged |
+| 12, 14, 15 and the macOS parts of 22 (T043) | | macOS | pending user |
+| 13, 16 and the macOS half of 17 (T044) | | macOS | pending user |
+| 18 and 20 on macOS, and the macOS rows of 21 (T045) | | macOS | pending user |

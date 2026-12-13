@@ -38,8 +38,8 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// macOS (SKY-11).
     ///
     /// Carried as a view position and converted in the loop, against the surface as it stands after
-    /// every earlier event in the queue, so it is never read against stale geometry (008 FR-004 to
-    /// FR-006, research R2).
+    /// every earlier event in the queue and the centre of the last frame drawn, so it is never read
+    /// against stale geometry (008 FR-004 to FR-006, research R2, 023 FR-009).
     case moveOrderRequested(MoveOrderRequest)
 
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the

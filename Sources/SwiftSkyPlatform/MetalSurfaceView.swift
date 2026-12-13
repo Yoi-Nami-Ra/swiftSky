@@ -372,7 +372,7 @@ final class MetalSurfaceView: PlatformView {
     /// `location(in: self)` is in this view's points from its top-left corner, +y down — the camera's
     /// view space (005 FR-004). The view fills the window edge to edge, so the whole surface is
     /// tappable, including outside the safe area (008 FR-002). The loop converts the position against
-    /// the surface it has applied (research R2).
+    /// the surface it has applied and the centre of the last frame drawn (research R2, 023 FR-009).
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
         let location = recognizer.location(in: self)
         let request = MoveOrderRequest(viewPoint: Vector2(x: Double(location.x), y: Double(location.y)))

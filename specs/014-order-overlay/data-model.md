@@ -47,6 +47,10 @@ What one frame draws of the current order (spec Key Entities), in surface pixels
 - `state.plannedPath.isEmpty`;
 - the surface has no camera (005).
 
+Amended by SKY-42 (023): the initialiser is `init?(state:shipPose:poseTick:camera:surface:)`; it takes
+the camera built for the frame, so "the surface has no camera" is no longer one of its `nil` cases (the
+renderer builds the camera and draws nothing of the world without one).
+
 Otherwise:
 1. `linePoints[0]` = camera view of `shipPose.position` × scale.
 2. For each path index `i` in order with `tick(ofPoint: i) > poseTick`: append its view × scale.

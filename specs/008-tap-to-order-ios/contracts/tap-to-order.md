@@ -25,6 +25,11 @@ enum MoveOrderOutcome: Equatable {
 `let world = camera.world(fromView: viewPoint)`; `state.setOrder(to: world)` ? `.ordered(world)` :
 `.invalidDestination`.
 
+Amended by SKY-42 (023): the signature is `func apply(to state: inout SimulationState, on surface:
+RenderSurface, centre: Vector2) -> MoveOrderOutcome`, and its first line is `guard let camera =
+Camera(surface: surface, centre: centre) else { .noCamera }`. `centre` is the loop's `lastDrawnCentre`.
+C1 then gives the destination `centre`, and C2 and C3 hold with `(cx + (vx − w/2), cy + (h/2 − vy))`.
+
 | # | Guarantee | Spec |
 |---|-----------|------|
 | C1 | On a w × h point surface, `viewPoint` (w/2, h/2) gives `.ordered(destination: (0, 0))` | US1-2 |

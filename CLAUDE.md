@@ -17,8 +17,8 @@ an off-main frame loop, instrumentation), `specs/002-metal-text-rendering` (Meta
 a glyph atlas), `specs/003-debug-overlay` (live frame statistics drawn on screen in Debug and
 instrumented Release builds), `specs/004-ship-newtonian-motion` (one ship with frictionless Newtonian motion
 in the logic layer, driven by a per-tick control input; not drawn yet) and
-`specs/005-game-space-camera` (one world unit = one point, an unbounded world, and a fixed camera
-with the origin at the centre of the whole surface; nothing wired in yet) and
+`specs/005-game-space-camera` (one world unit = one point, an unbounded world, and a camera over the whole
+surface; 023 gave it a centre and wired it in) and
 `specs/006-ship-autopilot` (a move order and the autopilot that flies it — turn, burn, flip, brake,
 then keep station — in the logic layer; nothing issues orders yet) and
 `specs/007-ship-sprite-rendering` (the ship drawn from `ship.png` at its position and heading, over the
@@ -44,7 +44,10 @@ re-order after arrival starts `aligning` or `burning`, not `flipping` or `brakin
 `specs/021-ios-gpu-frame-capture` (001's checks 4 and 5 closed on iOS, and by SKY-19 on macOS, by an lldb
 probe instead of a GPU capture; no code changes) and
 `specs/022-ship-cargo-hold` (the ship gets a cargo capacity and a hold of commodity amounts, the commodity list
-from a bundled data file; the debug overlay shows the hold; nothing adds cargo yet).
+from a bundled data file; the debug overlay shows the hold; nothing adds cargo yet) and
+`specs/023-camera-follows-ship` (SKY-42: the camera has a centre and the view follows the drawn ship, so it
+stays at the centre of the surface; taps and clicks are converted about the last drawn centre; the
+`--debug-world-grid` switch draws a world-fixed grid, in instrumented builds only).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -65,10 +68,11 @@ It is optimised and carries the frame summaries, the allocation counter, the deb
 launch arguments: take every frame-time and allocation measurement with it. There is no Profiling build
 any more: SwiftPM knows only debug and release, so an Xcode configuration of that name reached the app
 module only and carried none of the instrumentation (011 R1). Plain Release carries none of it either;
-`verify.sh` checks both (`dropped=` in the instrumented macOS executable, none of 001 check 27's strings in
-Release). Both builds pass `CLANG_MODULES_PRUNE_AFTER=0`: otherwise Xcode prunes a warm folder's
-explicit-module `.pcm` files after four days unread (an unchanged checkout never reads them), and every
-later Release build gets dsymutil's `….pcm: No such file or directory` warnings (019 research R10).
+`verify.sh` checks both (`dropped=` and `debug-world-grid` in the instrumented macOS executable, none of 001
+check 27's strings and not `debug-world-grid` in Release). Both builds pass `CLANG_MODULES_PRUNE_AFTER=0`:
+otherwise Xcode prunes a warm folder's explicit-module `.pcm` files after four days unread (an unchanged
+checkout never reads them), and every later Release build gets dsymutil's `….pcm: No such file or directory`
+warnings (019 research R10).
 
 The project constitution (`.specify/memory/constitution.md`, v1.1.0) is ratified and enforces
 five principles: **Architecture Discipline** (logic / Metal rendering / platform-UI layers kept
@@ -176,19 +180,21 @@ artifacts, keep them consistent with these templates.
   poses (linear position, short-arc heading in (−π, π], bit-exact at fraction 0 and for equal inputs).
   `TimeAccumulator.tickFraction` is the blend factor; `Simulation.advance(…, previousPose:)` records the
   pose before a frame's last tick, which `FrameLoop` keeps. The loop passes the drawn pose to
-  `Renderer.render(state:shipPose:…)`: anything drawn from the ship's pose (SKY-30, SKY-42) uses that
-  argument, never `state.ship`, so it never drifts from the sprite. `--no-interpolation` draws the tick
-  pose instead; like every debug argument it needs `SWIFTSKY_INSTRUMENTATION` in the package, so Debug
-  or the instrumented Release build (`Scripts/build-instrumented.sh`).
+  `Renderer.render(state:shipPose:…)`, and the pose's position as `cameraCentre` (023), which it keeps as
+  `lastDrawnCentre` once the frame is presented (a skipped frame leaves it): anything drawn from the ship's
+  pose (SKY-30, SKY-42) uses that argument, never `state.ship`, so it never drifts from the sprite.
+  `--no-interpolation` draws the tick pose instead; like every debug argument it needs
+  `SWIFTSKY_INSTRUMENTATION` in the package, so Debug or the instrumented Release build
+  (`Scripts/build-instrumented.sh`).
 - `Sources/SwiftSkyRendering/OrderOverlay.swift` and `OrderOverlayPipelines.swift` (014) — the order
-  overlay. `OrderOverlay` is the tested placement (like `ShipSpritePlacement`): `nil` with no order, when
-  `arrived`, or with no camera; otherwise up to 258 line points in pixels (drawn ship, the planned-path
-  points after `poseTick`, the destination), the marker centre and the highlight centre (the sprite's
-  whole-pixel centre). `poseTick` is a `render` argument from `FrameLoop`: `tickCount − 1` when
-  interpolating, `tickCount` under `--no-interpolation`; `PlannedPath.tick(ofPoint:)` gives each point's
-  tick. Two pipelines share one distance-field fragment shader and blend with `max`, which is right only
-  over the black background. Sizes and colour are `OrderOverlayStyle` (no design yet). Drawn between the
-  background and the ship.
+  overlay. `OrderOverlay` is the tested placement (like `ShipSpritePlacement`): it takes the frame's camera
+  and is `nil` with no order, when `arrived`, or with no planned path; otherwise up to 258 line points in
+  pixels (drawn ship, the planned-path points after `poseTick`, the destination), the marker centre and the
+  highlight centre (the sprite's whole-pixel centre). `poseTick` is a `render` argument from `FrameLoop`:
+  `tickCount − 1` when interpolating, `tickCount` under `--no-interpolation`; `PlannedPath.tick(ofPoint:)`
+  gives each point's tick. Two pipelines share one distance-field fragment shader and blend with `max`,
+  which is right only over the black background. Sizes and colour are `OrderOverlayStyle` (no design yet).
+  Drawn between the background and the ship.
 - The debug overlay's ship and order lines (015), in `DebugOverlay.swift`: `pos`, `vel`, `speed`,
   `heading`, `turn`, then `order   none` or the phase with `dest` and `dist`. `DebugOverlayShip` is taken
   in `FrameLoop` step 3a, at the 4 Hz refresh, from `state` before that frame's advance — the latest tick,
@@ -197,13 +203,23 @@ artifacts, keep them consistent with these templates.
   check looks for the labels and units, not the phase names: `AutopilotPhase`'s case names stay in
   reflection metadata in every build.
 - `Sources/SwiftSkyRendering/Camera.swift` and `GameSpace.swift` — the camera (world → view points,
-  view points → world, world → clip; `init?(surface:)` is `nil` for a zero-area surface or an
-  unusable backing scale) and
-  `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
-  also depend on the logic layer, to name `Vector2`.
-- `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
-  centre, rotation by heading − π/2, 40 pt square), `ShipImageBitmap.swift` (CPU decode to premultiplied
-  sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
+  view points → world, world → clip, each taken about `centre`, the world point drawn at the centre of the
+  whole surface; `init?(surface:centre:)`, with no default centre, is `nil` for a zero-area surface, an
+  unusable backing scale or a non-finite centre). `Renderer.render` builds one camera per frame from
+  `cameraCentre`, and the grid, the order overlay and the ship are all drawn through it; with none, only the
+  background and the text are drawn. `GameSpace.shipLength` (40 units), with the sprite-orientation note for
+  SKY-27. The rendering tests also depend on the logic layer, to name `Vector2`.
+- `Sources/SwiftSkyRendering/Debug/WorldGrid.swift` and `WorldGridPipeline.swift` (023) — the
+  `--debug-world-grid` grid, under `SWIFTSKY_INSTRUMENTATION`, so plain Release has neither the types nor the
+  switch's string. A thin grey line at every multiple of 100 world units, drawn through the frame's camera
+  between the background and the order overlay; `WorldGrid` takes the centre modulo the spacing in `Double`,
+  so the shader's numbers stay small however far the ship is. It blends with `max`, right only over the
+  black background, like the order overlay. The shader function `swiftsky_grid_fragment` is still compiled
+  into Release's shader library (Metal gets no instrumentation define; 023 R9): `verify.sh` checks strings,
+  not the library.
+- `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: the frame's camera, passed in, so
+  `init(position:heading:camera:surface:)` cannot fail; whole-pixel centre, rotation by heading − π/2, 40 pt
+  square), `ShipImageBitmap.swift` (CPU decode to premultiplied sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
@@ -213,9 +229,11 @@ artifacts, keep them consistent with these templates.
   English only; debug-overlay text stays out.
 - `Sources/SwiftSkyPlatform/MoveOrderRequest.swift` — "order the ship to the world point under this
   view position": pure and platform-neutral, posted as `SurfaceEvent.moveOrderRequested` through the frame
-  loop's one event queue, and converted in the loop against the surface it has applied up to that event.
+  loop's one event queue, and converted in the loop against the surface it has applied up to that event
+  and `lastDrawnCentre`, the centre of the last presented frame (`apply(to:on:centre:)`, 023).
   The iOS tap recogniser (one tap, one finger) and the VoiceOver `.allowsDirectInteraction` trait are in
-  `MetalSurfaceView.swift`. Debug and instrumented Release builds log `order view=… world=…` and `arrived world=…`
+  `MetalSurfaceView.swift`. Debug and instrumented Release builds log `order view=… world=…` (ending with
+  `centre=(x, y)`, the centre it was converted about) and `arrived world=…`
   lines under subsystem `com.swiftsky.app` (category `frame`). Read them with `/usr/bin/log`: in zsh a
   bare `log` is a shell builtin.
 - `Sources/SwiftSkyPlatform/ClickPosition.swift` — the Mac click's bottom-left → top-left flip,
@@ -269,7 +287,8 @@ artifacts, keep them consistent with these templates.
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn; together with
   `--no-debug-overlay` it leaves the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
-  draws the ship at its latest tick instead of between ticks (013). `--debug-main-stall`
+  draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws a grid fixed
+  to the world, so the view's movement can be seen (023). `--debug-main-stall`
   stalls the main thread once (012). `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

@@ -34,6 +34,9 @@ Where the ship is drawn for one pose on one surface. Built every frame; a plain 
 allocates (FR-011). `init?(position:heading:surface:)` is `nil` when `Camera(surface:)` is `nil`
 (FR-012). The formulas are in [contracts/ship-sprite.md](./contracts/ship-sprite.md).
 
+Amended by SKY-42 (023): the initialiser is `init(position:heading:camera:surface:)` and is not failable;
+the renderer draws nothing of the world when it has no camera (FR-012).
+
 | Field | Type | Meaning |
 |-------|------|---------|
 | `centrePixels` | `Vector2` | Drawn centre, in whole surface pixels from the top-left, +y down (FR-006a) |

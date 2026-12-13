@@ -86,6 +86,8 @@ surface and check that the ship comes to rest under each one.
    autopilot flies it there and brings it to rest within the arrival tolerances (006 FR-010).
 2. **Given** a tap at the exact centre of the surface, **When** the order is issued, **Then** its
    destination is the world origin.
+   Amended by SKY-42 (023): the destination is the centre of the last frame drawn, which is the
+   ship's drawn position, not the world origin.
 3. **Given** a tap at view position (vx, vy) points on a surface w × h points, **When** the order is
    issued, **Then** its destination is (vx − w/2, h/2 − vy) in world units (005 FR-004): taps to the
    right of centre give positive x, taps above centre give positive y.
@@ -219,6 +221,9 @@ both platforms, and are covered by tests that run on the Mac.
 - **FR-006**: The loop MUST convert the tap's view position to a world point with the camera for the
   surface in effect at that point in the event order (005 FR-004). If there is no camera for that
   surface (005 FR-008), the tap MUST be dropped and the current order, if any, kept.
+  Amended by SKY-42 (023) FR-009: the camera is built for that surface and the centre of the last
+  frame drawn, which the loop keeps. With no camera for that pair, including a centre that is not
+  finite, the tap is dropped as before.
 - **FR-007**: The world point MUST become the ship's move order, replacing any current order whole
   (006 FR-002). If the point cannot become an order (006 FR-002), the tap MUST be dropped and the
   current order kept.

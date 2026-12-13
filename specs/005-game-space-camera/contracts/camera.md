@@ -25,6 +25,10 @@ public func world(fromView view: Vector2) -> Vector2
 public func clip(fromWorld world: Vector2) -> Vector2
 ```
 
+Amended by SKY-42 (023): the initialiser is `public init?(surface: RenderSurface, centre: Vector2)`,
+with no default centre, and `public let centre: Vector2` is a new field. It also returns `nil` for a
+centre with a non-finite coordinate. Every mapping subtracts `centre` (see C6–C8 below).
+
 ### Guarantees
 
 | # | Given | Then |
@@ -41,6 +45,11 @@ public func clip(fromWorld world: Vector2) -> Vector2
 | C9 | any view position `v` with both coordinates within ±10⁶ points | `view(fromWorld: world(fromView: v))` within 1e-9 of `v` per axis |
 | C10 | any finite input, on or off the surface, below 10¹² in magnitude, at a backing scale no greater than 10⁶ (real displays are 1–3) | a finite result; no clamping (beyond that, the result is finite whenever it is representable) |
 | C11 | a non-finite input | a non-finite result, passed through |
+
+Amended by SKY-42 (023): C6–C8 hold for a camera whose `centre` is the world origin. For any centre
+(cx, cy): C6 `view(fromWorld: centre)` is `(halfWidth, halfHeight)`; C7 the corners are
+`(cx ∓ halfWidth, cy ± halfHeight)` and map as before; C8 `clip(fromWorld: centre)` is `(0, 0)` and
+`(cx ± halfWidth, cy ± halfHeight)` maps to exactly `(±1, ±1)`.
 
 ## `public enum GameSpace`
 

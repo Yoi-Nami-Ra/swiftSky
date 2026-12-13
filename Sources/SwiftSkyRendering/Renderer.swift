@@ -168,7 +168,7 @@ public final class Renderer {
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
     /// - Parameter cameraCentre: the world point drawn at the centre of the surface (023 FR-001). One
-    ///   `Camera` is built from it per frame and shared by the ship and the order overlay (023 FR-008);
+    ///   `Camera` is built from it per frame and shared by everything drawn in the world (023 FR-008);
     ///   with no camera — a zero-area surface or a non-finite centre — the background is drawn and
     ///   nothing of the world (007 FR-012, 023 FR-005).
     @discardableResult

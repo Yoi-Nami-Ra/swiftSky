@@ -40,6 +40,8 @@ Out of scope: an indicator for a destination outside the visible area; the camer
 (SKY-42); the debug overlay's order data (SKY-34); audio or haptic feedback for orders; any change to
 how orders are issued (008, 009), flown (006) or predicted (010).
 
+Amended by SKY-42 (023): the camera following the ship is done; it is no longer out of scope.
+
 ### Relationship to earlier specs
 
 - **Unchanged and still absolute**: no allocation on the per-frame path (001 FR-020, FR-021f, 011

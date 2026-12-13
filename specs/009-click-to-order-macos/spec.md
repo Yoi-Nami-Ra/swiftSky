@@ -27,6 +27,8 @@ the ship fly there and stop, exactly as a tap does on iOS.
   bottom-left origin into the top-left origin the camera's view space uses (005 FR-004), and posted as
   the same order request a tap posts (008 FR-010). From there everything is 008's: the frame loop
   converts it against the surface it has applied, the ship gets the order, and the autopilot flies it.
+  Amended by SKY-42 (023): the frame loop converts it against the surface it has applied and the centre
+  of the last frame drawn (008, amended), not the surface alone.
 - **Replacing**: a click while the ship is still flying replaces the current order at once.
 
 Out of scope: keyboard and game-controller input (the ticket), drag-to-steer, secondary (right or
@@ -78,6 +80,8 @@ line within the arrival tolerance.
    within the arrival tolerances (006 FR-010).
 2. **Given** a click at the exact centre of the surface, **When** the order is issued, **Then** its
    destination is the world origin.
+   Amended by SKY-42 (023): the destination is the centre of the last frame drawn, which is the
+   ship's drawn position, not the world origin.
 3. **Given** a click near the top of the window, **When** the order is issued, **Then** its destination
    is above the origin (positive y), and a click near the bottom gives negative y: the click is never
    mirrored top to bottom.

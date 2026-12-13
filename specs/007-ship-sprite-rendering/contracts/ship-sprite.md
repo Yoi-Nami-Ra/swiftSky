@@ -16,6 +16,11 @@ struct ShipSpritePlacement: Equatable {
 }
 ```
 
+Amended by SKY-42 (023): the initialiser is `init(position: Vector2, heading: Double, camera: Camera,
+surface: RenderSurface)`, not failable. The caller builds the one `Camera` for the frame, so there is
+always one, and `v` below is `camera.view(fromWorld: position)`. C1 (`nil` exactly when no camera) no
+longer applies to the placement: with no camera the renderer does not build one.
+
 With `s` the backing scale, W × H the surface in pixels, `v = Camera(surface:)!.view(fromWorld: position)`
 and `k = GameSpace.shipLength / 2 · s`:
 

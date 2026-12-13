@@ -23,6 +23,11 @@ Internal contracts between the layers for 014. Clause numbers are referenced by 
   shipPose.heading, surface: surface)!.centrePixels` (FR-005).
 - Reads only its arguments; changes nothing (FR-016). Pure, allocation-free, deterministic.
 
+Amended by SKY-42 (023): C2's initialiser is `OrderOverlay.init?(state:shipPose:poseTick:camera:surface:)`.
+It takes the frame's camera, so the "`Camera(surface:)` is `nil`" case is gone from it; it is still
+`nil` for no order, `.arrived` or an empty path. Every world point goes through that camera, and
+`highlightCentre` equals `ShipSpritePlacement(position:heading:camera:surface:).centrePixels`.
+
 ## C3 — `Renderer.render(state:shipPose:poseTick:surface:drawable:timestamp:)`
 
 - `poseTick` (new): the latest tick at or behind `shipPose`. Used only to decide which path points are
@@ -31,6 +36,10 @@ Internal contracts between the layers for 014. Clause numbers are referenced by 
   (FR-009).
 - The overlay is drawn in every build configuration (FR-003); `drawsShip == false` skips only the
   sprite.
+- Amended by SKY-42 (023): the signature is `Renderer.render(state:shipPose:poseTick:cameraCentre:surface:
+  drawable:timestamp:)`. One `Camera` is built per frame from the surface and `cameraCentre`, and with no
+  camera only the background (and text) is drawn. With `--debug-world-grid` the grid is drawn between
+  the background and the order overlay.
 - Allocation-free per frame: two pipeline states built in `init`; data passed with `setVertexBytes`
   (FR-013).
 

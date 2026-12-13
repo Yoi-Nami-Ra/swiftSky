@@ -16,6 +16,8 @@ SKY-11's click), carried into the loop inside `SurfaceEvent`.
 - `Sendable`, `Equatable`. No validation at construction: any value, even non-finite, is legal, and
   `apply` decides what it becomes (FR-006, FR-007).
 - `apply(to: inout SimulationState, on: RenderSurface) -> MoveOrderOutcome`. Pure, no allocation.
+  Amended by SKY-42 (023): it is `apply(to: inout SimulationState, on: RenderSurface, centre: Vector2)
+  -> MoveOrderOutcome`; the centre is the one the last presented frame was drawn about.
 
 ## MoveOrderOutcome (new, platform layer, internal)
 

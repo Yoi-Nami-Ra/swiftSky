@@ -1,5 +1,10 @@
 # Feature Specification: Game Space and Camera
 
+Amended by SKY-42 (023): the camera now has a centre, a world point the caller chooses, and the frame
+loop builds one every frame about the drawn ship's position, so the view follows the ship and the
+ship stays at the centre of the surface. Where a note below says "Amended by SKY-42 (023)", that note
+holds; the text it follows is left as written.
+
 **Feature Branch**: `005-game-space-camera`
 
 **Created**: 2026-09-30
@@ -17,6 +22,10 @@ SKY-27 that the sprite's top is the ship's front. Done when the camera is headle
 the centre, corners at ±w/2, ±h/2 with +y up, round trip within 1e-9 points, clip edges at ±1), is
 identical at 1×, 2× and 3× for the same size in points, follows a resize including odd point sizes,
 yields no transform for a zero-area surface, and costs no per-frame allocation.
+
+Amended by SKY-42 (023): "Camera: fixed, the world origin at the centre of the whole surface" now
+reads: the camera's centre, which is the drawn ship's position, is at the centre of the whole surface.
+The world origin is at the centre only while the ship is at the origin.
 
 ## Overview
 
@@ -36,6 +45,9 @@ This feature pins it down and gives those tickets one shared, tested camera:
   surface, at one point per unit. A bigger window, full screen or a narrower iPad Split View pane
   shows more or less of the world around that centre; nothing is scaled and the origin never moves
   away from the centre.
+  Amended by SKY-42 (023): the camera is built every frame and its centre is the drawn ship's
+  position, so the view moves with the ship and the origin does not stay at the centre; the rest of
+  this bullet (the whole surface, one point per unit, nothing scaled) still holds.
 
 Nothing new is visible. The surface stays plain black, and the debug overlay is unchanged. The value
 of this feature is the camera and the scale that the next tickets build on.
@@ -210,6 +222,9 @@ must not change at all.
 - **FR-003**: The camera MUST be fixed: the world origin at the centre of the whole drawable surface,
   at one point per unit, with no panning, zooming or following. The surface's safe-area insets MUST
   NOT affect it.
+  Amended by SKY-42 (023) FR-001, FR-007: the camera's centre, not the world origin, is at the centre
+  of the whole surface, and the view follows the drawn ship; there is still no panning or zooming, and
+  the safe-area insets still do not affect it.
 - **FR-004**: The camera MUST be built from the render surface alone. With w × h the surface's size
   in points (its size in device pixels divided by its backing scale, exactly, without rounding):
   - world → view points: a world point (x, y) MUST map to (w/2 + x, h/2 − y), measured in points from
@@ -218,6 +233,10 @@ must not change at all.
   - world → normalised device coordinates (clip space): a world point (x, y) MUST map to
     (x ÷ (w/2), y ÷ (h/2)), so the surface's left and right edges are −1 and +1, and its bottom and
     top edges −1 and +1.
+  Amended by SKY-42 (023) FR-001, FR-002: the camera is built from the render surface and a centre
+  (cx, cy), and each mapping subtracts the centre: world → view is (w/2 + (x − cx), h/2 − (y − cy)),
+  view → world is (cx + (vx − w/2), cy + (h/2 − vy)) and world → clip is ((x − cx) ÷ (w/2),
+  (y − cy) ÷ (h/2)). With the centre at the origin they are the formulas above.
 - **FR-005**: The view → world mapping MUST be the inverse of the world → view mapping: any view
   position whose coordinates are both within ±10⁶ points, mapped to the world and back, MUST
   return within 1e-9 points.
@@ -300,11 +319,16 @@ must not change at all.
   (Principle V). Each consumer builds one from the surface it already has, whenever that surface
   changes; since the frame loop replaces its surface only on a surface event, that is rebuilt only
   when the surface changes and never per frame.
+  Amended by SKY-42 (023): the camera is wired in. The renderer builds one camera per frame from the
+  surface and the drawn ship's position, and a tap or click is converted about the centre of the last
+  frame drawn (008, 009).
 - **Precision**: the camera uses the same double-precision numbers as the rest of the code, which is
   what makes the 1e-9-point round trip reachable.
 - **No world bounds**: an unbounded world with a fixed camera means the ship can fly off screen and
   not return by itself. That is accepted for this slice; following the ship, if wanted, is its own
   ticket.
+  Amended by SKY-42 (023): the view follows the ship, so the ship can no longer fly off screen; the
+  world is still unbounded.
 
 ## Dependencies
 
