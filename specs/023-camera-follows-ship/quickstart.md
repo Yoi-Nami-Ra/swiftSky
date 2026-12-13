@@ -280,7 +280,7 @@ the comparison table of check 21.
   and one-off neighbours, are the edge fringe and occur both on and off the grid.
 - Check 17, iOS (T034): the plain Release iOS app built with the `xcodebuild` command of check 17, installed and
   launched with `--debug-world-grid --no-debug-overlay`: row 12 and column 12 are black before and after a tap and
-  a flight (no grid); the switch's string is not in the executable (0 hits). macOS half of check 17: pending user (T044).
+  a flight (no grid); the switch's string is not in the executable (0 hits). macOS half of check 17: Phase 6.
 
 ### Phase 5 (checks 18, 19 and 21, iOS; 2026-12-13)
 
@@ -323,16 +323,16 @@ Logs and scripts are in the session scratchpad `p5/` (`base-noGrid.log`, `after-
   `order view=(724.666667, 83.666667) world=(287.666667, 117.333333) … centre=(0.000000, 0.000000)`, and the
   second, given while the ship was flying: `world=(12.652021, -18.527792) … centre=(282.318687, 115.138875)`
   (the world point differs from the baseline's for the same tap, as intended: taps are relative to the ship).
-- **Check 21 (T041), comparison, iOS** (macOS rows: `pending user`, T045; SC-007):
+- **Check 21 (T041), comparison** (macOS rows: Phase 6, T045; SC-007):
 
 | Run | `mean` | against baseline | `worst` | `budget` | `worst` under `budget` | `gfxallocs ÷ frames` (after the first summary) |
 |---|---|---|---|---|---|---|
 | Baseline, no grid | 0.2448 ms | reference | 5.161 ms | 16.67 ms | yes | 28.00 to 28.01 |
 | After, no grid | 0.2457 ms | +0.0009 ms | 6.429 ms | 16.67 ms | yes | 28.00: unchanged |
 | After, `--debug-world-grid` | 0.2653 ms | +0.0205 ms | 10.453 ms | 16.67 ms | yes | 28.00 to 28.01 |
-| macOS, baseline, no grid | pending user | | pending user | | | |
-| macOS, after, no grid | pending user | | pending user | | | |
-| macOS, after, with grid | pending user | | pending user | | | |
+| macOS, baseline, no grid | 0.2536 ms | reference | 5.373 ms | 8.33 ms | yes | 8.93 to 9.40 |
+| macOS, after, no grid | 0.2265 ms | -0.0271 ms | 4.026 ms | 8.33 ms | yes | 8.97 to 9.40: unchanged |
+| macOS, after, `--debug-world-grid` | 0.2330 ms | -0.0206 ms | 4.164 ms | 8.33 ms | yes | 8.92 to 9.17 |
 
   No `mean` rise is over 0.1 ms, so none needs explaining. `worst` is a maximum since launch: in the baseline
   and the no-grid run it is already set by the first summary (the start-up frames), and in the grid run it
@@ -368,7 +368,7 @@ Logs and scripts are in the session scratchpad `p5/` (`base-noGrid.log`, `after-
 - Not checked on this machine: it has Xcode 27 only. That the macOS app still compiles with Xcode 26.5 is
   proven by the CodeQL jobs on the pull request (R12), so it is **not yet checked**.
 
-#### Status of every check (iOS part done; macOS and the user's checks pending)
+#### Status of every check
 
 | Check | Date | Build | Outcome |
 |---|---|---|---|
@@ -377,6 +377,63 @@ Logs and scripts are in the session scratchpad `p5/` (`base-noGrid.log`, `after-
 | 3, 4, 6, 10, 11, 17 (iOS part) | Phase 4, 2026-12-13 | instrumented iOS, Release strings | PASS (see Phase 4) |
 | 5, 7, 8, 9, 22 (iPhone part) | Phase 3, 2026-12-13 | instrumented iOS | see Phase 3 |
 | 18, 19, 21 (iOS) | Phase 5, 2026-12-13 | instrumented iOS, baseline and after | PASS (above): `allocs=0 allocframes=0` outside each first summary, `worst` under `budget`, `mean` +0.0009 ms (no grid), `gfxallocs ÷ frames` 28.00 unchanged |
-| 12, 14, 15 and the macOS parts of 22 (T043) | | macOS | pending user |
-| 13, 16 and the macOS half of 17 (T044) | | macOS | pending user |
-| 18 and 20 on macOS, and the macOS rows of 21 (T045) | | macOS | pending user |
+| 12, 14, 15 (ten clicks) and the macOS parts of 22 (T043) | Phase 6, 2026-12-13 | instrumented macOS, baseline and after | PASS |
+| 15: Control-click; first click on an inactive window (T043) | | macOS | pending user |
+| 13 (flights, resized and full-screen window), 16 (by eye) and the macOS half of 17 (T044) | Phase 6, 2026-12-13 | instrumented macOS, Release | PASS |
+| 13: no jitter while a window edge is being dragged, and during the full-screen animation (T044) | | macOS | pending user |
+| 18 and 20 on macOS, and the macOS rows of 21 (T045) | Phase 6, 2026-12-13 | instrumented macOS, baseline and after | PASS; the baseline run was about 33 s, not 60 s |
+
+### Phase 6 (checks 12 to 18, 20, 21 and 22, macOS; 2026-12-13)
+
+Apple silicon Mac, 120 Hz, budget 8.333 ms; instrumented builds unless said otherwise. "The user" marks runs
+clicked by hand and what they saw. "The agent" marks runs driven through the desktop app's background window
+control, which sends clicks and menu commands to the app without bringing it forward; its screenshots are
+JPEGs at 1 px per point. Logs and scripts are in the session scratchpad `p6/`, not in the repo.
+
+- **The window** was 1139 x 703 pt (the size macOS had saved), not 1280 x 720, so the half-extents are 569.5 and
+  351.5. Zoomed and in full screen it was 1728 x 1084 pt (864 and 542).
+- **Checks 18 and 20 (T045), the user's runs**, figures from the last summary of each:
+
+  | Run | Orders | Frames | `mean` | `worst` | `allocs` / `allocframes` | `gfxallocs ÷ frames` | `skipped` / `dropped` |
+  |---|---|---|---|---|---|---|---|
+  | Baseline, no grid (17:48:04 to 17:48:37) | 10 | 3,889 | 0.2536 ms | 5.373 ms | 0 / 0 in every summary | 8.93 to 9.40 | 0 / 0 |
+  | After, no grid (17:53:23 to 17:55:15) | 16 | 13,481 | 0.2265 ms | 4.026 ms | 0 / 0 in every summary | 8.97 to 9.40 | 0 / 0 |
+  | After, `--debug-world-grid` (17:46:13 to 17:47:15) | 27 | 7,375 | 0.2330 ms | 4.164 ms | 0 / 0 in every summary | 8.92 to 9.17 | 0 / 0 |
+
+  The baseline run lasted about 33 s, not the 60 s the method asks for. The comparison is in check 21's table.
+- **Check 15 (T043), the clicks**: all 43 orders of the user's two after runs agree with their log lines: each gives
+  half-extents of 569.5 and 351.5. In the grid run 25 of 27 were given before the previous arrival, so while
+  the ship was moving.
+- **Checks 13, 14 and 16, the user's eyes**, grid run: the ship stayed centred without jitter, and the path and
+  marker kept their colour where they crossed grid lines. Check 16 was not measured in pixel values on macOS
+  (check 11 was, on iOS).
+- **Check 12 (T043), the agent**: `--no-debug-overlay`, no order, baseline and after: the two screenshots are
+  byte-identical. macOS had restored the window in full screen, so the comparison is at 1728 x 1084 pt, not at
+  1280 x 720.
+- **Check 13 (T044), the agent**, `--debug-world-grid`. The ring's centre, by circle fit, in three screenshots taken
+  while an order was flown:
+
+  | Shot | Window in the screenshot (px) | Ring centre | Surface centre | Ring radius |
+  |---|---|---|---|---|
+  | after Window > Zoom, mid-flight | 1139 x 703 | (569.54, 351.48) | (569.5, 351.5) | 28.0 |
+  | full screen, mid-flight | 1384 x 868 (0.801 px per point) | (691.71, 434.21) | (692, 434) | 22.43 (28.0 pt) |
+  | after minimise and restore | 1139 x 703 | (569.52, 351.46) | (569.5, 351.5) | 28.0 |
+
+  Grid lines are 100 pt apart, within the pixel, in every shot, and reach every edge of the window, in full
+  screen too: nothing scales. The window was resized with Window > Zoom, entered and left full screen, each
+  while the ship was flying, but no picture was taken during the animations, and no edge was dragged: whether
+  the ship jitters then is for the user's eyes.
+- **Check 22, macOS (T043), the agent**: minimised mid-flight at about 18:01:23, restored two to three seconds later, then
+  ordered within a second of drawing again. Ticks stopped while it was minimised. The order, view (300, 200),
+  went to world (-412.19, -175.33) about centre (-142.69, -326.83): half-extents 569.5 and 351.5, the last drawn
+  centre. The other five orders of the run, zoomed and full-screen ones included, agree too.
+- **Check 17, macOS (T044), the agent**: plain Release from `.build/release-check` with `--debug-world-grid`: no grid,
+  before and during a flight; the ring, path and marker are drawn and the ship is centred.
+- **Allocations on a resize, not from this feature.** In the agent's grid run two summaries after the first read
+  `allocs=6 allocframes=1`: one frame as the control tool attached to the app (the main thread was busy for
+  51 ms), and one at the first Window > Zoom. Later resizes in the run read 0. The baseline build, given the same steps, also
+  reads `allocs=6 allocframes=1` in the summary that covers its zoom. The source was not looked for. No
+  summary of the user's runs, which had no resize, shows any.
+- **Still open**: Control-click gives no order; the first click on an inactive window only activates it (the background clicks
+  bypass that rule, so they say nothing about it); no jitter while a window edge is dragged or during the
+  full-screen animation.
