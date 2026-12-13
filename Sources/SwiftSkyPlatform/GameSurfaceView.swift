@@ -184,6 +184,7 @@ public struct GameSurfaceView: View {
             }
             let shipOptions = DebugShipOptions(arguments: arguments)
             renderer.drawsShip = !shipOptions.hidesShip
+            renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
             var setup = Setup(device: device, renderer: renderer)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
@@ -341,6 +342,21 @@ struct DebugMainStall: Equatable {
             let end = CACurrentMediaTime() + stallSeconds
             while CACurrentMediaTime() < end {}
         }
+    }
+}
+
+/// `--debug-world-grid` (023 FR-009, contracts C20, C21): a faint grid fixed to the world, so movement is
+/// visible in instrumented builds while the camera follows the ship. Off by default; without the argument
+/// the surface is as before (023 contract C21). Debug and instrumented Release builds only, like the other
+/// debug arguments: in plain Release this type, its parsing and its string do not exist, so the argument
+/// has no effect there (023 contract C22, 001 check 27). Independent of every other debug argument.
+struct DebugWorldGridOption: Equatable {
+    static let argument = "--debug-world-grid"
+
+    var draws: Bool
+
+    init(arguments: [String]) {
+        draws = arguments.contains(Self.argument)
     }
 }
 

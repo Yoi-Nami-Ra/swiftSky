@@ -49,6 +49,12 @@ public final class Renderer {
     public var isTextAvailable: Bool { text != nil && !textDisabled }
 
     #if SWIFTSKY_INSTRUMENTATION
+    /// The debug world grid's pipeline, built once (023 FR-009, contract C23). Instrumented builds
+    /// only, like everything grid: a creation failure is a `RendererError`, like the quad's and the
+    /// ship's and not optional like text's — a debug aid that silently fails makes the feature
+    /// unverifiable (023 research R7).
+    private let worldGrid: DebugWorldGrid
+
     /// The debug text to draw, chosen by the platform layer from the launch arguments. Set once, before
     /// the loop starts; `nil` — the default — draws no text, so the surface stays black (FR-015).
     public var debugTextPattern: DebugTextPattern?
@@ -69,6 +75,13 @@ public final class Renderer {
     /// `--no-ship`, so that with `--no-debug-overlay` the surface is uniformly black again and the
     /// 001–003 checks that expect it still apply (007 FR-014). The simulation is unaffected.
     public var drawsShip = true
+
+    /// Whether to draw the debug world grid: the faint world-fixed grid that makes movement visible
+    /// while the camera follows the ship. Set once, before the loop starts, by the platform layer:
+    /// `true` only for the grid's launch argument, `false` — the default — otherwise (023 FR-009,
+    /// contracts C20, C21). Instrumented builds only — in plain Release neither this flag nor the
+    /// argument exists, so no launch can put a grid on screen (023 contract C22).
+    public var drawsWorldGrid = false
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -113,6 +126,10 @@ public final class Renderer {
             image: Self.loadShipImage()
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
+
+        #if SWIFTSKY_INSTRUMENTATION
+        self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
+        #endif
 
         do {
             self.text = try TextRenderer(device: device, library: library, pixelFormat: pixelFormat, font: textFont)
@@ -199,6 +216,16 @@ public final class Renderer {
         encoder.setRenderPipelineState(quad.pipelineState)
         encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
+
+        #if SWIFTSKY_INSTRUMENTATION
+        // The debug world grid over the background and under the order overlay, the ship and the
+        // text — the aid sits under the gameplay elements it is there to make legible (023 FR-009,
+        // research R7). Instrumented builds only, through the frame's one camera: `nil` draws no
+        // grid, like every other world content (023 contract C15).
+        if drawsWorldGrid {
+            worldGrid.encode(camera: camera, surface: surface, quad: quad, encoder: encoder)
+        }
+        #endif
 
         // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
         // drawn through the frame's one camera (023 FR-007).

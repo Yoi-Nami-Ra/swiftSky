@@ -190,7 +190,7 @@ an instrumented build shows the grid scrolling and a plain Release build shows n
 
 ### Implementation for User Story 3
 
-- [ ] T013 [P] [US3] Create `Sources/SwiftSkyRendering/Debug/DebugWorldGrid.swift`, entirely under
+- [x] T013 [P] [US3] Create `Sources/SwiftSkyRendering/Debug/DebugWorldGrid.swift`, entirely under
   `#if SWIFTSKY_INSTRUMENTATION` (R7, R8, C23): the style constants — `spacingWorldUnits = 100`
   (world (0, 0) on a line crossing), the colour sRGB (0.55, 0.55, 0.60) at 25 % strength converted
   once to linear premultiplied exactly as `OrderOverlayStyle.colour` converts (014 research R5) —
@@ -199,7 +199,7 @@ an instrumented build shows the grid scrolling and a plain Release build shows n
   16 bytes of fragment uniforms via `setFragmentBytes` (the world point at surface pixel (0, 0),
   the world units per pixel `1 / backingScale`, and the spacing), one fullscreen draw with no
   geometry and no buffers
-- [ ] T014 [P] [US3] Add the `swiftsky_debug_grid_fragment` fragment function to
+- [x] T014 [P] [US3] Add the `swiftsky_debug_grid_fragment` fragment function to
   `Sources/SwiftSkyRendering/Shaders.metal` (R7): reuse `swiftsky_quad_vertex` through the new
   pipeline; per pixel, compute the pixel's world point from the uniforms and draw an
   `fwidth`-antialiased one-pixel faint line where it is within half a pixel of a multiple of the
@@ -207,19 +207,19 @@ an instrumented build shows the grid scrolling and a plain Release build shows n
   stays in the shared metallib for every build and is dead code in non-instrumented ones: its
   pipeline, draw call and argument all live under `#if SWIFTSKY_INSTRUMENTATION` (R7, plan
   Complexity Tracking, quickstart check 10b)
-- [ ] T015 [US3] In `Sources/SwiftSkyRendering/Renderer.swift` under `#if SWIFTSKY_INSTRUMENTATION`
+- [x] T015 [US3] In `Sources/SwiftSkyRendering/Renderer.swift` under `#if SWIFTSKY_INSTRUMENTATION`
   (R7): add `public var drawsWorldGrid = false` (like `drawsShip`), build the grid's pipeline once
   in the renderer's initialisation, and encode it when `drawsWorldGrid` — drawn after the background
   and before the order overlay and the ship (background, grid, overlay, ship, text). Depends on
   T013, T014
-- [ ] T016 [US3] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift` under
+- [x] T016 [US3] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift` under
   `#if SWIFTSKY_INSTRUMENTATION` (R9, the `DebugCargoOption` precedent): add `DebugWorldGridOption`
   with `static let argument = "--debug-world-grid"` and `init(arguments: [String])` reading
   `arguments.contains`; parse it in `buildSetup()` beside the other debug arguments and set
   `renderer.drawsWorldGrid = option.draws`. Nothing exists outside the conditional, so plain
   Release has neither the string nor the parsing (C22) and the `verify.sh`
   Release-instrumentation check keeps passing (001 check 27). Depends on T015
-- [ ] T017 [P] [US3] Create `Tests/SwiftSkyPlatformTests/DebugWorldGridOptionTests.swift` (R9,
+- [x] T017 [P] [US3] Create `Tests/SwiftSkyPlatformTests/DebugWorldGridOptionTests.swift` (R9,
   R10, check 9): `draws` is true only with `--debug-world-grid`; independent of the other debug
   arguments when mixed with them; the argument string is exactly `"--debug-world-grid"` (C20, C22)
 - [ ] T018 [US3] Verify the grid on device and structurally, and record the evidence in
