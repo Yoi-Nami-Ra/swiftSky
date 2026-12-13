@@ -245,7 +245,7 @@ the centred ship on both platforms.
 **Independent Test**: quickstart checks 10a and 14 — the structural read and 011's check-25
 measurement on both platforms, on `main` and on this branch.
 
-- [ ] T019 [P] [US4] Structural evidence (quickstart check 10a, R11), recorded in
+- [x] T019 [P] [US4] Structural evidence (quickstart check 10a, R11), recorded in
   `specs/023-camera-follows-ship/quickstart.md`: read `Sources/SwiftSkyRendering/Camera.swift`,
   `Sources/SwiftSkyPlatform/FrameLoop.swift` and `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`
   — `Camera` is four `let Double`s with no reference or growable storage, `lastDrawnCamera` is one
