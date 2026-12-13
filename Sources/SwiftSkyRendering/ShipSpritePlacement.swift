@@ -8,8 +8,8 @@ import SwiftSkySimulation
 /// plain value of doubles; building one allocates nothing (007 FR-011).
 ///
 /// The steps, in order:
-/// 1. The camera maps the ship's world position to view points (005 FR-004). No camera, no placement
-///    (007 FR-012).
+/// 1. The camera it is given maps the ship's world position to view points (005 FR-004). The caller
+///    builds the camera, so there is always one (023 FR-008).
 /// 2. Those points, times the backing scale, are rounded to a whole surface pixel (007 FR-006a). With
 ///    the ship 40, 80 or 120 pixels across at 1×, 2× and 3×, a whole-pixel centre puts the image's
 ///    pixel grid on the surface's at every quarter turn, on any surface size (007 FR-010).
@@ -38,10 +38,9 @@ struct ShipSpritePlacement: Sendable, Equatable {
     let surfaceWidthPixels: Double
     let surfaceHeightPixels: Double
 
-    /// The placement for a ship at `position` facing `heading` on `surface`, or `nil` when the surface
-    /// has no camera (005 FR-008, 007 FR-012).
-    init?(position: Vector2, heading: Double, surface: RenderSurface) {
-        guard let camera = Camera(surface: surface) else { return nil }
+    /// The placement for a ship at `position` facing `heading` on `surface`, seen through `camera`
+    /// (023 FR-008, contract C2). `camera` is the one built for `surface`.
+    init(position: Vector2, heading: Double, camera: Camera, surface: RenderSurface) {
         let scale = surface.backingScale
 
         let view = camera.view(fromWorld: position)

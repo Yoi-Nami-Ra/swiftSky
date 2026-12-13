@@ -15,7 +15,7 @@ struct OrderOverlayTests {
 
     /// World → surface pixels on `surface`, the way the camera and the overlay compute it.
     static func pixels(_ world: Vector2) -> Vector2 {
-        let view = Camera(surface: surface)!.view(fromWorld: world)
+        let view = Camera(surface: surface, centre: .zero)!.view(fromWorld: world)
         return Vector2(x: view.x * 2, y: view.y * 2)
     }
 
@@ -30,12 +30,14 @@ struct OrderOverlayTests {
         _ state: SimulationState,
         pose: ShipPose? = nil,
         poseTick: UInt64? = nil,
+        centre: Vector2 = .zero,
         surface: RenderSurface = surface
     ) -> OrderOverlay? {
         OrderOverlay(
             state: state,
             shipPose: pose ?? ShipPose(state.ship),
             poseTick: poseTick ?? state.tickCount - 1,
+            camera: Camera(surface: surface, centre: centre)!,
             surface: surface
         )
     }
@@ -70,13 +72,6 @@ struct OrderOverlayTests {
         #expect(Self.overlay(state) == nil)
     }
 
-    @Test("Nothing is drawn on a surface without a camera")
-    func noCamera() {
-        let state = Self.ordered(to: Vector2(x: 300, y: 100))
-        let empty = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 2)
-        #expect(Self.overlay(state, surface: empty) == nil)
-    }
-
     // MARK: - Placement (FR-004–FR-006, FR-011, SC-001, SC-002)
 
     @Test("The marker is the destination exactly, and the line ends there")
@@ -93,7 +88,9 @@ struct OrderOverlayTests {
         let pose = ShipPose(position: Vector2(x: 0.3, y: -0.7), heading: 0.4)
         let overlay = try #require(Self.overlay(state, pose: pose))
         #expect(overlay.linePoints[0] == Self.pixels(pose.position))
-        let sprite = try #require(ShipSpritePlacement(position: pose.position, heading: pose.heading, surface: Self.surface))
+        let sprite = ShipSpritePlacement(
+            position: pose.position, heading: pose.heading,
+            camera: Camera(surface: Self.surface, centre: .zero)!, surface: Self.surface)
         #expect(overlay.highlightCentre == sprite.centrePixels)
         #expect(overlay.highlightCentre == Vector2(x: 801, y: 601))
     }
@@ -178,6 +175,67 @@ struct OrderOverlayTests {
         let overlay = try #require(Self.overlay(state, poseTick: state.plannedPath.startTick - 1))
         #expect(overlay.lineCount == OrderOverlay.lineCapacity)
         #expect(overlay.markerCentre == Self.pixels(state.autopilot.order!.destination))
+    }
+
+    // MARK: - The camera's centre (023 contract C3, SC-002)
+
+    @Test("With the camera on the ship, the line starts at the surface's centre and the highlight is the sprite's")
+    func centredOnShip() throws {
+        let ship = Ship(position: Vector2(x: 123.4, y: -56.7), velocity: .zero, heading: 0, angularVelocity: 0)
+        let state = Self.ordered(to: Vector2(x: 400, y: 100), ship: ship)
+        let pose = ShipPose(state.ship)
+        let overlay = try #require(Self.overlay(state, pose: pose, centre: pose.position))
+        #expect(overlay.linePoints[0] == Vector2(x: 800, y: 600))
+        let sprite = ShipSpritePlacement(
+            position: pose.position, heading: pose.heading,
+            camera: Camera(surface: Self.surface, centre: pose.position)!, surface: Self.surface)
+        #expect(overlay.highlightCentre == sprite.centrePixels)
+    }
+
+    @Test("The last line point is the marker, for a path that arrives and for a capped one")
+    func lastPointIsMarker() throws {
+        for destination in [Vector2(x: 300, y: 100), Vector2(x: 1_000_000, y: 0)] {
+            let state = Self.ordered(to: destination)
+            let centre = Vector2(x: 40.5, y: -12)
+            let overlay = try #require(Self.overlay(state, centre: centre))
+            let view = Camera(surface: Self.surface, centre: centre)!.view(fromWorld: destination)
+            #expect(overlay.markerCentre == Vector2(x: view.x * 2, y: view.y * 2))
+            #expect(overlay.linePoints[overlay.lineCount - 1] == overlay.markerCentre)
+        }
+    }
+
+    @Test("Moving the centre by d moves the line and marker by -d (y flipped); the highlight keeps its offset")
+    func centreShiftsEverything() throws {
+        let state = Self.ordered(to: Vector2(x: 300, y: 100))
+        let d = Vector2(x: 25, y: -10)
+        let a = try #require(Self.overlay(state, centre: .zero))
+        let b = try #require(Self.overlay(state, centre: d))
+        #expect(a.lineCount == b.lineCount)
+        var index = 0
+        while index < a.lineCount {
+            #expect(abs((b.linePoints[index].x - a.linePoints[index].x) - (-d.x * 2)) < 1e-9)
+            #expect(abs((b.linePoints[index].y - a.linePoints[index].y) - (d.y * 2)) < 1e-9)
+            index += 1
+        }
+        let offsetA = Vector2(x: a.highlightCentre.x - a.linePoints[0].x, y: a.highlightCentre.y - a.linePoints[0].y)
+        let offsetB = Vector2(x: b.highlightCentre.x - b.linePoints[0].x, y: b.highlightCentre.y - b.linePoints[0].y)
+        #expect(abs(offsetA.x - offsetB.x) <= 1 && abs(offsetA.y - offsetB.y) <= 1)
+    }
+
+    @Test("A centre at ±10⁶ gives pixel values bounded by the distance from the ship")
+    func farCentreIsBounded() throws {
+        for centre in [Vector2(x: 1e6, y: -1e6), Vector2(x: -1e6, y: 1e6)] {
+            let ship = Ship(position: centre, velocity: .zero, heading: 0, angularVelocity: 0)
+            let state = Self.ordered(to: Vector2(x: centre.x + 300, y: centre.y + 100), ship: ship)
+            let overlay = try #require(Self.overlay(state, pose: ShipPose(state.ship), centre: centre))
+            var index = 0
+            while index < overlay.lineCount {
+                #expect(abs(overlay.linePoints[index].x - 800) < 1_000)
+                #expect(abs(overlay.linePoints[index].y - 600) < 1_000)
+                index += 1
+            }
+            #expect(overlay.linePoints[0] == Vector2(x: 800, y: 600))
+        }
     }
 }
 

@@ -64,22 +64,23 @@ struct OrderOverlay: Sendable {
     let surfaceHeightPixels: Double
 
     /// The overlay for this frame, or `nil` when nothing of it is drawn: no order, the order complete
-    /// (`arrived`), no planned path, or no camera (014 FR-001, FR-015).
+    /// (`arrived`), or no planned path (014 FR-001, FR-015). The caller has a camera by then (023 FR-008).
     ///
     /// - Parameter shipPose: the drawn pose, the one the sprite is drawn at (013), never `state.ship`
     ///   (014 FR-012).
+    /// - Parameter camera: the camera built for `surface`; every world point goes through it (023 FR-008).
     /// - Parameter poseTick: the latest tick at or behind `shipPose`; planned-path points at or before it
     ///   are reached and not drawn (014 FR-007, contract C4).
-    init?(state: SimulationState, shipPose: ShipPose, poseTick: UInt64, surface: RenderSurface) {
+    init?(state: SimulationState, shipPose: ShipPose, poseTick: UInt64, camera: Camera, surface: RenderSurface) {
         let autopilot = state.autopilot
         let path = state.plannedPath
         guard
             let order = autopilot.order,
             autopilot.phase != .arrived,
-            !path.isEmpty,
-            let camera = Camera(surface: surface),
-            let sprite = ShipSpritePlacement(position: shipPose.position, heading: shipPose.heading, surface: surface)
+            !path.isEmpty
         else { return nil }
+        let sprite = ShipSpritePlacement(
+            position: shipPose.position, heading: shipPose.heading, camera: camera, surface: surface)
 
         let scale = surface.backingScale
         func pixels(_ world: Vector2) -> Vector2 {

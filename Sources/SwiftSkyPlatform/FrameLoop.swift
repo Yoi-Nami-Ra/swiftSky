@@ -293,13 +293,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .moveOrderRequested(let request):
                 #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, on: surface)
+                // Phase 3 (SKY-42 T015, T017) replaces the origin with `lastDrawnCentre`.
+                let outcome = request.apply(to: &state, on: surface, centre: .zero)
                 // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
                 // written after the counted stretch.
                 pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
                 if case .ordered = outcome { arrivalLogged = false }
                 #else
-                _ = request.apply(to: &state, on: surface)
+                // Phase 3 (SKY-42 T015, T017) replaces the origin with `lastDrawnCentre`.
+                _ = request.apply(to: &state, on: surface, centre: .zero)
                 #endif
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -474,6 +476,8 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
+            // Phase 3 (SKY-42 T015) replaces the origin with the drawn ship's position.
+            cameraCentre: .zero,
             surface: surface,
             drawable: update.drawable,
             timestamp: now

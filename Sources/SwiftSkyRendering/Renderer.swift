@@ -5,7 +5,7 @@ import SwiftSkySimulation
 import os
 
 /// Draws the visible surface: the black background, the order overlay (014), the ship at its pose
-/// (007), and any text. Owns
+/// (007), both seen through one camera per frame (023), and any text. Owns
 /// Metal, the shaders, the black colour and the ship image.
 ///
 /// Knows nothing about windows, views, scenes, or app lifecycle — only a `CAMetalLayer` to present
@@ -155,11 +155,16 @@ public final class Renderer {
     /// - Parameter poseTick: the latest tick at or behind `shipPose`: the tick before the latest when the
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
+    /// - Parameter cameraCentre: the world point drawn at the centre of the surface (023 FR-001). One
+    ///   `Camera` is built from it per frame and shared by the ship and the order overlay (023 FR-008);
+    ///   with no camera — a zero-area surface or a non-finite centre — the background is drawn and
+    ///   nothing of the world (007 FR-012, 023 FR-005).
     @discardableResult
     public func render(
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        cameraCentre: Vector2,
         surface: RenderSurface,
         drawable: any CAMetalDrawable,
         timestamp: Double
@@ -195,12 +200,17 @@ public final class Renderer {
         encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
 
-        // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009).
-        encodeOrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface, encoder: encoder)
+        // One camera for the frame, shared by everything drawn in the world (023 FR-008).
+        if let camera = Camera(surface: surface, centre: cameraCentre) {
+            // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009).
+            encodeOrderOverlay(
+                state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface,
+                encoder: encoder)
 
-        // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006).
-        // Nothing here writes back to the logic layer.
-        encodeShip(at: shipPose, surface: surface, encoder: encoder)
+            // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006).
+            // Nothing here writes back to the logic layer.
+            encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
+        }
 
         // Text on top of the quad, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {
@@ -215,17 +225,22 @@ public final class Renderer {
         return true
     }
 
-    /// Draws the ship at its pose, or nothing when the surface has no camera (007 FR-012) or, in Debug,
-    /// when `--no-ship` hid it.
+    /// Draws the ship at its pose through `camera`, or nothing in Debug when `--no-ship` hid it. The
+    /// caller draws nothing of the world without a camera (007 FR-012, 023 FR-008).
     ///
     /// Allocation-free (007 FR-011): the placement is a value, and its four corners go to the GPU as 32
     /// bytes through `setVertexBytes`, which copies them into the command stream.
-    private func encodeShip(at pose: ShipPose, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+    private func encodeShip(
+        at pose: ShipPose,
+        camera: Camera,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsShip else { return }
         #endif
-        guard let placement = ShipSpritePlacement(position: pose.position, heading: pose.heading, surface: surface)
-        else { return }
+        let placement = ShipSpritePlacement(
+            position: pose.position, heading: pose.heading, camera: camera, surface: surface)
 
         let (a, b, c, d) = placement.clipCorners
         var corners = (
@@ -242,8 +257,8 @@ public final class Renderer {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: ShipSprite.vertexCount)
     }
 
-    /// Draws the current order's marker, highlight and remaining path, or nothing when `OrderOverlay`
-    /// gives none (014 FR-001, FR-015).
+    /// Draws the current order's marker, highlight and remaining path through `camera`, or nothing when
+    /// `OrderOverlay` gives none (014 FR-001, FR-015).
     ///
     /// Allocation-free (014 FR-013): the overlay and the copies below are stack values, and all of it
     /// goes to the GPU through `setVertexBytes` — at most 2,064 bytes of points, 32 of rings and 32 of
@@ -252,10 +267,12 @@ public final class Renderer {
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        camera: Camera,
         surface: RenderSurface,
         encoder: any MTLRenderCommandEncoder
     ) {
-        guard let overlay = OrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface)
+        guard let overlay = OrderOverlay(
+            state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface)
         else { return }
 
         let scale = overlay.scale

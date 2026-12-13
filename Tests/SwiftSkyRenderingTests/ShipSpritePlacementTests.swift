@@ -21,7 +21,9 @@ private func placement(
     heading: Double = 0,
     on surface: RenderSurface
 ) throws -> ShipSpritePlacement {
-    try #require(ShipSpritePlacement(position: position, heading: heading, surface: surface))
+    ShipSpritePlacement(
+        position: position, heading: heading, camera: try #require(Camera(surface: surface, centre: .zero)),
+        surface: surface)
 }
 
 private func distance(_ a: Vector2, _ b: Vector2) -> Double {
@@ -34,25 +36,6 @@ private func isNear(_ a: Vector2, _ b: Vector2, within tolerance: Double) -> Boo
 
 @Suite("ShipSpritePlacement")
 struct ShipSpritePlacementTests {
-    // MARK: - No camera, no placement (C1)
-
-    @Test(
-        "No placement for a surface without a camera",
-        arguments: [(0, 1440, 2), (2560, 0, 2), (0, 0, 2), (2560, 1440, 0), (2560, 1440, .nan)]
-            as [(UInt32, UInt32, Double)]
-    )
-    func noPlacementWithoutCamera(width: UInt32, height: UInt32, scale: Double) {
-        let surface = RenderSurface(widthPixels: width, heightPixels: height, backingScale: scale)
-        #expect(ShipSpritePlacement(position: .zero, heading: 0, surface: surface) == nil)
-    }
-
-    @Test("A placement for every surface that has a camera")
-    func placementWithCamera() throws {
-        let surface = try surface(widthPoints: 1280, heightPoints: 720)
-        #expect(Camera(surface: surface) != nil)
-        #expect(ShipSpritePlacement(position: .zero, heading: 0, surface: surface) != nil)
-    }
-
     // MARK: - At launch (US1, C2, C5)
 
     @Test("At the origin on a 1280 × 720 pt 2× surface, the ship covers 1240…1320 × 680…760 px")
@@ -90,7 +73,7 @@ struct ShipSpritePlacementTests {
     func centreIsSnapped(position: Vector2, widthPoints: Double, heightPoints: Double, scale: Double) throws {
         let surface = try surface(widthPoints: widthPoints, heightPoints: heightPoints, scale: scale)
         let ship = try placement(at: position, heading: 0.7, on: surface)
-        let view = try #require(Camera(surface: surface)).view(fromWorld: position)
+        let view = try #require(Camera(surface: surface, centre: .zero)).view(fromWorld: position)
 
         #expect(ship.centrePixels.x == ship.centrePixels.x.rounded())
         #expect(ship.centrePixels.y == ship.centrePixels.y.rounded())
@@ -194,7 +177,7 @@ struct ShipSpritePlacementTests {
     func awayFromOrigin() throws {
         let surface = try surface(widthPoints: 1280, heightPoints: 720)
         let ship = try placement(at: Vector2(x: 100, y: -50), heading: 1, on: surface)
-        let view = try #require(Camera(surface: surface)).view(fromWorld: Vector2(x: 100, y: -50))
+        let view = try #require(Camera(surface: surface, centre: .zero)).view(fromWorld: Vector2(x: 100, y: -50))
         #expect(ship.centrePixels == Vector2(x: view.x * 2, y: view.y * 2))  // (1480, 820): already whole
         #expect(ship.centrePixels == Vector2(x: 1480, y: 820))
     }
@@ -211,7 +194,7 @@ struct ShipSpritePlacementTests {
         for scale in [1.0, 2.0, 3.0] {
             let surface = try surface(widthPoints: 1280, heightPoints: 720, scale: scale)
             let ship = try placement(at: position, heading: heading, on: surface)
-            views.append(try #require(Camera(surface: surface)).view(fromWorld: position))
+            views.append(try #require(Camera(surface: surface, centre: .zero)).view(fromWorld: position))
             #expect(abs(distance(ship.topLeft, ship.topRight) / scale - 40) <= 1e-9)
             #expect(abs(distance(ship.topLeft, ship.bottomLeft) / scale - 40) <= 1e-9)
         }
@@ -240,7 +223,7 @@ struct ShipSpritePlacementTests {
     func farFromOrigin(position: Vector2) throws {
         let surface = try surface(widthPoints: 1280, heightPoints: 720)
         let ship = try placement(at: position, heading: 0.3, on: surface)
-        let view = try #require(Camera(surface: surface)).view(fromWorld: position)
+        let view = try #require(Camera(surface: surface, centre: .zero)).view(fromWorld: position)
         #expect(ship.centrePixels.x == ship.centrePixels.x.rounded())
         #expect(ship.centrePixels.y == ship.centrePixels.y.rounded())
         #expect(abs(ship.centrePixels.x - view.x * 2) <= 0.5)
@@ -255,5 +238,41 @@ struct ShipSpritePlacementTests {
         #expect(isNear(Vector2(x: bottomRight.x + topLeft.x, y: bottomRight.y + topLeft.y), .zero, within: 1e-12))
         // And they are the pixel corners, converted.
         #expect(isNear(topLeft, ship.clip(ship.topLeft), within: 0))
+    }
+
+    // MARK: - The camera's centre (023 contract C2, SC-001)
+
+    private static let centres: [Vector2] = [
+        .zero, Vector2(x: 1e6, y: -1e6), Vector2(x: -1e6, y: 1e6), Vector2(x: 0.37, y: -123.456),
+        Vector2(x: -987_654.321, y: 12.5),
+    ]
+
+    @Test(
+        "A ship at the camera's centre is drawn at the same whole pixel as a ship at the origin under centre zero",
+        arguments: centres, [(1280.0, 720.0, 2.0), (393.0, 852.0, 3.0), (1001.0, 667.0, 1.0), (500.5, 333.5, 2.0)]
+    )
+    func shipAtCentre(centre: Vector2, size: (Double, Double, Double)) throws {
+        let surface = try surface(widthPoints: size.0, heightPoints: size.1, scale: size.2)
+        let atOrigin = try placement(on: surface)
+        let camera = try #require(Camera(surface: surface, centre: centre))
+        let followed = ShipSpritePlacement(position: centre, heading: 0, camera: camera, surface: surface)
+        #expect(followed.centrePixels == atOrigin.centrePixels)
+        #expect(followed.topLeft == atOrigin.topLeft)
+        #expect(followed.bottomRight == atOrigin.bottomRight)
+    }
+
+    @Test("A ship offset from the centre lands offset by the same number of points", arguments: centres)
+    func shipOffsetFromCentre(centre: Vector2) throws {
+        let surface = try surface(widthPoints: 1280, heightPoints: 720)
+        let camera = try #require(Camera(surface: surface, centre: centre))
+        let position = Vector2(x: centre.x + 100, y: centre.y - 50)
+        let offset = ShipSpritePlacement(position: position, heading: 0.4, camera: camera, surface: surface)
+        let atCentre = ShipSpritePlacement(position: centre, heading: 0.4, camera: camera, surface: surface)
+        // 100 pt right and 50 pt below, at 2×: 200 and 100 whole pixels.
+        #expect(abs((offset.centrePixels.x - atCentre.centrePixels.x) - 200) <= 1)
+        #expect(abs((offset.centrePixels.y - atCentre.centrePixels.y) - 100) <= 1)
+        // Corners and rotation do not depend on the centre.
+        #expect(abs((offset.topLeft.x - offset.centrePixels.x) - (atCentre.topLeft.x - atCentre.centrePixels.x)) <= 1e-9)
+        #expect(abs((offset.topLeft.y - offset.centrePixels.y) - (atCentre.topLeft.y - atCentre.centrePixels.y)) <= 1e-9)
     }
 }

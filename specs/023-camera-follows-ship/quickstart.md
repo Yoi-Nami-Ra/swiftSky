@@ -170,3 +170,15 @@ the comparison table of check 21.
   `./Scripts/build-instrumented.sh both`; both apps exist:
   - iOS simulator: `.claude/worktrees/sky-42-baseline/.build/instrumented/Build/Products/Release-iphonesimulator/swiftSky.app`
   - macOS: `.claude/worktrees/sky-42-baseline/.build/instrumented/Build/Products/Release/swiftSky.app`
+
+### Phase 2 (checks 1 and 2, part; 2026-12-13)
+
+- `./Scripts/verify.sh`: VERIFICATION PASSED, all stages green, no `warning:` lines in its output. Tests:
+  139 + 139 + 85 = 363 (simulation, rendering, platform), all passed; the baseline had 346.
+- Filtered runs (`swift test --build-system swiftbuild --filter …`): `Camera` 24, `ShipSpritePlacement` 15,
+  `OrderOverlay` 16, `MoveOrderRequest` 17 tests, all passed. SwiftPM itself prints `warning: missing
+  creator for mutated node: …swiftSky_SwiftSkyRendering.bundle…` on a `swift test` run; it is not a compiler
+  warning and `verify.sh` does not report it.
+- Existing expected values are unchanged: the test diffs only add `centre: .zero` / `camera:` arguments and
+  new cases. Removed tests (no longer writable, covered once in `CameraTests`): `ShipSpritePlacementTests`
+  `noPlacementWithoutCamera` and `placementWithCamera`, and `OrderOverlayTests` `noCamera`.

@@ -28,8 +28,13 @@ private func surface(
     )
 }
 
-private func camera(widthPoints: Double, heightPoints: Double, scale: Double = 2) throws -> Camera {
-    try #require(Camera(surface: surface(widthPoints: widthPoints, heightPoints: heightPoints, scale: scale)))
+private func camera(
+    widthPoints: Double,
+    heightPoints: Double,
+    scale: Double = 2,
+    centre: Vector2 = .zero
+) throws -> Camera {
+    try #require(Camera(surface: surface(widthPoints: widthPoints, heightPoints: heightPoints, scale: scale), centre: centre))
 }
 
 @Suite("Camera")
@@ -42,7 +47,7 @@ struct CameraTests {
     )
     func noCameraWithoutArea(width: UInt32, height: UInt32) {
         let surface = RenderSurface(widthPixels: width, heightPixels: height, backingScale: 2)
-        #expect(Camera(surface: surface) == nil)
+        #expect(Camera(surface: surface, centre: .zero) == nil)
     }
 
     @Test(
@@ -51,7 +56,7 @@ struct CameraTests {
     )
     func noCameraForBadScale(scale: Double) {
         let surface = RenderSurface(widthPixels: 2560, heightPixels: 1440, backingScale: scale)
-        #expect(Camera(surface: surface) == nil)
+        #expect(Camera(surface: surface, centre: .zero) == nil)
     }
 
     @Test(
@@ -69,13 +74,13 @@ struct CameraTests {
     )
     func noCameraForExtremeScale(width: UInt32, height: UInt32, scale: Double) {
         let surface = RenderSurface(widthPixels: width, heightPixels: height, backingScale: scale)
-        #expect(Camera(surface: surface) == nil)
+        #expect(Camera(surface: surface, centre: .zero) == nil)
     }
 
     @Test("Half-extents are the surface size in points, halved")
     func halfExtents() throws {
         let surface = RenderSurface(widthPixels: 2560, heightPixels: 1440, backingScale: 2)
-        let camera = try #require(Camera(surface: surface))
+        let camera = try #require(Camera(surface: surface, centre: .zero))
         #expect(camera.halfWidth == 640)
         #expect(camera.halfHeight == 360)
         #expect(camera.widthPoints == 1280)
@@ -85,7 +90,7 @@ struct CameraTests {
     @Test("A fractional point size is used exactly, unrounded")
     func fractionalPointSize() throws {
         let surface = RenderSurface(widthPixels: 1001, heightPixels: 667, backingScale: 2)
-        let camera = try #require(Camera(surface: surface))
+        let camera = try #require(Camera(surface: surface, centre: .zero))
         #expect(camera.halfWidth == 250.25)
         #expect(camera.halfHeight == 166.75)
     }
@@ -218,9 +223,118 @@ struct CameraTests {
         ]
     )
     func insetsIgnored(insets: SurfaceInsets) throws {
-        let inset = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667, insets: insets)))
-        let plain = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667)))
+        let inset = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667, insets: insets), centre: .zero))
+        let plain = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667), centre: .zero))
         #expect(inset == plain)
         #expect(inset.view(fromWorld: .zero) == Vector2(x: 500.5, y: 333.5))
+    }
+
+    // MARK: - The centre (023 contract C1, SC-005)
+
+    private static let finiteCentres: [Vector2] = [
+        .zero, Vector2(x: 1e6, y: -1e6), Vector2(x: -1e6, y: 1e6), Vector2(x: 0.37, y: -123.456),
+        Vector2(x: 12_345.678, y: 9.25),
+    ]
+
+    @Test(
+        "No camera for a centre that is not finite (C1.2)",
+        arguments: [
+            Vector2(x: .nan, y: 0), Vector2(x: .infinity, y: 0), Vector2(x: -.infinity, y: 0),
+            Vector2(x: 0, y: .nan), Vector2(x: 0, y: .infinity), Vector2(x: 0, y: -.infinity),
+        ]
+    )
+    func noCameraForBadCentre(centre: Vector2) throws {
+        let surface = try surface(widthPoints: 1280, heightPoints: 720)
+        #expect(Camera(surface: surface, centre: centre) == nil)
+    }
+
+    @Test("A surface with no camera has none at any centre; the no-camera cases above cover it (C1.1)")
+    func noCameraWhateverTheCentre() {
+        let empty = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 2)
+        #expect(Camera(surface: empty, centre: Vector2(x: 5, y: 5)) == nil)
+    }
+
+    @Test("The centre is the camera's centre in the view and in clip space (C1.3)", arguments: finiteCentres)
+    func centreMapsToMiddle(centre: Vector2) throws {
+        let camera = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667), centre: centre))
+        #expect(camera.centre == centre)
+        #expect(camera.view(fromWorld: centre) == Vector2(x: camera.halfWidth, y: camera.halfHeight))
+        #expect(camera.clip(fromWorld: centre) == Vector2(x: 0, y: 0))
+    }
+
+    @Test("The three mappings follow the formulas at a non-zero centre (C1.5)", arguments: finiteCentres)
+    func formulas(centre: Vector2) throws {
+        let camera = try #require(Camera(surface: surface(widthPoints: 1280, heightPoints: 720), centre: centre))
+        let world = Vector2(x: centre.x + 37.5, y: centre.y - 12.25)
+        let view = camera.view(fromWorld: world)
+        #expect(view == Vector2(x: 640 + (world.x - centre.x), y: 360 - (world.y - centre.y)))
+        let back = camera.world(fromView: Vector2(x: 100, y: 200))
+        #expect(back == Vector2(x: centre.x + (100 - 640), y: centre.y + (360 - 200)))
+        let clip = camera.clip(fromWorld: world)
+        #expect(clip == Vector2(x: (world.x - centre.x) / 640, y: (world.y - centre.y) / 360))
+    }
+
+    @Test(
+        "View → world → view returns the view position within 1e-9 (C1.6)",
+        arguments: finiteCentres, [(1.0, 1280.0, 720.0), (2.0, 1001.0, 667.0), (3.0, 393.0, 852.0)]
+    )
+    func roundTrip(centre: Vector2, size: (Double, Double, Double)) throws {
+        let camera = try camera(widthPoints: size.1, heightPoints: size.2, scale: size.0, centre: centre)
+        // Near the surface, and at the ±10⁶ extremes (FR-004), whole and fractional, combined with every centre.
+        let extremes: [Double] = [1e6, -1e6, 999_999.37, -999_999.37]
+        var views = [Vector2(x: 0, y: 0), Vector2(x: size.1 / 2, y: size.2 / 2), Vector2(x: size.1, y: size.2),
+            Vector2(x: -50.5, y: size.2 + 70.25)]
+        for x in extremes {
+            for y in extremes { views.append(Vector2(x: x, y: y)) }
+        }
+        for view in views {
+            let back = camera.view(fromWorld: camera.world(fromView: view))
+            #expect(abs(back.x - view.x) <= 1e-9)
+            #expect(abs(back.y - view.y) <= 1e-9)
+        }
+    }
+
+    @Test("Two cameras that differ only in centre are not equal (C1.7)")
+    func centreInEquality() throws {
+        let surface = try surface(widthPoints: 1280, heightPoints: 720)
+        let a = try #require(Camera(surface: surface, centre: .zero))
+        let b = try #require(Camera(surface: surface, centre: Vector2(x: 1, y: 0)))
+        let c = try #require(Camera(surface: surface, centre: .zero))
+        #expect(a != b)
+        #expect(a == c)
+    }
+
+    @Test(
+        "The same point size and centre give equal cameras at 1×, 2× and 3×, whatever the safe-area insets (C1.7a)",
+        arguments: finiteCentres
+    )
+    func scaleAndInsetsIndependent(centre: Vector2) throws {
+        let insets = SurfaceInsets(top: 59, left: 0, bottom: 34, right: 0)
+        let one = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667, scale: 1), centre: centre))
+        let two = try #require(Camera(surface: surface(widthPoints: 1001, heightPoints: 667, scale: 2), centre: centre))
+        let three = try #require(
+            Camera(surface: surface(widthPoints: 1001, heightPoints: 667, scale: 3, insets: insets), centre: centre))
+        #expect(one == two)
+        #expect(two == three)
+    }
+
+    @Test(
+        "One world unit right of the centre is one point right of the surface's centre (C1.8)",
+        arguments: finiteCentres, [1.0, 2.0, 3.0]
+    )
+    func unitStep(centre: Vector2, scale: Double) throws {
+        let camera = try camera(widthPoints: 1280, heightPoints: 720, scale: scale, centre: centre)
+        let view = camera.view(fromWorld: Vector2(x: centre.x + 1, y: centre.y))
+        #expect(view.x - camera.halfWidth == 1)
+        #expect(view.y == camera.halfHeight)
+    }
+
+    @Test("Results are finite for inputs below 1e12 (C1.9)")
+    func finiteResults() throws {
+        let camera = try camera(widthPoints: 1280, heightPoints: 720, centre: Vector2(x: 9e11, y: -9e11))
+        let view = camera.view(fromWorld: Vector2(x: -9e11, y: 9e11))
+        let world = camera.world(fromView: Vector2(x: 1e11, y: -1e11))
+        let clip = camera.clip(fromWorld: Vector2(x: 9.9e11, y: -9.9e11))
+        for value in [view.x, view.y, world.x, world.y, clip.x, clip.y] { #expect(value.isFinite) }
     }
 }
