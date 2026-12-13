@@ -62,7 +62,7 @@ description: |
   surface; a tap converts through the centre the last frame drew; SKY-30 is
   not blocked by this ticket.
 platform: macos
-status: in-progress
+status: qa
 phase: Phase1
 priority: medium
 parent: null
