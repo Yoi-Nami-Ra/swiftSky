@@ -332,7 +332,9 @@ before and after the change, same build mode, same workload (SC-004).
   under the docking speed, so a dock order always completes by docking. While docked, the ship MUST NOT move under
   any input.
 - **FR-008**: A docking radius in the body data MUST be finite, at least 2 world units (twice 006's arrival
-  position tolerance, so a station-keeping ship is always inside its zone) and at least the body's own radius. The
+  position tolerance, so a station-keeping ship is always inside its zone) and at least the body's own
+  radius — read against 024's size as the circumscribed radius of the body's drawn square, size·√2⁄2,
+  so the zone covers the body's art and a tap anywhere on it is inside the zone. The
   data load MUST reject a body that breaks this, and MUST reject a star carrying a docking radius; a rejected load
   is an error, never a silently-adjusted radius.
 

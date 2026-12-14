@@ -94,7 +94,7 @@ Evaluated against `.specify/memory/constitution.md` v1.2.0.
 |-----------|------|--------|
 | I. Architecture Discipline | Layers separate; unidirectional flow; one shared immutable frame context; input against the last presented frame | **PASS**. The dock decision, the condition, the docked state and undocking are logic-layer facts on `SimulationState` (025's "screen state in the logic layer"); the platform layer only passes the loaded system by value — the camera precedent (MoveOrderRequest.swift:44–56) — and logs; the rendering layer draws the overlay it is handed. Input still converts through `lastDrawnCamera` (023 FR-008); the hit-test runs after conversion, on the logic layer's own data. No new event case, no second owner of the docked fact. |
 | II. Test Coverage Discipline | Tests for non-trivial logic and contract boundaries; headless; one command; CI gates merges | **PASS**. Every rule is headless: the condition at both exact inclusive bounds and just outside, the hit-test's boundary/tie/star cases, the undock placement and its degenerate ray, the frozen ship, the validation rejections (SC-002, quickstart checks 1–6). The marker's shape distinction is visual-only → quickstart checks 7–11 record it (constitution II's exemption clause). `verify.sh` is the single command and a required CI check. |
-| III. Performance & Resource Efficiency | Frame budget; no hot-path allocation; comparable before/after evidence | **PASS**. The per-tick check and the transitions touch stored Doubles only (FR-014, R4); the marker's pipeline is built once. The feature touches the hottest path, so quickstart check 12 measures check 25 and frame times before and after, one build mode, one scripted workload, both platforms, conditions and uncertainty recorded (constitution III's v1.2.0 evidence rules). |
+| III. Performance & Resource Efficiency | Frame budget; no hot-path allocation; comparable before/after evidence | **PASS**. The per-tick check and the transitions touch stored Doubles only (FR-014, R4); the marker's pipeline is built once. The feature touches the hottest path, so quickstart check 12 measures check 25 and frame times before and after — one build mode, one method, both platforms, the closest comparable workload before (docking cannot exist on the pre-change build) and the full workload after, the dock frames reported as the feature's own cost, with conditions and uncertainty recorded (constitution III's v1.2.0 evidence rules; R11). |
 | IV. Accessibility & Platform UX | Reduced motion; HIG; not colour alone; platform input conventions | **PASS**. The dock distinction is by shape, never colour alone (FR-011); no animation is added (the overlay stays static as 014 is, so Reduce Motion has nothing new). Tap (008) and click (009) behaviour is unchanged apart from the order a hit produces. No new user-facing text outside the debug surfaces; the later docked screen's accessibility is 027's scope. |
 | V. Simplicity & YAGNI | Simplest solution; no speculative abstraction | **PASS**. No dock-state machine beyond two transitions; no undock UI (027's); no intent case (025's); one optional field instead of an order enum (R2); the radius's presence is the dockability flag; the constants are three named numbers. What the design bends — direct state mutation at the transitions — is spec-mandated and recorded in Complexity Tracking. |
 
@@ -167,10 +167,12 @@ Sources/SwiftSkyPlatform/
 Tests/
 ├── SwiftSkySimulationTests/
 │   ├── DockingTests.swift           # NEW: the condition's bounds, the hit-test, undock,
-│   │                                #   order-while-docked, the frozen ship, validation
-│   └── SimulationTests.swift        # CHANGED: dock-order flights, bit-exact docking states
+│   │                                #   order-while-docked, the validation rejections
+│   └── SimulationTests.swift        # CHANGED: dock-order flights, bit-exact docking states,
+│                                    #   the frozen ship under explicit input
 ├── SwiftSkyRenderingTests/
-│   └── OrderOverlayTests.swift      # CHANGED: a dock order survives arrived; the marker fields
+│   ├── OrderOverlayTests.swift      # CHANGED: a dock order survives arrived; the marker fields
+│   └── DebugOverlayTests.swift      # CHANGED: DebugOverlayShip's dock flag and docked state
 └── SwiftSkyPlatformTests/
     ├── MoveOrderRequestTests.swift  # CHANGED: the system parameter, dock outcomes, no-camera
     │                                #   and non-finite drops unchanged

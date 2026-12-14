@@ -177,12 +177,17 @@ spec (`specs/024-star-system-model/spec.md`), and R10 records the sequencing con
     — and allocates nothing (stored Doubles, no boxing, R4's index identity). The order-time hit-test
     walks at most 16 fixed bodies (024 FR-005) with the same distance arithmetic. The undock and dock
     transitions write fields. The measurement plan: the instrumented Release build
-    (`Scripts/build-instrumented.sh`, 019) on both platforms, same workload before and after — launch,
-    one move order, one dock order flown to docking, one undock-and-fly — reading 011's check-25
-    summary and frame times, under the method 011's quickstart records ("The Method",
-    specs/011-draw-allocation-counter/quickstart.md).
+    (`Scripts/build-instrumented.sh`, 019) on both platforms, the same build and method before and
+    after. Docking cannot exist on the pre-change build, so the before-figures use the closest
+    workload it can fly — launch, one move order, idle — and the after-figures repeat that workload
+    and add the docking half (one dock order flown to docking, one undock-and-fly): the
+    move-order and idle frames compare like for like, and the dock frames report the feature's own
+    cost. Reading: 011's check-25 summary and frame times, under the method 011's quickstart records
+    ("The Method", specs/011-draw-allocation-counter/quickstart.md).
   - Rationale: FR-014 and SC-004; the constitution's comparable-conditions rule (III) — one platform
-    pair, one build mode, one scripted workload, before and after.
+    pair, one build mode, one method, the same comparable workload before and after, with the
+    docking-only frames reported as the feature's added cost rather than compared against a
+    workload the before-build could not run.
   - Alternatives: measuring only with a dock order active — rejected: the baseline (move order) is the
     comparable condition the before/after claim needs.
 

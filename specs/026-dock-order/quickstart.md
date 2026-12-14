@@ -54,17 +54,25 @@ The checks cite the contracts: [docking.md](./contracts/docking.md) C1–C12,
     docking, tap elsewhere and watch the undock. Record the `docked` line via `simctl spawn`. PASS
     when both platforms show checks 7–10's behaviour.
 
-## Performance (both platforms, before and after, same conditions)
+## Performance (both platforms, same build, same method, before and after)
 
-12. **The hot path does not pay** (C21, SC-004): with the instrumented build, run the scripted
-    workload — launch, one move order, one dock order flown to docking, one undock-and-fly — before
-    this feature's change and after, on the same machine and build mode. Read 011's check-25 summary
-    and frame times ("The Method", specs/011-draw-allocation-counter/quickstart.md). PASS when
-    `allocs=0` on frames without input and event frames report under `eventallocs=`, with frame times
-    within budget; record the numbers and any uncertainty here.
+12. **The hot path does not pay** (C21, SC-004): with the instrumented build, on the same machine and
+    build mode, measure before this feature's change and after. Docking cannot exist on the
+    before-build, so the before-figures run the closest workload it can fly — launch, one move
+    order, idle — and the after-figures repeat that workload and add the docking half (one dock
+    order flown to docking, one undock-and-fly): the move-order and idle frames compare like for
+    like, and the dock frames report the feature's own cost. Read 011's check-25 summary and frame
+    times ("The Method", specs/011-draw-allocation-counter/quickstart.md). PASS when `allocs=0` on
+    frames without input and event frames report under `eventallocs=`, with frame times within
+    budget and not worse than the before-figures on the comparable frames; record the numbers, the
+    conditions and any uncertainty in the Evidence table.
 
 ## Recording
 
-Write each check's outcome, the machine, the build and the date into this file's history as the
-earlier specs' quickstarts do (constitution: unrun checks are reported as unverified, never as
-passing).
+Write each check's outcome into the Evidence table below as it is run — the machine, the build and
+the date with every row; a check not yet run has no row, never a PASS (constitution: unrun checks
+are reported as unverified, never as passing).
+
+| Check | Platform / build | Date | Outcome |
+|-------|------------------|------|---------|
+| —     | —                | —    | (filled in as checks are run) |

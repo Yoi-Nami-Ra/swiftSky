@@ -49,7 +49,7 @@ other data (024 FR-006's pattern). Validation, added to 024 FR-007's list, all f
 
 | Rule | Rejection |
 |------|-----------|
-| Finite and ≥ `maximum(minimumRadius, size·√2/2)` — the circumscribed radius of the body's drawn square, so the zone covers the body's art (024 FR-010 draws squares of `size`) | A radius below the floor, non-finite, or smaller than the body |
+| Finite and ≥ `max(minimumRadius, size·√2/2)` — the circumscribed radius of the body's drawn square, so the zone covers the body's art (024 FR-010 draws squares of `size`) | A radius below the floor, non-finite, or smaller than the body |
 | Only a fixed body may carry one (user decision 2026-12-14; an orbiting body carrying one fails) | A docking radius on an orbiting body |
 | Never on a star (FR-002) | A docking radius on a star |
 

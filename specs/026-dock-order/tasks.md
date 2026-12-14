@@ -51,10 +51,10 @@ validated on its own.
   drawn on both platforms (the fixed station at world (400, 0)) and the frame loop holds the loaded
   system, 025's channel has landed; if either has not, stop — this feature's tasks are written for
   the repo state after them (plan's Complexity Tracking, R10). Then run `./Scripts/verify.sh` and
-  record the green baseline, plus the before-figures for quickstart check 12: 011's check-25
-  summaries and frame times on both platforms under the scripted workload of R11 (launch, one move
-  order, one dock order flown to docking, one undock-and-fly — the dock half runs once Phase 3 is
-  done; the move-order half is today's baseline)
+  record the green baseline, plus the before-figures for quickstart check 12 (R11): 011's check-25
+  summaries and frame times on both platforms under the closest workload the pre-change build can
+  fly — launch, one move order, idle — since docking does not exist before this feature; the
+  docking half of the workload is measured after (T023) and reported as the feature's own cost
 
 **Checkpoint**: the branch is green before the first change; the before-figures are recorded; the
 siblings' landed state is confirmed.
@@ -139,7 +139,7 @@ observable on device through the log and the debug overlay (FR-001–FR-003, FR-
 FR-012, FR-013, SC-001, SC-002).
 
 **Independent Test**: `swift test --build-system swiftbuild` — the docking, simulation and
-request suites cover quickstart checks 2, 3, 5 and 6. On device, quickstart check 8 (docking
+request suites cover quickstart checks 2, 3 and 6. On device, quickstart check 8 (docking
 completes) and check 10 (the star stays a plain move order) on macOS.
 
 ### Tests for User Story 1
@@ -155,14 +155,17 @@ completes) and check 10 (the star stays a plain move order) on macOS.
   outside either bound (FR-006); a ship already inside the zone at rest docks at the first boundary
   of its order; a dock order flown from rest and from speed docks inside the zone with the order
   cleared, velocity exactly zero and `docked` set, the states compared bit for bit through
-  `StateBits` (C12); an order that passes through arrival keeps flying the dock order until the
-  speed decays and docking completes (FR-007); the validation rejections of T004 — a radius below
+  `StateBits` (C12); a from-speed flight that crosses the zone still braking docks mid-brake before
+  the arrival tolerances — the condition working as specified, not an error (spec Edge Cases); an
+  order that passes through arrival keeps flying the dock order until the speed decays and docking
+  completes (FR-007); the validation rejections of T004 — a radius below
   the floor, non-finite, smaller than the body, on a star, on an orbiting body — each failing the
   whole load; the shipped file loads with the station's radius 100 (FR-008)
 - [ ] T010 [P] [US1] Update `Tests/SwiftSkySimulationTests/SimulationTests.swift`: a dock order
   flown to docking is bit-identical to the same flight as a plain move order up to the docking tick
-  (the law is untouched, R2); after docking, further ticks move the ship not at all (velocity exact
-  zero, neutral input) while `tickCount` advances (C7, check 5); every pre-existing autopilot and
+  (the law is untouched, R2); after docking, further autopilot-flown ticks move the ship not at all
+  (velocity exact zero, neutral input) while `tickCount` advances (C7, FR-007 — the explicit-input
+  half of the frozen-ship rule is T016's, quickstart check 5); every pre-existing autopilot and
   simulation expectation still passes unchanged — 006's flights are untouched, proven not assumed
 - [ ] T011 [P] [US1] Update `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` (C14, check
   3): with a system whose station's zone contains the converted world point, the outcome is a dock
@@ -183,7 +186,11 @@ completes) and check 10 (the star stays a plain move order) on macOS.
   order line writes `dock` before the phase while a dock order is active and `docked` with the
   target body's name while docked, in the existing line style and 4 Hz refresh; the body's name
   reaches the overlay the way the commodity names do (022's pipeline, the launch-path load at
-  `GameSurfaceView.swift`). The plain move order line is unchanged. Depends on T008
+  `GameSurfaceView.swift`). The plain move order line is unchanged. Extend
+  `Tests/SwiftSkyRenderingTests/DebugOverlayTests.swift` to pin the new pure state mapping headlessly
+  (constitution II): `DebugOverlayShip` reports the dock flag for an active dock order, the docked
+  state and its body name while docked, and neither for a plain move order or an un-docked ship.
+  Depends on T008
 - [ ] T014 [US1] On device, macOS instrumented build (quickstart checks 8 and 10, SC-001): click the
   station and watch the flight — the ship brakes and stops dead inside the zone; the overlay clears
   at the docking moment; the debug overlay's order line reads `docked` with the station's name; the
@@ -280,13 +287,14 @@ both platforms, before (T001's baseline) and after.
   arithmetic on stored `Double`s, the hit-test walks at most 16 bodies, and the transitions write
   fields — nothing allocates (FR-014, US4-2)
 - [ ] T023 [US4] Run 011's check 25 by "the method" (`specs/011-draw-allocation-counter/quickstart.md`,
-  quickstart check 12, R11): the scripted workload — launch, one move order, one dock order flown
-  to docking, one undock-and-fly — on macOS and in the iOS simulator, in the instrumented build,
-  against T001's baseline recorded under the same conditions; record every summary's `allocs=`,
-  `eventallocs=` and the frame times in `specs/026-dock-order/quickstart.md` with the conditions
-  and any uncertainty — `allocs=0` on frames without input, event frames' allocations under
-  `eventallocs=`, frame times within budget and not worse than the baseline (SC-004, US4-1).
-  Depends on Phase 5
+  quickstart check 12, R11): after the change, on macOS and in the iOS simulator, in the instrumented
+  build, repeat T001's before-workload (launch, one move order, idle) and add the docking half (one
+  dock order flown to docking, one undock-and-fly); record every summary's `allocs=`, `eventallocs=`
+  and the frame times in `specs/026-dock-order/quickstart.md`'s Evidence table with the conditions
+  and any uncertainty — the move-order and idle frames compare like for like against T001's
+  before-figures, the dock frames report the feature's own cost; `allocs=0` on frames without input,
+  event frames' allocations under `eventallocs=`, frame times within budget and not worse than the
+  before-figures on the comparable frames (SC-004, US4-1). Depends on Phase 5
 
 **Checkpoint**: the feature's cost is measured and proven allocation-free on both platforms.
 
