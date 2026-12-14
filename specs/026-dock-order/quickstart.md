@@ -75,7 +75,7 @@ are reported as unverified, never as passing).
 
 | Check | Platform / build | Date | Outcome |
 |-------|------------------|------|---------|
-| 12 (before-figures only) | macOS instrumented Release + iPhone 18 Pro simulator (iOS 27.3) instrumented Release, Apple silicon, macOS 27.2.1 | 2026-12-14 | Before-figures recorded on both platforms under the closest workload the pre-change build can fly (launch, one move order, idle) — figures and conditions in [Notes → Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures); the check itself PASSES or FAILS only once the after-figures land (T023) |
+| 12 | macOS 27.2.1, Apple silicon, 120 Hz display, instrumented Release + iPhone 18 Pro simulator (iOS 27.3) instrumented Release, same machine, same build mode, same method (011's check 25) | 2026-12-14 | **PASS (T022–T023)** — before-figures: [Notes → Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures); after-figures: [Notes → Phase 6 (T022–T023)](#phase-6-t022--t023--check-12-the-hot-path-pays-nothing-for-docking). On both platforms the after-run repeated the before-workload's move order at the same view/world point (macOS view (210, 151) → world (−359.5, 200.5); iOS view (252.666667, 202.000000) → world (−184.333333, −1.0)) and added the docking half (a dock order to Cradle flown to docking, one undock-and-fly): every summary but the iOS launch one-off reports `allocs=0 allocframes=0`, the order frames ride at `eventallocs=1` exactly as before, and steady means are not worse than the before-figures (macOS 0.195–0.238 ms vs before 0.24–0.25; iOS 0.199–0.235 ms vs before 0.278–0.361). The dock- and undock-leg summaries sit inside each run's steady mean range with zero allocations — the feature's own cost on the hot path is nothing measurable. Honest caveats: each after-run's worst frame (macOS 8.436 ms vs budget 8.333; iOS 19.049 ms vs budget 16.667) and its one dropped frame both fall in the launch window, before the workload's first order — launch/host-load outliers, not docking (before-runs: worst 4.25/15.96 ms, dropped=0, with launch-window `mainworst` outliers of their own); the macOS before-run's click-frame `allocs=6` (AppKit event path) did not reproduce (`allocs=0` on every after-frame); the after-workload needed positioning hops (plain move orders) to bring the station on screen, recorded in the notes |
 | 8 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T014) — docking completes and is observable; lines, pixels and caveats in [Notes → Phase 3 device run (T014)](#phase-3-device-run-t014--checks-8-and-10). Two runs, both with synthetic `CGEvent` clicks on the app window and `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate, raw log `/tmp/sky26p3/check8-final.log`): the dock order line carries `dock=3` (`order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes`), the arrival line still fires (`arrived world=(399.920754, 0.030794) ticks=9950`), and exactly one `docked body=Cradle ticks=9967` per run — 17 ticks after arrival, the order still active while the speed decayed, then docking (FR-007, C16). The ship stopped dead inside the zone (arrival at (399.92, 0.03), the station's centre); the order overlay (ring, marker, remaining path) is present mid-flight and gone in the docked screenshot — cleared by docking, not arrival. The debug overlay's order line reads `docked` with the station's name: `order   docked Cradle`, glyph-read from the screenshot (the `--no-bodies` run's clean black background), against `order   none` at launch. Caveats: the 17-tick (~0.3 s) arrived-but-not-yet-docked window was not captured frame-by-frame — the log's tick gap and the bracketing screenshots are the evidence the order outlived arrival; the overlay text was read in the `--no-bodies` run because the star's disc sits behind the text block in the bodies-drawn run (the text renders there too, but the glyph reading needed the clean background) |
 | 10 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), same window | 2026-12-14 | PASS (T014) — the star is a plain move order. The click, inside the star's art (view (719.5, 252.5) → world (150, 99), within the star's 600-unit square, outside every zone), logged `order view=(719.500000, 252.500000) world=(150.000000, 99.000000) predicted=(149.931419, 98.953155) ticks=8906 points=203 arrives=yes` — **no `dock=` field**, a plain move order byte-identical in shape to the pre-026 order line (C3, C15); the ship flew it and arrived at (149.93, 98.95), over the star's art, no `docked` line in that leg. The overlay's ring, marker and path were visible mid-flight (13,700 white pixels in the ship's ring annulus in `/tmp/sky26p3/star-flight.png`), and the marker is the plain circle — the dock marker's own shape (corner brackets) is check 7, Phase 5 (T019), so the two markers' side-by-side comparison is recorded there |
 | 9 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T017) — while docked, a click anywhere else undocks first and flies, and a click on the station re-docks. Both undock legs logged a plain order with **no `dock=` field** (world (100.11, 250.00) and (699.82, −250.01)) followed by its `arrived` line — the ship left the docked state and flew (FR-004, C4); the re-dock logged `order … world=(400.000000, 0.000000) dock=3`, then `arrived world=(399.936201, 0.053288) ticks=26819`, then `docked body=Cradle ticks=26836` — 17 ticks after arrival, docking completing the order as in check 8 (FR-007, C16). The undock start position: on the docked ray at 101 units from the station's centre — ~71 units beyond the station's drawn square's edge (half-extent 30); the screenshots bracket it but this session's pixel captures carry a stuck-screenshot-UI artifact, so the exact placement rests on the headless suite (T015 pins it bit-exactly) — lines, pixels and caveats in [Notes → Phase 4 device run (T017)](#phase-4-device-run-t017--check-9) |
@@ -84,6 +84,99 @@ are reported as unverified, never as passing).
 | —     | —                | —    | (filled in as checks are run) |
 
 ## Notes
+
+### Phase 6 (T022–T023) — check 12: the hot path pays nothing for docking
+
+**Conditions**: both runs 2026-12-14, macOS 27.2.1, Apple silicon, 120 Hz display, the instrumented
+Release of this branch (`./Scripts/build-instrumented.sh both`, HEAD `c409612` — phase 5's commit,
+no source change since) — the same build mode and method (011's check 25, "The method",
+`specs/011-draw-allocation-counter/quickstart.md`) as T001's before-figures. macOS: `open -n`,
+window 1139×703 pt at (190, 169); iOS: booted iPhone 18 Pro simulator
+(ACE9EC4D-F2A5-463E-B32C-DE2128C93FBF, iOS 27.3), `simctl install`/`launch`, log via
+`simctl spawn log show --start/--end`. Every order on both platforms was given by a synthetic
+`CGEvent` click (macOS on the app window, iOS through the Device Hub window — the landscape tap
+mapping re-verified this session by leg 1's logged `view=`). Raw logs: `/tmp/sky26p6/mac-after.log`
+(130 summaries + all order lines), `/tmp/sky26p6/ios-after.log` (48 summaries + all order lines).
+
+**T022 — the structural read (C21, R11, FR-014, US4-2).** The four hot-path files, read line by
+line:
+
+- `Sources/SwiftSkySimulation/Docking.swift`: `DockTarget` is exactly three value fields
+  (`bodyIndex: Int`, `centre: Vector2`, `dockingRadius: Double`) — no reference or growable
+  storage, so copying it (into `MoveOrder`, into `docked`) never touches the heap. The hit-test
+  `dockTarget(under:in:)` walks `system.bodies` — at most 16 (`StarSystem.maxBodies = 16`,
+  024 FR-005) — with two subtractions, a multiply, a `squareRoot()` and a comparison per body,
+  building the `DockTarget` value only on a hit; `isDocked` is two norms and two comparisons on
+  stored `Double`s; `undockPlacement` is field arithmetic (plus `cos`/`sin` in the degenerate-ray
+  case). No boxing, no closures, no array or dictionary is built anywhere in the file.
+- `Sources/SwiftSkySimulation/Simulation.swift`: in `advance(_:ticks:previousPose:)` the dock
+  check runs **only while the order carries a dock target** — `next.autopilot.order?.dockTarget`,
+  one optional-field read per tick; a plain order's flight is bit-identical to pre-026 (T010's
+  headless proof). The docking transition calls `dock(at:)`, which writes fields only. In
+  `advance(_:ticks:input:)` one `next.docked == nil` test gates the loop — the frozen ship skips
+  stepping, not allocates.
+- `Sources/SwiftSkySimulation/SimulationState.swift`: `docked: DockTarget?` is an inline value
+  field on the value-type state; `setOrder(to:system:)` hit-tests once at order time (an event
+  frame, counted under `eventallocs`); `undock()` and `dock(at:)` are field writes.
+- `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`: `apply(to:camera:system:)` is one optional
+  bind, one conversion through the stored `Camera` value and one `setOrder` — `system.flatMap`
+  on an `Optional` binds without allocating, and the outcome enum carries the already-built
+  values.
+
+Nothing on the per-frame path allocates: the per-tick cost of a dock order is one optional read
+plus two norms and two comparisons — the arithmetic `AutopilotLaw` already performs per tick
+(R11), and the measurement below confirms it.
+
+**T023 — the measurement (SC-004, US4-1).** The after-workload on both platforms: launch → the
+before-workload's move order at the same view and world point as T001's leg (macOS view (210, 151)
+→ world (−359.5, 200.5), 153 points, arrival ticks=1123; iOS view (252.666667, 202.000000) →
+world (−184.333333, −1.0), 135 points — bit-for-bit T001's leg) → positioning hops (plain move
+orders, needed because the camera is hard-locked on the ship and the station must be on screen to
+click it) → **one dock order flown to docking** (macOS `order … world=(400.000000, 0.000000)
+dock=3`, `arrived ticks=4626`, `docked body=Cradle ticks=4643`; iOS `order … world=(400.000000,
+0.000000) dock=3`, `arrived ticks=4272`, `docked body=Cradle ticks=4293`) → **one undock-and-fly**
+(plain, no `dock=`: macOS world (200.02, −0.02) arrival ticks=5451; iOS world (215.70, −1.00)
+arrival ticks=5741) → idle. Totals: ~2 min 10 s / 130 summaries (macOS), ~2 min 15 s / 48
+summaries (iOS); the before-runs were ~62 s — the after-runs are longer because the dock flights
+and hops take time; comparability is per steady frame, not per run length.
+
+| Platform | Summaries | `allocs=` / `allocframes=` | `eventallocs=` | Frame times | `gfxallocs ÷ frames` |
+|----------|-----------|----------------------------|----------------|-------------|----------------------|
+| macOS after | 130 | **every one** `allocs=0 allocframes=0` — including the launch summary and the click frames | `1` on exactly the 6 order summaries (one per order), `0` everywhere else | steady mean 0.195–0.238 ms (before 0.24–0.25); worst 8.436 ms and dropped=1, both born in the launch window (first appear in the 18:00:26 summary, frames=357, before the first order at 18:00:37); dock-leg summaries (18:01:37–42) mean 0.227–0.232 ms, undock-leg (18:01:51–55) 0.235–0.238 ms — inside the steady range | 1080 ÷ 120 = 9.0 (first summary 1056 ÷ 117 = 9.0) — matches before |
+| iOS after | 48 | launch summary (exempt one-off): `allocs=31 allocframes=4 eventallocs=4152 gfxallocs=3612` — before's launch summary: `allocs=31 allocframes=4 eventallocs=4736 gfxallocs=3610`; **every other summary** `allocs=0 allocframes=0` | `1` on exactly the 4 order summaries (the move leg, the hop, the dock order, the undock), `0` everywhere else | mean 0.199–0.235 ms (before 0.278–0.361 — the after-run was less host-loaded); worst 19.049 ms and dropped=1, both inside the first summary (frames=120, launch window, before the first tap); dock-leg summaries (18:04:36–41) mean 0.216–0.224 ms, undock-leg (18:05:00–06) 0.219–0.223 ms — inside the steady range | 3360 ÷ 120 = 28.0 throughout — the framework reference (011, T001) |
+
+**PASS rule**: `allocation counter ready` on both; every summary but the iOS launch one-off shows
+`allocs=0 allocframes=0`; the order frames' allocations ride under `eventallocs=1` exactly as in
+the before-figures (011 check 10's precedent); steady means not worse than before on both
+platforms; the dock and undock legs' summaries sit inside each run's steady mean range with zero
+allocations — docking adds nothing measurable to the hot path (SC-004, US4-1, FR-014).
+
+**Caveats (constitution III, honestly):**
+
+- **The launch-window outliers.** Each after-run's worst frame (macOS 8.436 ms, 0.10 ms over the
+  8.333 ms budget; iOS 19.049 ms, 2.4 ms over the 16.667 ms budget) and its single dropped frame
+  both fall in the launch window, before the workload's first order — they cannot be docking's
+  cost, and the before-runs carried the same class (macOS launch `mainworst=18.7 ms mainover=2`;
+  iOS before worst 15.96 ms, itself a launch outlier, with `mainworst=13.4 ms`). The after-runs'
+  launch windows were busier (the iOS worst sits in the first 120 frames while the host installed
+  and polled); steady-state frame times — what the before/after claim is about — are not worse.
+- **The macOS click-frame `allocs=6` did not reproduce.** T001's before-run reported `allocs=6
+  allocframes=1` on the click frame (the AppKit/SwiftUI click-event path, recorded there as a
+  pre-existing condition, 4 in an aborted run); this after-run reports `allocs=0` on every frame
+  including the six click frames. Same event path, run-to-run variance — the comparable statement
+  is "not worse", and the order's own allocations land under `eventallocs=1` in both runs.
+- **Positioning hops.** The docking half needs the station on screen; the after-workload includes
+  plain positioning hops (3 extra on macOS, 1 on iOS — the iOS hop's tap at view (699.33, 203)
+  landed inside the station's 100-unit zone and became the dock order itself, a live on-device
+  hit-test at 59.9 units from the centre). They are plain move orders, comparable like for like
+  with the before-figures' move-order frames.
+- **The iOS arrival line can lag its prediction by ~2 ticks under host load** (hop 1: predicted
+  ticks=2285, logged arrived ticks=2287; undock leg: 5739 vs 5741, positions matching to <0.03
+  units) — a frame-pacing/logging artifact of the ~42 fps simulator presentation (the sim advances
+  2 ticks on some frames), not a docking effect: both dock legs' predicted and arrived ticks
+  matched exactly (4626/4626, 4272/4272), and plain-order flights are bit-identical to pre-026 by
+  T010's headless proof. `mainworst` spikes (up to 211 ms on iOS) are host-load stalls from this
+  run's own log polling on the main thread, outside the render thread's counted stretch.
 
 ### Phase 5 device run (T021) — checks 7 and 11
 

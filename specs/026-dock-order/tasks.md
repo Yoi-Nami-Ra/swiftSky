@@ -280,13 +280,13 @@ device.
 **Independent Test**: quickstart check 12 — the structural read and 011's check-25 measurement on
 both platforms, before (T001's baseline) and after.
 
-- [ ] T022 [P] [US4] Structural evidence (C21, R11), recorded in `specs/026-dock-order/quickstart.md`:
+- [x] T022 [P] [US4] Structural evidence (C21, R11), recorded in `specs/026-dock-order/quickstart.md`:
   read `Sources/SwiftSkySimulation/Docking.swift`, `SimulationState.swift`, `Simulation.swift` and
   `Sources/SwiftSkyPlatform/MoveOrderRequest.swift` — `DockTarget` is three value fields with no
   reference or growable storage, the dock check runs only while a dock order is active and is pure
   arithmetic on stored `Double`s, the hit-test walks at most 16 bodies, and the transitions write
   fields — nothing allocates (FR-014, US4-2)
-- [ ] T023 [US4] Run 011's check 25 by "the method" (`specs/011-draw-allocation-counter/quickstart.md`,
+- [x] T023 [US4] Run 011's check 25 by "the method" (`specs/011-draw-allocation-counter/quickstart.md`,
   quickstart check 12, R11): after the change, on macOS and in the iOS simulator, in the instrumented
   build, repeat T001's before-workload (launch, one move order, idle) and add the docking half (one
   dock order flown to docking, one undock-and-fly); record every summary's `allocs=`, `eventallocs=`
