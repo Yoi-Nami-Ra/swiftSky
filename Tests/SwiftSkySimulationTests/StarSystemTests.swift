@@ -26,11 +26,11 @@ struct StarSystemTests {
         let system = loaded.systems[0]
         #expect(system.id == "haven")
         #expect(system.name == "Haven")
-        #expect(system.bodies.count == 4)
-        #expect(system.bodies.map(\.id) == ["star", "planet-a", "planet-b", "station"])
-        #expect(system.bodies.map(\.name) == ["Ember", "Thistle", "Marrow", "Cradle"])
-        #expect(system.bodies.map(\.kind) == [.star, .planet, .planet, .station])
-        #expect(system.bodies.map(\.size) == [600, 200, 150, 60])
+        #expect(system.bodies.count == 5)
+        #expect(system.bodies.map(\.id) == ["star", "planet-a", "planet-b", "station", "station-b"])
+        #expect(system.bodies.map(\.name) == ["Ember", "Thistle", "Marrow", "Cradle", "Forge"])
+        #expect(system.bodies.map(\.kind) == [.star, .planet, .planet, .station, .station])
+        #expect(system.bodies.map(\.size) == [600, 200, 150, 60, 60])
 
         // Ember — the star, fixed at the world origin where the ship spawns (the superseded
         // SKY-40 landmark).
@@ -62,12 +62,22 @@ struct StarSystemTests {
         #expect(marrow.phase == Double.pi / 2)
         #expect(marrow.period == 216_000)
 
-        // Cradle — the station, fixed 400 units to the right, 70 clear of the star's drawn edge.
+        // Cradle — the first station, fixed 400 units to the right, 70 clear of the star's drawn edge.
         guard case .fixed(let cradle) = system.bodies[3].placement else {
             Issue.record("Cradle's placement is not fixed")
             return
         }
         #expect(cradle == Vector2(x: 400, y: 0))
+
+        // Forge — the second station (028, SKY-53, research R3): the market's other table's home,
+        // a fixed dockable body 2,200 units from the star — a short flight from Cradle along the
+        // same ray — with its own docking radius, 024 FR-006's additive row exactly as designed.
+        guard case .fixed(let forge) = system.bodies[4].placement else {
+            Issue.record("Forge's placement is not fixed")
+            return
+        }
+        #expect(forge == Vector2(x: 2200, y: 0))
+        #expect(system.bodies[4].dockingRadius == 100)
     }
 
     @Test func tenIdenticalLoadsCompareEqual() throws {

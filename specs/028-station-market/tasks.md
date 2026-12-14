@@ -84,12 +84,12 @@ R1–R9).
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T003 [P] Add the second station to 024's systems data file (research R3): a fixed body of
+- [x] T003 [P] Add the second station to 024's systems data file (research R3): a fixed body of
   kind station, a unique stable id, a size, a fixed world position a short flight from the first
   station (data tuning; roughly 2,000–2,500 world units from the star), and a docking radius per
   026 FR-008 (finite, ≥ 2 world units, ≥ the body's own radius) — one additive row in 024's
   settled format, no code change (024 FR-006's own design). Uses T002(a)'s file path and format
-- [ ] T004 [P] Create `Sources/SwiftSkySimulation/Trade.swift` (research R1, R4–R6): the types
+- [x] T004 [P] Create `Sources/SwiftSkySimulation/Trade.swift` (research R1, R4–R6): the types
   `TradeDirection` (buy/sell), `TradeOutcome` (accepted / rejected(TradeRejection)),
   `TradeRejection` (notDockedAtStation, negativeAmount, unknownCommodity, amountOverflow,
   notEnoughHoldSpace, notEnoughCredits, notEnoughCargoHeld) and `TradeReceipt` (seq: UInt64,
@@ -106,7 +106,7 @@ R1–R9).
   (true only while docked at a station with a table) and `closeMarket()`; and the one edit inside
   026's landed undock transition: it also sets `marketOpen = false` (trade.md C12). No rendering,
   platform or Foundation import
-- [ ] T005 [P] Create `Sources/SwiftSkySimulation/StationMarketData.swift` (research R2, R14;
+- [x] T005 [P] Create `Sources/SwiftSkySimulation/StationMarketData.swift` (research R2, R14;
   the `Commodity.swift` pattern): `MarketPrices` (buy/sell `InlineArray<16, Int>`, subscript by
   commodity index), `MarketDataError` (data-model.md's ten cases) and the loader
   `init(decoding:stationIDs:list:) throws(MarketDataError)`, `load()`, `load(from:)` — validating
@@ -114,23 +114,23 @@ R1–R9).
   prices, `buy > sell` strictly per commodity per station, at most 128 tables, failing whole
   with the rule-naming error and never returning partial data (market-data.md C1–C3, C6). This is
   the logic layer's second Foundation file (plan, Complexity Tracking)
-- [ ] T006 Create `Sources/SwiftSkySimulation/Resources/market.json` with the two stations' tables
+- [x] T006 Create `Sources/SwiftSkySimulation/Resources/market.json` with the two stations' tables
   (data-model.md's starter tuning: sol-gateway and the new station from T003, both covering all
   six shipped commodities, `buy > sell` everywhere, the ore and electronics routes profitable)
   and declare it in `Package.swift` beside `commodities.json` as
   `.copy("Resources/market.json")`. Depends on T003 (ids) and T005 (shape)
-- [ ] T007 Create `Sources/SwiftSkyPlatform/TradeRequest.swift` (research R7; the
+- [x] T007 Create `Sources/SwiftSkyPlatform/TradeRequest.swift` (research R7; the
   `MoveOrderRequest` pattern): `TradeRequest { direction, commodityIndex, tons }`, Sendable,
   Equatable, pure, with `apply(to:market:) -> TradeOutcome` mapping onto T004's logic transition —
   `nil`-free, allocation-free, no state reads beyond its arguments. Depends on T004, T005
-- [ ] T008 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift` (trade.md C16; research R7): add
+- [x] T008 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift` (trade.md C16; research R7): add
   `case openMarketRequested` — **reconcile with T002(d)**: if 027's Trade entry already posts a
   case of this meaning, use its exact name and add nothing; otherwise add it here (027 FR-006's
   hand-off, one definition) — plus `case closeMarketRequested` and
   `case tradeRequested(TradeRequest)`. Doc comments: posted from the main thread through the one
   queue, applied at a frame boundary in queue order (001 FR-031); posting allocates on the
   posting thread, never the loop's (025 FR-010). Depends on T007
-- [ ] T009 In `Sources/SwiftSkyPlatform/FrameLoop.swift` (research R8) and
+- [x] T009 In `Sources/SwiftSkyPlatform/FrameLoop.swift` (research R8) and
   `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (research R2): on the launch path, load
   `market.json` once beside the systems data (T002(e)), passing the launch — drawn — system's
   station ids (market-data.md C1; other systems' stations need no market until jumping exists);

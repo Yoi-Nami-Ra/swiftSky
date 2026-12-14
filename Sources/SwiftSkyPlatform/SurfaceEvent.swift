@@ -61,12 +61,36 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// rule).
     ///
     /// Posted from the main thread through this one queue and applied at a frame boundary, in
-    /// queue order with every other event (T1). Until specs/028's tasks land, the drain's answer
-    /// is a **logged no-op**: the applied-intent log line (025 FR-010's mechanism) and nothing
-    /// else — the state is bit-for-bit unchanged (T2). Later entries (outfitter, mission board)
-    /// arrive as their own cases beside this one, without changing the docked screen's contracts
-    /// (T4).
+    /// queue order with every other event (T1). Since specs/028 the drain's answer is the
+    /// market-open transition (trade.md C11): the market opens only while the ship is docked at
+    /// a station whose table is loaded, and the press is the opening handshake (FR-012).
     case openMarketRequested
+
+    /// The player asked to close the open market (028 spec FR-012, contracts/trade.md): the
+    /// market screen's Back control. A bare case, no payload — closing has no data to deliver
+    /// (025 FR-010's rule).
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in
+    /// queue order with every other event, like every screen intent (trade.md C16's preamble).
+    /// The drain applies `SimulationState.closeMarket()`; the market closes only when the
+    /// published snapshot says so, never at the button (025 FR-011's rule). Closing while
+    /// closed — or the undock transition clearing the flag first — changes nothing (trade.md
+    /// C12).
+    case closeMarketRequested
+
+    /// The player asked to trade at the docked station (028 spec FR-014, contracts/trade.md):
+    /// the market screen's Buy and Sell actions, one event per action, each naming its
+    /// direction, commodity row and whole tons in the `TradeRequest` payload.
+    ///
+    /// Posted from the main thread through this one queue — the payload is built on the posting
+    /// thread, so posting allocates there and never on the loop's (025 FR-010) — and applied at
+    /// a frame boundary, in queue order with every other event (001 FR-031): several trades
+    /// posted together apply first-posted-first, each against the state the previous left, so a
+    /// stale-screen double-tap can neither overdraw the wallet nor overload the hold (trade.md
+    /// C13). The request owns no rule: the drain maps it onto the logic transition and the
+    /// outcome — accepted or the named rejection — reaches the screen through the receipt
+    /// (FR-015).
+    case tradeRequested(TradeRequest)
 
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).

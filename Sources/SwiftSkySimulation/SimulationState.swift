@@ -54,6 +54,28 @@ public struct SimulationState: Sendable, Equatable {
     /// name-bearing projection) and 027's screen reads it, neither deciding it.
     public var docked: DockTarget?
 
+    /// The player's wallet, in whole credits (028 spec FR-004, contracts/trade.md C1, research
+    /// R1). 1,000 at launch; changed only by the trade transition, never negative (C2). A plain
+    /// stored value on the state, not the ship — credits are the player's, and a wallet here
+    /// changes no ship rule or lookup. The setter is module-internal — the transitions live in
+    /// `Trade.swift`, beside the state they extend — so nothing in the state's *public* surface
+    /// can write it (C2).
+    public internal(set) var credits: Int
+
+    /// Whether the market screen is up (028 spec FR-012, contracts/trade.md C11, research R5).
+    /// `false` at launch. Opened only by `openMarket(markets:system:)` while docked at a station
+    /// with a loaded table; closed by `closeMarket()` and by `undock()` — the screen state is a
+    /// logic-layer fact, never a loop variable or SwiftUI property (025 FR-008's rule). The
+    /// setter is module-internal, like the wallet's.
+    public internal(set) var marketOpen: Bool
+
+    /// The last applied trade (028 research R6, contracts/trade.md C1): its direction,
+    /// commodity, tons, outcome and — on a rejection — the reason, with a `seq` that advances
+    /// on every applied trade so a repeated rejection still publishes. The zero receipt at
+    /// launch (`seq == 0`, `accepted == false`, no rejection) names no trade and shows nothing.
+    /// The setter is module-internal, like the wallet's.
+    public internal(set) var tradeReceipt: TradeReceipt
+
     /// The state at launch, before any tick has been advanced, with the launch ship (004 FR-002).
     public init() {
         self.init(tickCount: 0)
@@ -80,6 +102,14 @@ public struct SimulationState: Sendable, Equatable {
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
+        // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
+        // wallet, the market closed and the zero receipt — every init path lands here, so every
+        // state the game or a test builds starts with exactly these.
+        self.credits = 1_000
+        self.marketOpen = false
+        self.tradeReceipt = TradeReceipt(
+            seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+        )
     }
 
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
@@ -137,6 +167,11 @@ public struct SimulationState: Sendable, Equatable {
         ship.velocity = .zero
         ship.angularVelocity = 0
         docked = nil
+        // The market closes with the docking it belongs to (028 spec FR-012, contracts/trade.md
+        // C12): the undock transition also clears the market-open flag, so no screen outlives its
+        // docking even when the close intent never came — this feature's one edit inside 026's
+        // landed transition, and the only clear of the flag besides `closeMarket()`.
+        marketOpen = false
     }
 
     /// The docking transition (026 FR-007, contracts/docking.md C7): the order, its phase and the

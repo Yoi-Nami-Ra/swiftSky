@@ -16,16 +16,17 @@ private final class ChangeFlag: Sendable {
 /// contracts/intents-and-verification.md T1–T3, research R3/R4, quickstart checks 3 and 5):
 /// the entry's derivation — offered exactly at a station — the visibility's tracking of the
 /// applied snapshot, the payload-less market intent's ride through the queue path, and the
-/// intent's interim apply — a logged no-op, bit-for-bit (T2) — pure values, headless, no view,
-/// no loop, no GPU (SC-004, SC-005; constitution II's exemption path only governs the visual half,
-/// quickstart check 10).
+/// intent's apply — the market-open transition specs/028 landed (trade.md C11): opened only
+/// docked at a station with a loaded table, everything else a no-change — pure values,
+/// headless, no view, no loop, no GPU (SC-004, SC-005; constitution II's exemption path only
+/// governs the visual half, quickstart check 10).
 ///
 /// Like the leave suite beside 026's undock tests, the apply tests here call exactly what the
-/// frame loop's `openMarketRequested` drain calls on the state — and until specs/028's tasks
-/// land, that is nothing (contract T2): the drain handles the case, notes the applied-intent log
-/// line and touches no state. `appliedMarket(_:)` below is that call, kept in the suite's shape
-/// so specs/028 fills one function when the real market-open transition lands — these tests fail
-/// the moment the apply stops being a no-op, which is the seam working.
+/// frame loop's `openMarketRequested` drain calls on the state — since specs/028 that is the
+/// logic transition `openMarket(markets:system:)` with the loaded market data and the loaded
+/// launch system (the 027-era interim no-op's replacement, the seam this suite was built to
+/// catch: `appliedMarket(_:)` below is that call). The transition's own open/close suite —
+/// specs/028's `MarketStateTests`, T015 — pins the rest of the flag's behaviour.
 @Suite("Trade entry")
 @MainActor
 struct TradeEntryTests {
@@ -125,19 +126,25 @@ struct TradeEntryTests {
         #expect(events == [.screenLeaveRequested, .openMarketRequested, .screenLeaveRequested])
     }
 
-    // MARK: - The interim apply: a logged no-op, bit-for-bit (T2)
+    // MARK: - The apply: the market-open transition (028 trade.md C11)
 
-    /// What the frame loop's `openMarketRequested` drain applies to the state (contract T2): a
-    /// logged no-op — nothing. The leave's drain calls `undock()` and the leave suite calls the
-    /// same; the market's interim drain calls no state operation at all, so this is that call.
-    /// When specs/028's tasks land the market-open transition, they replace this function — and
-    /// the bit-for-bit expectations below fail until the new apply is what they call.
-    private func appliedMarket(_ state: SimulationState) -> SimulationState {
-        state
+    /// What the frame loop's `openMarketRequested` drain applies (028 contracts/trade.md C11):
+    /// the logic transition `openMarket(markets:system:)` with the loaded market data and the
+    /// loaded launch system — the docked body's kind and id resolve through the system exactly
+    /// as the drain resolves them. The leave's drain calls `undock()` and the leave suite calls
+    /// the same; this is the market's own call, filled in by specs/028 as this suite's shape
+    /// anticipated.
+    private func appliedMarket(_ state: SimulationState) throws -> SimulationState {
+        var applied = state
+        let system = try StarSystemList.load().systems[0]
+        let stationIDs = system.bodies.filter { $0.kind == .station }.map(\.id)
+        let market = try StationMarketData.load(stationIDs: stationIDs)
+        applied.openMarket(markets: market, system: system)
+        return applied
     }
 
     @Test(
-        "Applying the market intent changes no state, bit-for-bit — the interim no-op (T2)",
+        "Applying the market intent opens the market docked at a station, and changes nothing else; every other state is bit-for-bit unchanged",
         arguments: [
             "docked at a station",
             "docked at a planet",
@@ -145,10 +152,11 @@ struct TradeEntryTests {
             "at launch",
         ]
     )
-    func applyingIsALoggedNoOp(caseName: String) {
+    func applyingOpensOnlyAtStations(caseName: String) throws {
         // Four unlike states — the ones the press can meet: docked where Trade is offered,
-        // docked where it is not, mid-flight, and fresh at launch. The apply leaves each exactly
-        // as it was: no tick, no ship value, no order, no path, no docked fact, no screen state.
+        // docked where it is not, mid-flight, and fresh at launch. The docked-at-a-station
+        // apply opens the market (C11) and touches nothing else; the other three are no-ops,
+        // bit-for-bit — the whole state compared, wallet, receipt and flag included.
         let state: SimulationState
         switch caseName {
         case "docked at a station":
@@ -167,7 +175,17 @@ struct TradeEntryTests {
             state = SimulationState()
         }
 
-        #expect(bits(appliedMarket(state)) == bits(state))
+        let applied = try appliedMarket(state)
+        if caseName == "docked at a station" {
+            // The one change the intent exists to make (C11): the flag turns true, everything
+            // else — tick, ship, order, path, docked fact, wallet, receipt — stays bit-for-bit.
+            // `marketOpen` is the last element of `bits(_:)`, so the rest compares without it.
+            #expect(applied.marketOpen)
+            #expect(bits(applied).dropLast() == bits(state).dropLast())
+        } else {
+            #expect(!applied.marketOpen)
+            #expect(bits(applied) == bits(state))
+        }
     }
 }
 
@@ -177,10 +195,40 @@ struct TradeEntryTests {
 /// R8): `==` on `Double` treats `+0` and `−0` as equal and `NaN` as unequal to itself, so it would
 /// pass two states whose bits differ. The simulation suite owns a `StateBits` helper beside 026's
 /// undock tests; test targets are separate modules, so this file carries the same coverage — every
-/// state field, planned path and docked target included — private and test-only.
+/// state field, planned path, docked target, wallet, receipt and both screen flags included —
+/// private and test-only. The market-open flag is the last element, so a test that expects exactly
+/// that one change can compare the rest without it.
 private func bits(_ state: SimulationState) -> [UInt64] {
     [state.tickCount] + bits(state.ship) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked) + [state.screenOpen ? 1 : 0]
+        + [UInt64(bitPattern: Int64(state.credits))] + bits(state.tradeReceipt)
+        + [state.marketOpen ? 1 : 0]
+}
+
+/// A trade receipt's exact bits (028): the sequence, a direction code (1 buy, 2 sell), the
+/// commodity index and tons, the acceptance flag, then a rejection code — 0 for none, 1…7 in
+/// `TradeRejection`'s case order. The whole value, so bit-for-bit comparisons cover the receipt
+/// the market's publishes carry.
+private func bits(_ receipt: TradeReceipt) -> [UInt64] {
+    let directionCode: UInt64 = receipt.direction == .buy ? 1 : 2
+    let rejectionCode: UInt64 = switch receipt.rejection {
+    case nil: 0
+    case .notDockedAtStation: 1
+    case .negativeAmount: 2
+    case .unknownCommodity: 3
+    case .amountOverflow: 4
+    case .notEnoughHoldSpace: 5
+    case .notEnoughCredits: 6
+    case .notEnoughCargoHeld: 7
+    }
+    return [
+        receipt.seq,
+        directionCode,
+        UInt64(bitPattern: Int64(receipt.commodityIndex)),
+        UInt64(bitPattern: Int64(receipt.tons)),
+        receipt.accepted ? 1 : 0,
+        rejectionCode,
+    ]
 }
 
 /// A dock target's exact bits: presence, then the body index and the centre and radius bits.

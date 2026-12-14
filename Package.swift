@@ -71,6 +71,9 @@ let package = Package(
             name: "SwiftSkySimulation",
             resources: [
                 .copy("Resources/commodities.json"),
+                // The station market's price tables (028, SKY-53), beside the commodity list it
+                // is validated against — `.copy`, byte-identical shipping, the siblings' rule.
+                .copy("Resources/market.json"),
                 .copy("Resources/star-systems.json"),
             ],
             swiftSettings: layerSettings

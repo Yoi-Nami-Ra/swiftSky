@@ -104,6 +104,14 @@ public struct GameSurfaceView: View {
         /// bodies (024 contract C32). `nil` when the load failed: the game runs with none.
         var launchSystem: StarSystem?
 
+        /// The station market (028 FR-001, contracts/market-data.md C1, C6, research R2): the
+        /// launch — drawn — system's stations' price tables, loaded once by `buildSetup()` in
+        /// every build — plain Release included, because the market is the mechanism, not a
+        /// debug aid (unlike the commodity *names* below) — and handed to the frame loop at
+        /// construction, immutable for the whole session (fixed prices, spec FR-001). `nil`
+        /// when the load failed: the game runs without a market — Trade opens nothing (C3).
+        var marketData: StationMarketData?
+
         #if SWIFTSKY_INSTRUMENTATION
         /// The commodity names in slot-index order (025 R9, contract C28): loaded once in
         /// `buildSetup()` for the overlay's cargo lines, which key into the list by the snapshot's
@@ -111,6 +119,12 @@ public struct GameSurfaceView: View {
         /// 027's docked screen; the hold returns as specs/028's market data.) Empty when the list
         /// failed to load; the overlay shows `?` for names.
         var commodityNames: [String] = []
+
+        /// The commodity ids in list order (028 trade.md C16, research R8): the trade log lines'
+        /// commodity field, handed to the frame loop beside the names — instrumented builds
+        /// only, because only they write the lines (trade.md C17). Empty when the list failed
+        /// to load; the lines then fall back to the commodity index.
+        var commodityIDs: [String] = []
 
         /// `--debug-docked` (and its quiet twin) makes the simulation **start docked** (027
         /// FR-011, contract D1): the docked-state transition applied at the dockable body nearest
@@ -170,15 +184,19 @@ public struct GameSurfaceView: View {
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
             // The instrumented build's construction carries the start-docked launch condition too
-            // (027 FR-011, contract D1); the plain build's carries the model alone. The split is a
-            // compile-time fact, not a runtime flag: the plain signature has no trace of the debug
-            // argument (FR-012).
+            // (027 FR-011, contract D1) and the commodity ids the trade log lines resolve
+            // through (028 trade.md C16); the plain build's carries the model alone. The split is
+            // a compile-time fact, not a runtime flag: the plain signature has no trace of the
+            // debug arguments (FR-012). The market data rides in both, beside the launch system
+            // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
                 launchSystem: setup.launchSystem,
+                marketData: setup.marketData,
                 screenModel: setup.screenModel,
+                commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
             )
             created.debugShipSpin = setup.debugShipSpin
@@ -189,6 +207,7 @@ public struct GameSurfaceView: View {
                 renderer: setup.renderer,
                 layer: layer,
                 launchSystem: setup.launchSystem,
+                marketData: setup.marketData,
                 screenModel: setup.screenModel
             )
             #endif
@@ -249,6 +268,27 @@ public struct GameSurfaceView: View {
                     .error("star system unavailable: \(String(describing: error), privacy: .public)")
             }
 
+            // The station market (028 FR-001, contracts/market-data.md C1, C3, research R2),
+            // loaded once right beside the star system — in every build, deliberately outside the
+            // instrumentation conditional: the market is the mechanism the trade intents apply
+            // against, not a debug aid, so this is not the commodity-names pattern below. The
+            // launch — drawn — system's station ids ride along (024's ids, resolved from the
+            // loaded bodies where `kind == .station`): other systems' stations need no market
+            // until jumping exists (market-data.md C1). A failure is a content bug surfaced by
+            // one log line, the star system's exact precedent, and the game runs without a
+            // market: the frame loop's empty degradation opens nothing — no crash, no partial
+            // prices (C3).
+            var marketData: StationMarketData?
+            do {
+                let stationIDs = launchSystem?.bodies
+                    .filter { $0.kind == .station }
+                    .map(\.id) ?? []
+                marketData = try StationMarketData.load(stationIDs: stationIDs)
+            } catch {
+                Logger(subsystem: "com.swiftsky.app", category: "frame")
+                    .error("station market unavailable: \(String(describing: error), privacy: .public)")
+            }
+
             // The screen model (025 FR-007, contract C11, research R6): created once here, beside
             // every other one-time device-shaped object, and carried on `Setup` to both the loop
             // (the publish hop's landing) and the screens. Created undocked in every build (C15): the
@@ -274,8 +314,11 @@ public struct GameSurfaceView: View {
             // commodities.json is logged once, here, and the overlay shows `?` for names; a
             // missing resource bundle stops the process in `Bundle.module` (022 research R5).
             var commodityNames: [String] = []
+            var commodityIDs: [String] = []
             do {
-                commodityNames = try CommodityList.load().commodities.map(\.name)
+                let list = try CommodityList.load()
+                commodityNames = list.commodities.map(\.name)
+                commodityIDs = list.commodities.map(\.id)
             } catch {
                 Logger(subsystem: "com.swiftsky.app", category: "frame")
                     .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
@@ -300,7 +343,9 @@ public struct GameSurfaceView: View {
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
+            setup.marketData = marketData
             setup.commodityNames = commodityNames
+            setup.commodityIDs = commodityIDs
             // `--debug-docked` docks the simulation at launch — the dockable body nearest the
             // ship's launch position (027 FR-011, contract D1); its quiet twin sets the same
             // initial condition and, besides it, the channel's suppression and the
@@ -316,6 +361,7 @@ public struct GameSurfaceView: View {
             #else
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
+            setup.marketData = marketData
             return .success(setup)
             #endif
         } catch let error as RendererError {

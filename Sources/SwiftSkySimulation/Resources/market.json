@@ -1,0 +1,26 @@
+{
+  "stations": [
+    {
+      "id": "station",
+      "prices": [
+        { "commodity": "water", "buy": 12, "sell": 7 },
+        { "commodity": "food", "buy": 30, "sell": 18 },
+        { "commodity": "ore", "buy": 34, "sell": 22 },
+        { "commodity": "metals", "buy": 80, "sell": 55 },
+        { "commodity": "machinery", "buy": 130, "sell": 95 },
+        { "commodity": "electronics", "buy": 210, "sell": 160 }
+      ]
+    },
+    {
+      "id": "station-b",
+      "prices": [
+        { "commodity": "water", "buy": 15, "sell": 9 },
+        { "commodity": "food", "buy": 35, "sell": 22 },
+        { "commodity": "ore", "buy": 58, "sell": 45 },
+        { "commodity": "metals", "buy": 92, "sell": 66 },
+        { "commodity": "machinery", "buy": 150, "sell": 110 },
+        { "commodity": "electronics", "buy": 260, "sell": 230 }
+      ]
+    }
+  ]
+}

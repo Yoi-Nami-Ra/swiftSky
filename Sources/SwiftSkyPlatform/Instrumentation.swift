@@ -317,14 +317,41 @@ struct Instrumentation {
         Self.log.notice("screen leave applied")
     }
 
-    /// Logs one applied open-market intent (027 FR-006, contract T2): `market open requested`, the
-    /// line the frame loop's drain notes for the Trade entry's intent and writes here after the
-    /// counted stretch — the same mechanism and placement as the leave's (`recordScreenLeaveApplied`,
-    /// 025 FR-010, contract L5/T2). The interim apply is a no-op — the line is the whole effect
-    /// until specs/028's tasks replace it with the market-open transition. The line carries no data
-    /// (research R4): the message is a constant, so `Logger` builds no `String` here.
-    func recordOpenMarketRequested() {
-        Self.log.notice("market open requested")
+    /// Logs one applied open-market intent (028 spec FR-012, contracts/trade.md C16, research
+    /// R8): `market open`, one line per applied intent, noted by the frame loop's drain and
+    /// written here after the counted stretch — the same mechanism and placement as the leave's
+    /// (`recordScreenLeaveApplied`, 025 FR-010's rule for every applied screen intent). The
+    /// line carries no data: the message is a constant, so `Logger` builds no `String` here.
+    func recordMarketOpen() {
+        Self.log.notice("market open")
+    }
+
+    /// Logs one applied close-market intent (028 contracts/trade.md C16, research R8):
+    /// `market close` — `recordMarketOpen`'s exact shape, for the market screen's Back control.
+    func recordMarketClose() {
+        Self.log.notice("market close")
+    }
+
+    /// Logs one applied trade (028 contracts/trade.md C16, research R8): `trade buy water 5
+    /// accepted` / `trade sell ore 3 rejected notEnoughCredits` — direction, the commodity's id
+    /// (resolved by the frame loop through the loaded commodity ids, the docked line's
+    /// name-resolution shape, with the index as the honest fallback), the whole tons, and the
+    /// outcome with its named reason on a rejection. Called after the counted stretch, like
+    /// `recordOrder`, so the allocations of writing the line are not counted as the event's
+    /// (011 FR-004). `Logger` defers the formatting and builds no `String` here (FR-011).
+    func recordTrade(request: TradeRequest, outcome: TradeOutcome, commodity: String) {
+        let direction = request.direction == .buy ? "buy" : "sell"
+        let tons = request.tons
+        switch outcome {
+        case .accepted:
+            Self.log.notice(
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) accepted"
+            )
+        case .rejected(let rejection):
+            Self.log.notice(
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) rejected \(String(describing: rejection), privacy: .public)"
+            )
+        }
     }
 
     #else

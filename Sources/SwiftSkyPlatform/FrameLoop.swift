@@ -66,6 +66,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// empty `DrawnBodies` every frame, and nothing draws. Loop thread only, like `renderer`.
     private let launchSystem: StarSystem?
 
+    /// The station market (028 FR-001, contracts/market-data.md C1, C6, research R2): loaded by
+    /// the platform layer at launch — beside the launch system, in every build, because the
+    /// market is the mechanism and not a debug aid — and handed here at construction, never
+    /// reloaded, mutated or locked. `nil` (a failed or absent load) degrades to the empty data
+    /// at the drain: no station has a table, Trade opens nothing and every trade reports
+    /// `notDockedAtStation` (C3) — no crash, no partial prices. Loop thread only, like
+    /// `launchSystem`.
+    private let marketData: StationMarketData?
+
     /// The main-thread screen model (025 FR-007, contract C11, research R6): created once in
     /// `GameSurfaceView.buildSetup()`, handed here at construction. `@MainActor` isolation makes the
     /// reference `Sendable` (001 FR-030); the loop holds it and touches it **only inside the hop**
@@ -142,6 +151,27 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         return lines
     }()
 
+    /// The market lines of the intents applied in step 1 (028 contracts/trade.md C16, research
+    /// R8), written in step 6 beside the order lines — the same shape and for the same reason:
+    /// one `TradeLogLine` per applied open-market, close-market or trade intent, in the order
+    /// applied, noted allocation-free (scalars; the commodity's name resolves at write time)
+    /// and written after the counted stretch has closed. Nothing market-shaped and log-shaped
+    /// exists outside the instrumentation conditional (C16, C17).
+    private var pendingTradeLines: [TradeLogLine] = {
+        var lines: [TradeLogLine] = []
+        lines.reserveCapacity(8)
+        return lines
+    }()
+
+    /// The commodity ids in list order (028 trade.md C16, research R8): the trade log line's
+    /// commodity field, resolved by index at write time the way the docked line resolves its
+    /// body's name through the loaded system — the launch path loads them with the commodity
+    /// names it already loads for the overlay (025 C28). Defaulted empty — the plain
+    /// initialiser's builds load no commodity list and write no trade lines (C17); the
+    /// instrumented initialiser hands the loaded ids in before the display link delivers a
+    /// frame, like `debugShipSpin`'s set-once hand-off shape.
+    private var commodityIDs: [String] = []
+
     /// Whether a step-1 drain applied a screen leave that undocked (025 FR-010's line, 027 contracts
     /// intents-and-verification.md L5): noted in the drain, written by `writePendingLogLines()` after
     /// the counted stretch, like the order lines — writing a log line allocates, and inside the
@@ -150,14 +180,6 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// undocked — the composed transition (027 L2): one applied while not docked is 026 FR-009's
     /// no-op and logs nothing (L3). A plain `Bool`, so holding it allocates nothing.
     private var pendingScreenLeave = false
-
-    /// Whether a step-1 drain applied an open-market request (027 FR-006, contract T2): noted in
-    /// the drain, written by `writePendingLogLines()` after the counted stretch, beside the leave
-    /// line — the same shape and for the same reason (`pendingScreenLeave`'s). The interim apply is
-    /// a logged no-op: the state is bit-for-bit unchanged, and the line is the whole effect until
-    /// specs/028's tasks replace it with the market-open transition (contract T2, research R4). A
-    /// plain `Bool`, so holding it allocates nothing.
-    private var pendingMarketOpen = false
     #endif
 
     // MARK: - Cross-thread
@@ -180,11 +202,21 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     #endif
 
     /// Internal: only `GameSurfaceView`'s `LoopHost` constructs the loop, and the parameters carry
-    /// the internal `ScreenModel` (C11), which a public initialiser cannot name.
-    init(renderer: Renderer, layer: CAMetalLayer, launchSystem: StarSystem?, screenModel: ScreenModel) {
+    /// the internal `ScreenModel` (C11), which a public initialiser cannot name. The market data
+    /// rides in beside the launch system (028 FR-001, contracts/market-data.md C1): both are
+    /// launch-path loads the loop holds once, and `nil` market data is the empty-market
+    /// degradation, not a failure to construct.
+    init(
+        renderer: Renderer,
+        layer: CAMetalLayer,
+        launchSystem: StarSystem?,
+        marketData: StationMarketData?,
+        screenModel: ScreenModel
+    ) {
         self.renderer = renderer
         self.layer = layer
         self.launchSystem = launchSystem
+        self.marketData = marketData
         self.screenModel = screenModel
         // Assume 60 Hz until the display tells us otherwise.
         #if SWIFTSKY_INSTRUMENTATION
@@ -198,10 +230,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     #if SWIFTSKY_INSTRUMENTATION
     /// The instrumented-builds-only construction (025 FR-012, contract C20; 027 FR-011, contract
     /// D1): the same loop, plus the `--debug-docked` (and quiet twin) launch condition — the only
-    /// thing that ever starts the simulation docked. Every other build constructs through the
-    /// plain initialiser above and its state starts flying, the declaration default. A convenience
-    /// initialiser rather than a conditional parameter: `#if` cannot appear in a parameter list, and
-    /// this way the plain signature carries no trace of the debug argument at all (FR-012).
+    /// thing that ever starts the simulation docked — and the commodity ids the trade log lines
+    /// resolve their commodity field through (028 trade.md C16), a launch-path load only these
+    /// builds make. Every other build constructs through the plain initialiser above and its
+    /// state starts flying, the declaration default. A convenience initialiser rather than a
+    /// conditional parameter: `#if` cannot appear in a parameter list, and this way the plain
+    /// signature carries no trace of the debug arguments at all (FR-012).
     ///
     /// The simulation **starts docked** (027 FR-011): the docked-state transition 026 defines,
     /// applied at the dockable body nearest the ship's launch position — bypassing only 026's
@@ -217,10 +251,22 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         renderer: Renderer,
         layer: CAMetalLayer,
         launchSystem: StarSystem?,
+        marketData: StationMarketData?,
         screenModel: ScreenModel,
+        commodityIDs: [String],
         startDocked: Bool
     ) {
-        self.init(renderer: renderer, layer: layer, launchSystem: launchSystem, screenModel: screenModel)
+        self.init(
+            renderer: renderer,
+            layer: layer,
+            launchSystem: launchSystem,
+            marketData: marketData,
+            screenModel: screenModel
+        )
+        // The trade log lines' commodity ids (028 trade.md C16), set once here on the main
+        // thread before `start()`, read only on the loop thread afterwards — the
+        // `debugShipSpin` hand-off shape.
+        self.commodityIDs = commodityIDs
         guard startDocked,
               let system = launchSystem,
               let target = Docking.nearestDockTarget(to: state.ship.position, in: system)
@@ -431,14 +477,38 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
                 state.undock()
             case .openMarketRequested:
-                // The market intent's interim apply (027 FR-006, contract T2): a **logged no-op** —
-                // the state is bit-for-bit unchanged, and the drain's only effect is the applied-intent
-                // log line noted here and written after the counted stretch, like the leave's
-                // (research R4). The press is wired end-to-end and becomes the market's opening
-                // handshake the moment specs/028's tasks fill this apply (FR-006; specs/028 FR-012);
-                // nothing here pre-builds it (Principle V).
+                // The market's opening handshake (027 FR-006 → 028 spec FR-012, contracts/trade.md
+                // C11, research R5): the intent opens the market only while the ship is docked at
+                // a station whose table is loaded. The drain applies the logic transition with the
+                // loaded market data and the launch system — the docked body's kind and id resolve
+                // through the system, exactly the resolution the snapshot makes (seam T002(c)) —
+                // and the market data a failed launch hands in is the empty value: no table, so
+                // Trade opens nothing (market-data.md C3). The market-open publish rides the
+                // channel's open-state change below, never the button (025 FR-011).
                 #if SWIFTSKY_INSTRUMENTATION
-                pendingMarketOpen = true
+                pendingTradeLines.append(.marketOpen)
+                #endif
+                state.openMarket(markets: marketData ?? .empty, system: launchSystem)
+            case .closeMarketRequested:
+                // The market's back control (028 spec FR-012, contracts/trade.md C12): the
+                // idempotent close transition, applied in queue order like every intent —
+                // closing while closed, or after an undock already cleared the flag, changes
+                // nothing. The closing publish is the channel's open-state change below.
+                #if SWIFTSKY_INSTRUMENTATION
+                pendingTradeLines.append(.marketClose)
+                #endif
+                state.closeMarket()
+            case .tradeRequested(let request):
+                // One applied trade (028 spec FR-006/FR-007, contracts/trade.md C13, C14): the
+                // request is a pure mapping onto the logic transition — the state's own docked
+                // fact decides the station and the outcome, accepted or the named rejection,
+                // lands in the receipt the publish carries to the screen (FR-015). With the
+                // empty market data every trade reports `notDockedAtStation` (C3).
+                #if SWIFTSKY_INSTRUMENTATION
+                let outcome = request.apply(to: &state, market: marketData ?? .empty, system: launchSystem)
+                pendingTradeLines.append(.trade(request: request, outcome: outcome))
+                #else
+                _ = request.apply(to: &state, market: marketData ?? .empty, system: launchSystem)
                 #endif
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -452,9 +522,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// Writes the order, leave, market, arrival and docked lines noted inside a counted stretch,
     /// after it has closed: orders (step 1), then the applied intents the same drain applied (step
     /// 1, their own lines — grouped after the orders rather than interleaved, since an intent line
-    /// carries no data to order by): first the leave, then the open-market request (027 T2), then
-    /// the arrival (step 4a), then the docking (step 4a) beside it. Called once the stretch has
-    /// closed, and after the paused loop's own event drain.
+    /// carries no data to order by): first the leave, then the market intents in the order the
+    /// drain applied them (028 trade.md C16), then the arrival (step 4a), then the docking (step
+    /// 4a) beside it. Called once the stretch has closed, and after the paused loop's own event
+    /// drain.
     private func writePendingLogLines() {
         if !pendingOrderLines.isEmpty {
             for line in pendingOrderLines {
@@ -466,9 +537,27 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             pendingScreenLeave = false
             instrumentation.recordScreenLeaveApplied()
         }
-        if pendingMarketOpen {
-            pendingMarketOpen = false
-            instrumentation.recordOpenMarketRequested()
+        if !pendingTradeLines.isEmpty {
+            for line in pendingTradeLines {
+                switch line {
+                case .marketOpen:
+                    instrumentation.recordMarketOpen()
+                case .marketClose:
+                    instrumentation.recordMarketClose()
+                case .trade(let request, let outcome):
+                    // The commodity's id, resolved through the loaded list at write time — the
+                    // docked line's name resolution through the launch system (C13's shape), the
+                    // index the honest fallback either way. Unresolvable only when the list
+                    // failed to load or the request named a stale index, which the rejection
+                    // names anyway. All after the counted stretch, like the line itself.
+                    let index = request.commodityIndex
+                    let commodity = commodityIDs.indices.contains(index)
+                        ? commodityIDs[index]
+                        : "commodity \(index)"
+                    instrumentation.recordTrade(request: request, outcome: outcome, commodity: commodity)
+                }
+            }
+            pendingTradeLines.removeAll(keepingCapacity: true)
         }
         if let arrival = pendingArrival {
             pendingArrival = nil
