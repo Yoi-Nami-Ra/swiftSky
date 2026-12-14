@@ -49,6 +49,12 @@ public final class Renderer {
     public var isTextAvailable: Bool { text != nil && !textDisabled }
 
     #if SWIFTSKY_INSTRUMENTATION
+    /// The debug world grid's pipeline, built once (023 FR-009, contract C23). Instrumented builds
+    /// only, like everything grid: a creation failure is a `RendererError`, like the quad's and the
+    /// ship's and not optional like text's — a debug aid that silently fails makes the feature
+    /// unverifiable (023 research R7).
+    private let worldGrid: DebugWorldGrid
+
     /// The debug text to draw, chosen by the platform layer from the launch arguments. Set once, before
     /// the loop starts; `nil` — the default — draws no text, so the surface stays black (FR-015).
     public var debugTextPattern: DebugTextPattern?
@@ -69,6 +75,13 @@ public final class Renderer {
     /// `--no-ship`, so that with `--no-debug-overlay` the surface is uniformly black again and the
     /// 001–003 checks that expect it still apply (007 FR-014). The simulation is unaffected.
     public var drawsShip = true
+
+    /// Whether to draw the debug world grid: the faint world-fixed grid that makes movement visible
+    /// while the camera follows the ship. Set once, before the loop starts, by the platform layer:
+    /// `true` only for the grid's launch argument, `false` — the default — otherwise (023 FR-009,
+    /// contracts C20, C21). Instrumented builds only — in plain Release neither this flag nor the
+    /// argument exists, so no launch can put a grid on screen (023 contract C22).
+    public var drawsWorldGrid = false
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -114,6 +127,10 @@ public final class Renderer {
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
 
+        #if SWIFTSKY_INSTRUMENTATION
+        self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
+        #endif
+
         do {
             self.text = try TextRenderer(device: device, library: library, pixelFormat: pixelFormat, font: textFont)
         } catch {
@@ -155,11 +172,16 @@ public final class Renderer {
     /// - Parameter poseTick: the latest tick at or behind `shipPose`: the tick before the latest when the
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
+    /// - Parameter camera: the frame's camera, built once per frame by the loop from the blended ship
+    ///   position (023 FR-006, FR-007, contract C15). Handed down to everything drawn in the world;
+    ///   `nil` draws no world content — the background quad and text still present, and the frame
+    ///   still returns `true` (023 contract C15, 007 FR-012's precedent).
     @discardableResult
     public func render(
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        camera: Camera?,
         surface: RenderSurface,
         drawable: any CAMetalDrawable,
         timestamp: Double
@@ -195,12 +217,25 @@ public final class Renderer {
         encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
 
-        // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009).
-        encodeOrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface, encoder: encoder)
+        #if SWIFTSKY_INSTRUMENTATION
+        // The debug world grid over the background and under the order overlay, the ship and the
+        // text — the aid sits under the gameplay elements it is there to make legible (023 FR-009,
+        // research R7). Instrumented builds only, through the frame's one camera: `nil` draws no
+        // grid, like every other world content (023 contract C15).
+        if drawsWorldGrid {
+            worldGrid.encode(camera: camera, surface: surface, quad: quad, encoder: encoder)
+        }
+        #endif
 
-        // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006).
-        // Nothing here writes back to the logic layer.
-        encodeShip(at: shipPose, surface: surface, encoder: encoder)
+        // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
+        // drawn through the frame's one camera (023 FR-007).
+        encodeOrderOverlay(
+            state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface, encoder: encoder
+        )
+
+        // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
+        // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
+        encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
 
         // Text on top of the quad, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {
@@ -215,16 +250,23 @@ public final class Renderer {
         return true
     }
 
-    /// Draws the ship at its pose, or nothing when the surface has no camera (007 FR-012) or, in Debug,
-    /// when `--no-ship` hid it.
+    /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera
+    /// (007 FR-012, 023 FR-005, contract C15) or, in Debug, when `--no-ship` hid it.
     ///
     /// Allocation-free (007 FR-011): the placement is a value, and its four corners go to the GPU as 32
     /// bytes through `setVertexBytes`, which copies them into the command stream.
-    private func encodeShip(at pose: ShipPose, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+    private func encodeShip(
+        at pose: ShipPose,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsShip else { return }
         #endif
-        guard let placement = ShipSpritePlacement(position: pose.position, heading: pose.heading, surface: surface)
+        guard let placement = ShipSpritePlacement(
+            position: pose.position, heading: pose.heading, camera: camera, surface: surface
+        )
         else { return }
 
         let (a, b, c, d) = placement.clipCorners
@@ -242,8 +284,8 @@ public final class Renderer {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: ShipSprite.vertexCount)
     }
 
-    /// Draws the current order's marker, highlight and remaining path, or nothing when `OrderOverlay`
-    /// gives none (014 FR-001, FR-015).
+    /// Draws the current order's marker, highlight and remaining path, through the frame's `camera`,
+    /// or nothing when `OrderOverlay` gives none (014 FR-001, FR-015; 023 contract C15).
     ///
     /// Allocation-free (014 FR-013): the overlay and the copies below are stack values, and all of it
     /// goes to the GPU through `setVertexBytes` — at most 2,064 bytes of points, 32 of rings and 32 of
@@ -252,10 +294,13 @@ public final class Renderer {
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        camera: Camera?,
         surface: RenderSurface,
         encoder: any MTLRenderCommandEncoder
     ) {
-        guard let overlay = OrderOverlay(state: state, shipPose: shipPose, poseTick: poseTick, surface: surface)
+        guard let overlay = OrderOverlay(
+            state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface
+        )
         else { return }
 
         let scale = overlay.scale

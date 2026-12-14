@@ -47,7 +47,7 @@ struct MoveOrderRequestTests {
     @Test("A tap at the surface's centre orders the ship to the world origin (C1)")
     func centreIsOrigin() {
         var state = SimulationState()
-        let outcome = request(196.5, 426).apply(to: &state, on: surface(widthPoints: 393, heightPoints: 852, scale: 3))
+        let outcome = request(196.5, 426).apply(to: &state, camera: Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: .zero))
         #expect(outcome == .ordered(destination: .zero))
         #expect(state.autopilot.order?.destination == .zero)
     }
@@ -59,8 +59,8 @@ struct MoveOrderRequestTests {
     func cameraMapping(vx: Double, vy: Double) throws {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 2)
         var state = SimulationState()
-        let outcome = request(vx, vy).apply(to: &state, on: surface)
-        let camera = try #require(Camera(surface: surface))
+        let outcome = request(vx, vy).apply(to: &state, camera: Camera(surface: surface, centre: .zero))
+        let camera = try #require(Camera(surface: surface, centre: .zero))
         #expect(outcome == .ordered(destination: Vector2(x: vx - 196.5, y: 426 - vy)))
         #expect(outcome == .ordered(destination: camera.world(fromView: Vector2(x: vx, y: vy))))
     }
@@ -69,16 +69,16 @@ struct MoveOrderRequestTests {
     func axes() {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 2)
         var state = SimulationState()
-        let upRight = destination(request(296.5, 326).apply(to: &state, on: surface))
+        let upRight = destination(request(296.5, 326).apply(to: &state, camera: Camera(surface: surface, centre: .zero)))
         #expect(upRight == Vector2(x: 100, y: 100))
-        let downLeft = destination(request(96.5, 526).apply(to: &state, on: surface))
+        let downLeft = destination(request(96.5, 526).apply(to: &state, camera: Camera(surface: surface, centre: .zero)))
         #expect(downLeft == Vector2(x: -100, y: -100))
     }
 
     @Test("An applied request is the order, and the phase is evaluated at once (C5)")
     func orderIsSet() {
         var state = SimulationState()
-        let outcome = request(10, 10).apply(to: &state, on: surface(widthPoints: 393, heightPoints: 852, scale: 3))
+        let outcome = request(10, 10).apply(to: &state, camera: Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: .zero))
         let ordered = destination(outcome)
         #expect(ordered != nil)
         #expect(state.autopilot.order?.destination == ordered)
@@ -89,7 +89,7 @@ struct MoveOrderRequestTests {
     func flownLikeSetOrder() throws {
         var viaRequest = flyingState()
         var direct = viaRequest
-        let outcome = request(50, 700).apply(to: &viaRequest, on: surface(widthPoints: 393, heightPoints: 852, scale: 3))
+        let outcome = request(50, 700).apply(to: &viaRequest, camera: Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: .zero))
         let ordered = try #require(destination(outcome))
         direct.setOrder(to: ordered)
         #expect(viaRequest == direct)
@@ -104,7 +104,7 @@ struct MoveOrderRequestTests {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
         var viaRequest = flyingState()
         var direct = viaRequest
-        let outcome = request(300, 800).apply(to: &viaRequest, on: surface)
+        let outcome = request(300, 800).apply(to: &viaRequest, camera: Camera(surface: surface, centre: .zero))
         let b = try #require(destination(outcome))
         direct.setOrder(to: b)
         #expect(viaRequest.autopilot.order?.destination == b)
@@ -116,9 +116,9 @@ struct MoveOrderRequestTests {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
         var both = flyingState()
         var onlyB = both
-        _ = request(10, 10).apply(to: &both, on: surface)
-        _ = request(380, 840).apply(to: &both, on: surface)
-        _ = request(380, 840).apply(to: &onlyB, on: surface)
+        _ = request(10, 10).apply(to: &both, camera: Camera(surface: surface, centre: .zero))
+        _ = request(380, 840).apply(to: &both, camera: Camera(surface: surface, centre: .zero))
+        _ = request(380, 840).apply(to: &onlyB, camera: Camera(surface: surface, centre: .zero))
         #expect(both == onlyB)
         #expect(both.autopilot.order?.destination == Vector2(x: 183.5, y: -414))
     }
@@ -126,10 +126,10 @@ struct MoveOrderRequestTests {
     @Test("A request at the ship's own position orders it there and it keeps station (C9)")
     func orderHere() throws {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
-        let camera = try #require(Camera(surface: surface))
+        let camera = try #require(Camera(surface: surface, centre: .zero))
         var state = SimulationState()
         let here = camera.view(fromWorld: state.ship.position)
-        let outcome = MoveOrderRequest(viewPoint: here).apply(to: &state, on: surface)
+        let outcome = MoveOrderRequest(viewPoint: here).apply(to: &state, camera: Camera(surface: surface, centre: .zero))
         #expect(outcome == .ordered(destination: .zero))
         let later = Simulation.advance(state, ticks: 60)
         #expect(later.autopilot.phase == .arrived)
@@ -151,7 +151,7 @@ struct MoveOrderRequestTests {
         ]
         for (view, world) in cases {
             var state = SimulationState()
-            let outcome = MoveOrderRequest(viewPoint: view).apply(to: &state, on: surface)
+            let outcome = MoveOrderRequest(viewPoint: view).apply(to: &state, camera: Camera(surface: surface, centre: .zero))
             #expect(near(destination(outcome), world), "view \(view) on \(width) × \(height)")
         }
     }
@@ -161,7 +161,7 @@ struct MoveOrderRequestTests {
     func scaleIndependent(width: Double, height: Double) {
         let destinations = [1.0, 2.0, 3.0].map { scale -> Vector2? in
             var state = SimulationState()
-            return destination(request(123.25, 45.5).apply(to: &state, on: surface(widthPoints: width, heightPoints: height, scale: scale)))
+            return destination(request(123.25, 45.5).apply(to: &state, camera: Camera(surface: surface(widthPoints: width, heightPoints: height, scale: scale), centre: .zero)))
         }
         #expect(destinations[0] != nil)
         #expect(destinations[0] == destinations[1])
@@ -181,7 +181,7 @@ struct MoveOrderRequestTests {
     func noCamera(surface: RenderSurface) {
         var state = flyingState()
         let before = state
-        #expect(request(100, 100).apply(to: &state, on: surface) == .noCamera)
+        #expect(request(100, 100).apply(to: &state, camera: Camera(surface: surface, centre: .zero)) == .noCamera)
         #expect(state == before)
     }
 
@@ -192,8 +192,79 @@ struct MoveOrderRequestTests {
     func invalidDestination(vx: Double, vy: Double) {
         var state = flyingState()
         let before = state
-        let outcome = request(vx, vy).apply(to: &state, on: surface(widthPoints: 393, heightPoints: 852, scale: 3))
+        let outcome = request(vx, vy).apply(to: &state, camera: Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: .zero))
         #expect(outcome == .invalidDestination)
         #expect(state == before)
+    }
+
+    // MARK: - While the camera moves (023 US2)
+
+    @Test(
+        "A tap at the surface's centre orders the camera's centre, wherever it has flown (C17, US2-1)",
+        arguments: [
+            Vector2(x: 100, y: -50),
+            Vector2(x: 12_345.678, y: -98_765.432),
+            Vector2(x: -1e6, y: 1e6),
+        ] as [Vector2]
+    )
+    func centreTapOrdersFlownCentre(centre: Vector2) {
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        var state = flyingState()
+        let outcome = request(196.5, 426).apply(to: &state, camera: Camera(surface: surface, centre: centre))
+        #expect(near(destination(outcome), centre))
+        #expect(near(state.autopilot.order?.destination, centre))
+    }
+
+    @Test(
+        "A tap at view offset d = (dx, dy) from the centre orders c + (dx, −dy), x right, y flipped (C18, US2-2)",
+        arguments: [(100.0, 100.0), (-250.5, 400.25), (196.5, -426.0)] as [(Double, Double)]
+    )
+    func offsetTapOrdersOffsetWorld(dx: Double, dy: Double) {
+        let centre = Vector2(x: -12_345.25, y: 98_765.5)
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        var state = flyingState()
+        let outcome = request(196.5 + dx, 426 + dy).apply(to: &state, camera: Camera(surface: surface, centre: centre))
+        #expect(near(destination(outcome), Vector2(x: centre.x + dx, y: centre.y - dy)))
+    }
+
+    @Test("No frame drawn with a camera yet: nil drops the request as .noCamera, state unchanged (C19)")
+    func nilCameraDropsRequest() {
+        var state = flyingState()
+        let before = state
+        #expect(request(196.5, 426).apply(to: &state, camera: nil) == .noCamera)
+        #expect(state == before)
+    }
+
+    @Test(
+        "A non-finite world point is still .invalidDestination through a flown camera, state unchanged",
+        arguments: [(Double.infinity, 10.0), (10.0, -Double.infinity), (Double.nan, 10.0), (10.0, Double.nan)]
+    )
+    func nonFiniteStillInvalidAtFlownCentre(vx: Double, vy: Double) {
+        var state = flyingState()
+        let before = state
+        let camera = Camera(surface: surface(widthPoints: 393, heightPoints: 852, scale: 3), centre: Vector2(x: 12_345.678, y: -98_765.432))
+        let outcome = request(vx, vy).apply(to: &state, camera: camera)
+        #expect(outcome == .invalidDestination)
+        #expect(state == before)
+    }
+
+    @Test("The request is pure: equal states take the same path every way the request can go (C19)")
+    func pureOnEqualStates() {
+        let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
+        let flownCamera = Camera(surface: surface, centre: Vector2(x: 12_345.678, y: -98_765.432))
+        let cases: [(Vector2, Camera?)] = [
+            (Vector2(x: 196.5, y: 426), flownCamera),   // .ordered, at the flown centre
+            (Vector2(x: 100, y: 700), flownCamera),     // .ordered, mid-flight re-order
+            (Vector2(x: 196.5, y: 426), nil),            // .noCamera
+            (Vector2(x: .nan, y: 10), flownCamera),      // .invalidDestination
+        ]
+        for (view, camera) in cases {
+            var first = flyingState()
+            var second = first
+            let a = MoveOrderRequest(viewPoint: view).apply(to: &first, camera: camera)
+            let b = MoveOrderRequest(viewPoint: view).apply(to: &second, camera: camera)
+            #expect(a == b)
+            #expect(first == second)
+        }
     }
 }

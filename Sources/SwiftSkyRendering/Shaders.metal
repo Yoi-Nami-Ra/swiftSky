@@ -268,3 +268,60 @@ fragment float4 swiftsky_overlay_fragment(
     const float coverage = clamp(in.halfWidth + 0.5 - abs(d - in.radius), 0.0, 1.0);
     return uniforms.colour * coverage;
 }
+
+// MARK: - Debug world grid (023-camera-follows-ship)
+//
+// One fullscreen draw in instrumented builds only, over the background and under the order overlay,
+// the ship and the text. SwiftPM compiles this file into the one shared metallib for every build, so
+// the function itself cannot be compiled out; in non-instrumented builds it is dead code — its
+// pipeline, its draw call and the launch argument that asks for it all live under
+// `#if SWIFTSKY_INSTRUMENTATION` on the Swift side, so nothing reaches it (023 research R7, plan
+// Complexity Tracking, quickstart check 10b).
+//
+// The grid is world-fixed by construction: the uniforms carry the camera — the world point at
+// surface pixel (0, 0) and the world units per pixel — so the lines stay put in the world while the
+// camera moves, which is the scrolling effect the feature needs (023 research R7, contract C20).
+
+namespace swiftsky {
+
+/// Mirrors `GridUniforms` on the Swift side — 16 bytes.
+struct GridUniforms {
+    float2 origin;             // the world point at surface pixel (0, 0)
+    float worldUnitsPerPixel;  // 1 / backingScale
+    float spacingWorldUnits;   // one line every this many world units
+};
+
+}  // namespace swiftsky
+
+/// A faint grid of one-pixel antialiased lines at multiples of the spacing, blended over the black
+/// background with premultiplied "over" (`one` / `oneMinusSourceAlpha`). Per pixel: the pixel's world
+/// point from the uniforms, then the distance to the nearest multiple of the spacing on each axis;
+/// `fwidth` converts that distance to pixels, so the line is one pixel wide on every display —
+/// half-covered half a pixel from the grid position, gone a pixel out, the overlay's
+/// `halfWidth + 0.5 − |d − radius|` with a half width of 0.5 px (014 research R4, 023 research R7).
+fragment float4 swiftsky_debug_grid_fragment(
+    swiftsky::RasterizerData in [[stage_in]],
+    constant swiftsky::GridUniforms &uniforms [[buffer(0)]])
+{
+    // Framebuffer coordinates: pixel (0, 0) is `origin`, +x right, +y down — against the world's +y
+    // up, hence the flipped y.
+    const float2 world = uniforms.origin + float2(in.position.x, -in.position.y) * uniforms.worldUnitsPerPixel;
+
+    // The distance to the nearest multiple of the spacing on each axis, in world units.
+    const float2 spacing = float2(uniforms.spacingWorldUnits);
+    const float2 delta = abs(world - spacing * floor(world / spacing + 0.5));
+
+    // `fwidth` gives the world units one pixel covers on each axis: the distance in pixels.
+    const float2 pixelDelta = delta / fwidth(world);
+    const float2 coverage = clamp(0.5 + 0.5 - pixelDelta, 0.0, 1.0);
+    const float line = max(coverage.x, coverage.y);
+
+    // Faint grey, sRGB (0.55, 0.55, 0.60) at 25 % strength: decoded to linear, premultiplied by
+    // both the strength and the line's coverage, as the sRGB surface blends — the same conversion
+    // the grid's style constant on the Swift side records (023 research R8, 014 research R5). The
+    // 16-byte uniforms have no room for a colour, so the values are baked in here.
+    const float3 encoded = float3(0.55, 0.55, 0.60);
+    const float strength = 0.25;
+    const float3 linear = select(encoded / 12.92, pow((encoded + 0.055) / 1.055, 2.4), encoded > 0.04045);
+    return float4(linear * strength * line, strength * line);
+}
