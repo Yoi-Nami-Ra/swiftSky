@@ -51,7 +51,7 @@ description: |
   SKY-63, SKY-64 and SKY-76 build on them and unblock when this
   closes.
 platform: macos
-status: qa
+status: done
 phase: Phase1
 priority: medium
 parent: null
