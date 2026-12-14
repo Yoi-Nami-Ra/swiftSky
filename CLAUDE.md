@@ -69,7 +69,14 @@ exactly when the published docked flag says docked — no button closes it direc
 snapshot does; Leave composed with 026's undock (Escape activates it on macOS), Trade — offered only
 at a station — posting `openMarketRequested`, a no-op apply until specs/028; and `--debug-docked`
 starting the simulation docked at the nearest dockable body in instrumented builds, re-pointed from
-025's retired verification screen).
+025's retired verification screen) and
+`specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
+from a bundled `market.json` — the launch system's data gains its second station; the player's wallet
+on the simulation state, 1,000 credits at launch; the atomic trade rule — docked at a station, whole
+tons, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
+that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
+still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
+its trade intents back through the same event queue).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -181,6 +188,24 @@ artifacts, keep them consistent with these templates.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
   step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 t  free 20`, then one line per commodity held.
   Names are written with `TextBuffer.write(asciiBytes:limit:)`, which copies bytes without allocating.
+- `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
+  the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
+  every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
+  commodities in whole credits with `buy > sell`, and tuned so ore and electronics route profitably between the
+  two stations. It is loaded once on the launch path into `StationMarketData` (the logic layer's second
+  `Foundation` file beside `Commodity.swift`, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
+  missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
+  JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
+  the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`).
+  `Trade.swift` holds the wallet (`SimulationState.credits`, 1,000 at launch), `marketOpen`, the
+  `TradeReceipt` (its `seq` advancing on every applied trade, accepted or rejected, is what makes a repeated
+  identical rejection a publishable change) and the one trade rule, `SimulationState.trade(_:commodity:tons:
+  market:system:)`: a fixed check order — docked at a station with a loaded table (resolved through the
+  launch system, the docked screen's planet edge case included) → negative → unknown → overflow
+  (`multipliedReportingOverflow`, never wrapped) → hold space then credits on a buy, stock then the grown
+  wallet on a sell — applied through `CargoHold.add`/`remove` so 022's rules stay the last word, or rejected
+  with a `TradeRejection` that leaves wallet and hold bit-for-bit unchanged. `openMarket(markets:system:)`
+  opens only while docked at a station with a table; `closeMarket()` and 026's `undock()` clear the flag.
 - `Sources/SwiftSkySimulation/Autopilot.swift` and `AutopilotLaw.swift` — the move order, phases,
   arrival tolerances and the autopilot value held in `SimulationState`, and the per-tick law.
   `Simulation.advance(_:ticks:)` is flown by the autopilot when there is an order;
@@ -296,6 +321,15 @@ artifacts, keep them consistent with these templates.
   `MetalSurfaceView.swift`. Debug and instrumented Release builds log `order view=… world=…` and `arrived world=…`
   lines under subsystem `com.swiftsky.app` (category `frame`). Read them with `/usr/bin/log`: in zsh a
   bare `log` is a shell builtin.
+- `Sources/SwiftSkyPlatform/TradeRequest.swift` and `TradeLogLine.swift` (028, SKY-53) — the market's
+  posted value, the `MoveOrderRequest` precedent: "trade this many tons of that commodity" — direction,
+  commodity index, whole tons, all validated at apply and never by the screen — posted as
+  `SurfaceEvent.tradeRequested` (beside `openMarketRequested` and `closeMarketRequested` on the same one
+  queue) and applied at the frame-boundary drain through `SimulationState.trade`, in queue order, so a
+  stale-screen double-tap can neither overdraw the wallet nor overload the hold. In instrumented builds
+  each applied market intent notes one `TradeLogLine`, written after the counted stretch like the order
+  lines: `market open`, `market close`, `trade buy water 5 accepted` / `trade sell ore 3 rejected
+  notEnoughCredits`; plain Release carries none of it.
 - `Sources/SwiftSkyPlatform/ClickPosition.swift` — the Mac click's bottom-left → top-left flip,
   (x, h − y) against the view's `bounds.height`; pure and tested. The macOS click recogniser is in
   `MetalSurfaceView.swift`: primary button only, Control-click ignored (a secondary click by convention),
@@ -311,16 +345,26 @@ artifacts, keep them consistent with these templates.
   `SurfaceEvent.screenLeaveRequested` case, applied at the frame-boundary drain and logged as
   `screen leave applied` in instrumented builds. `MetalSurfaceRepresentable`'s pure
   `surfaceHidden(screenOpen:)` hides the surface from assistive technology while a screen is open.
-- `Sources/SwiftSkyPlatform/Screens/` (025, 027) — the directory 001 FR-007a names for SwiftUI
+- `Sources/SwiftSkyPlatform/Screens/` (025, 027, 028) — the directory 001 FR-007a names for SwiftUI
   management screens. Its first file was 025's instrumented-only proof screen, retired with the
   snapshot's speed/hold fields by 027; the directory now holds `DockedScreen.swift` (027) — the
   docked screen, shown by the host's single conditional exactly while the model's published docked
   flag is true. It reads the model only and posts its intents through the event queue: Leave posts
   `SurfaceEvent.screenLeaveRequested` (its apply composed with 026's `undock()`), Trade — offered
   only at a station, derived from the snapshot's body kind — posts `SurfaceEvent.openMarketRequested`
-  (a logged no-op apply until specs/028). Escape activates Leave on macOS, assistive focus moves to
-  the title on appearance, and the layer's own hit-testing is the whole input isolation — the
-  surface's recognizers receive nothing while it exists.
+  (028's market screen answers it; Leave's Escape shortcut applies only while the published market
+  flag says the market is closed, so the market's Back owns the key while it is up). Escape activates
+  Leave on macOS, assistive focus moves to the title on appearance, and the layer's own hit-testing is
+  the whole input isolation — the surface's recognizers receive nothing while it exists.
+  `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the
+  host's single conditional exactly while the model's published `marketOpen` flag is true (Back
+  returns to the docked screen; the closing publish removes the layer). One row per commodity —
+  name, the station's buy and sell prices told apart by wording never colour, tons held, a whole-ton
+  amount stepper, Buy and Sell — plus the wallet and the hold's used and free tons once, the rejected
+  receipt rendered as the catalog message with assistive focus (never a silent no-op), and Back
+  posting `closeMarketRequested` (Escape activates Back on macOS, never Leave). Fixed-width digits
+  on every numeric text; no raw user-facing string literal — every wording through
+  `UserFacingText`, rejection reasons crossing from the logic layer as values.
 - `Sources/SwiftSkyAllocationCounter/` — a C target, Debug and instrumented Release only (its body is under
   `SWIFTSKY_INSTRUMENTATION`): a libmalloc `malloc_logger` hook that counts the frame-loop thread's heap
   allocations inside each frame, and calls one the graphics framework's when a return address between the

@@ -451,3 +451,192 @@ guard, making `duplicateStation` unreachable and a duplicated table misreport
 covered set), so a duplicated table now reports `duplicateStation`, and the case pinned in
 `StationMarketDataTests` (one test, `duplicateStation`; the suite is 16 tests). C2's taxonomy
 holds for every crafted broken file now; no behaviour change for any well-formed market.
+
+### Phase 8 final verification (T026 — checks 1, 2 and the ten-pass determinism run), 2026-12-14, 21:45–21:55 CET
+
+**Check 1 (`./Scripts/verify.sh`) — PASS.** Run on this phase's checkout (HEAD `a651ae9`, phase
+7's commit — phase 8 changes documentation only, so the code verified is the final code): exit 0,
+**VERIFICATION PASSED — all stages green** — the design-file identity checks (ship sprite, the
+three body sprites, both app icons, the app version's one source), the layer-boundary
+`swift build`, the headless `swift test --build-system swiftbuild` with its metal-device guard
+(PASS: tests create no Metal device, queue, buffer or texture), both app targets
+(`xcodebuild swiftSky (macOS)`, `xcodebuild swiftSky (iOS)`), and the Release-instrumentation
+split — **PASS** instrumented macOS build carries the instrumentation, **PASS** plain Release
+carries none (001 check 27). No `warning:` line outside verify.sh's one documented exempt
+swiftbuild diagnostic (the resource-bundle `missing creator for mutated node` toolchain wart,
+`KNOWN_BUILD_SYSTEM_WARNING`, recorded with its upstream link in the script and 001's quickstart
+check 28 — a build-system diagnostic, not a code warning; the gate itself filters exactly it and
+passed). Raw run log: the session's verify output (all stages PASS, the summary line above).
+
+**Check 2 and the ten-pass determinism run — PASS, 10 identical runs.** `swift test
+--build-system swiftbuild` ten consecutive runs on the same checkout, every one exit 0 with the
+identical summary: **596 tests passed, 0 failed** per run — 270 in `SwiftSkySimulationTests`
+(19 suites), 159 in `SwiftSkyRenderingTests` (15 suites), 167 in `SwiftSkyPlatformTests`
+(27 suites) — against T001's baseline of 522 (221 + 159 + 142): **74 new tests**, the rendering
+suite's 159 untouched. No failure marker in any run; the only `warning:` line in each run's log
+is the same documented exempt swiftbuild diagnostic, no compiler or code warning. Raw logs:
+`/tmp/sky53-p8-test-1.log` … `/tmp/sky53-p8-test-10.log`.
+
+**SC-006 (the siblings' suites unchanged) — PASS.** The ten runs include 022's, 004's, 006's
+and 010's suites passing; the feature's diff touches none of their test files. The only changes
+beside the new suites are additive and named: the shared `StateBits.swift` helper gained the
+market's fields (credits, the receipt's whole value, the market-open flag — so every
+whole-state comparison covers them, 004 SC-001's own instrument), 024's `StarSystemTests`
+expects the designed additive Forge row (024's suite pins the shipped file; the row is the
+point of its data-not-code design, T003), 027's `TradeEntryTests` applies the real market-open
+transition in place of its built-in interim no-op (the seam the suite was shaped for), and the
+allocation-counter suite gained the market-snapshot build-and-compare measurement
+(quickstart check 12's allocation half, measured where the process-wide hook may install).
+
+### Phase 8 acceptance audit (T027 — the final diff against spec.md's FR-001–FR-018, SC-001–SC-006 and plan.md's Constitution Check), 2026-12-14
+
+**The diff audited**: `0c88012` (the pre-feature baseline, T001's HEAD) → `a651ae9` (phase 7)
+— 32 files, +4,527/−154; phase 8 adds documentation only (`CLAUDE.md`, this file,
+`tasks.md`). The diff matches plan.md's Project Structure file for file —
+`StationMarketData.swift`, `Trade.swift`, `Resources/market.json`, `TradeRequest.swift`,
+`TradeLogLine.swift`, `Screens/MarketScreen.swift`, the six new/extended test suites,
+`Package.swift`'s exactly one `.copy("Resources/market.json")` line — with `Scripts/verify.sh`
+and `Scripts/build-instrumented.sh` untouched (no diff) and the rendering layer untouched (no
+diff, zero files). The changes outside the plan's tree are each recorded where they happened:
+`DockedScreen.swift` (Leave's Escape shortcut gated on the market flag — the C10 violation
+check 21's device run caught and fixed), `Instrumentation.swift` (the trade log lines' write
+site, inside the instrumentation condition), 024's `star-systems.json` (the designed additive
+Forge row), and the four test-file changes the SC-006 paragraph above names.
+
+**Per requirement — the checks actually run and their observed results.** "Headless" below is
+`swift test --build-system swiftbuild` (this phase's ten-pass run); "device" is the recorded
+phase 5–7 evidence above.
+
+- **FR-001** (fixed per-station prices from bundled data, keyed by 024's station ids) — **PASS**:
+  check 2 headless (the shipped file loads, both stations covered, `buy > sell`); read at
+  launch on `GameSurfaceView`'s load path, held once by the frame loop (structural read 14a/14b).
+- **FR-002** (validated whole, named error, no partial data) — **PASS**: check 3 headless — every
+  crafted broken file throws its matching `MarketDataError` (the `duplicateStation` case pinned
+  after the phase-7 fix), no value a caller could hold.
+- **FR-003** (a profitable route by design of the data, never a load rule) — **PASS**: check 9
+  headless (`shippedRouteGainsStrictly`, ore 34/45) and check 2's second half (a well-formed
+  no-route market loads).
+- **FR-004** (the wallet on the state, 1,000 at launch, moved only by trades, never negative) —
+  **PASS**: check 8 headless (generated sequences, wallet never negative), 14a's read (the only
+  write sites are the trade rule's), wallet 1,000 observed on both platforms (check 15).
+- **FR-005** (atomic, one commodity/direction/amount, no partial fills) — **PASS**: checks 4–8
+  headless (rejections leave the state bit-for-bit unchanged, `StateBits` whole-state compares).
+- **FR-006** (the buy rule) — **PASS**: checks 4–6 and 11 headless (exact maths, every boundary,
+  every rejection, the pinned check order); device: macOS check 16 PASS (ore 3 t), iOS check 16
+  PASS on the water-1-t case — the ore-3-t case itself is macOS-only evidence (the recorded
+  below-the-fold/tap-injection deviation).
+- **FR-007** (the sell rule) — **PASS headlessly** (checks 5, 6 and 8: the stock-exact boundary,
+  overflowing proceeds, the invariants); device: macOS check 18 PASS (sell 5 t ore, +225
+  credits). **The iOS sell leg is unverified** — check 18's iOS run did not reach a sale
+  (below), recorded as unverified, never as passing.
+- **FR-008** (a 0-ton trade succeeds and changes nothing) — **PASS**: check 7 headless; six
+  `trade buy ore 0 accepted` lines observed on iOS (check 18's evidence).
+- **FR-009** (invariants after every trade; overflow rejected, never wrapped) — **PASS**: checks
+  6 and 8 headless (crafted overflowing prices, sell-proceeds wallet overflow); 14a's read
+  (`multipliedReportingOverflow`/`addingReportingOverflow`; the one `&+` is the receipt's
+  `UInt64` seq, documented in code as the honest failure for a documentably unreachable count).
+- **FR-010** (applied against the state as it stands; the hold's rules last word) — **PASS**:
+  the stale-screen double-tap test headless (two identical buys, the second `notEnoughCredits`);
+  14a (the buy calls `CargoHold.add`, the sell `remove`; no new hold rule).
+- **FR-011** (not-docked rejection; the docked station's prices) — **PASS headlessly**:
+  `MarketStateTests` and `TradeTests` (docked planet, undocked, empty market →
+  `notDockedAtStation`, unchanged). The rejection is not directly provoked on device — it is
+  unreachable through the screen while docked (by construction, C10/C11); the headless evidence
+  stands.
+- **FR-012** (management screen over the surface, opened only by Trade, back to the docked
+  screen, closed by undock) — **PASS**: device checks 15 and 21 on both platforms (opened from
+  Trade, Back/Escape closes to the still-open docked screen, the ship stays docked; the
+  Escape/Leave bug found and fixed). **One leg headless-only**: the undock-while-open clear of
+  `marketOpen` is pinned by `MarketStateTests` (C12) but was not observed on device — both device
+  runs closed the market by Back before Leave.
+- **FR-013** (rows: name, both prices distinguishable by wording, tons held; wallet and hold
+  once) — **PASS**: check 15 on both platforms (the bridge listed the full labelled market on
+  iOS, both prices read differently by wording, no colour state exists at all).
+- **FR-014** (whole tons per row, exactly one buy or sell per action) — **PASS**: device macOS
+  (stepper-driven amounts, one log line per action); on iOS the path is proven (one
+  probe-verified stepper increment, one trade line per tap) — the amount control itself is a
+  stepper, which cannot produce a negative or non-integer amount (R11).
+- **FR-015** (named rejection message, never silent; refresh within the next publish) —
+  **PASS on macOS** (check 17: all three messages shown, wallet and hold unchanged; check 16:
+  refresh within ~1 s). **UNVERIFIED on iOS**: check 17 was not run on iOS (the same
+  reachability limitation as check 16's ore leg) — the message path is headless-tested
+  (`MarketTextTests` C13, the receipt's publish `ScreenSnapshotMarketTests` C3) but the shown
+  message on iOS is recorded as unverified, never as passing.
+- **FR-016** (platform UI rules; every string in the catalog) — **PASS with named unverified
+  legs**: strings headless (check 13: every member resolves, every user-reachable rejection
+  maps to a message; 14c: zero `String(` hits in the screen; the diff touches no rendering
+  file, so the rendering layer holds no market wording). VoiceOver macOS PASS (check 19, with
+  p3's standing announcement caveat); iOS half PASS (the bridge lists every labelled element;
+  the hidden flag is not surfaced by the iOS bridge — p3's standing caveat 2 — the surface's
+  non-reachability rests on the tested tap mapping plus the isolation, re-verified: taps on
+  the open screens produce no `order` lines). Dynamic Type's largest size: PASS on iOS
+  (check 20); **macOS's largest-size leg unverified** (no harness-settable system text size —
+  027's standing caveat; the evidence is the iOS leg plus the platform text styles by
+  construction). **The iPad Split View ⅓ leg unverified** — not attempted (027's recorded
+  DeviceHub limitation), never passing.
+- **FR-017** (data only through 025's channel, one way; intents only through the queue) —
+  **PASS**: check 12 headless (cadence classification, the seq publish rule, rows built only
+  while open, allocation-free build and compare); 14c (the screen posts intents and renders
+  model fields only, never mutates state).
+- **FR-018** (trade logic on intents, never per tick; zero allocations with the market open,
+  frame times within budget) — **PASS**: check 22 on both platforms, market closed and open —
+  `allocs=0 allocframes=0` on every summary of both closed runs and every non-input summary of
+  both open runs; the tick untouched and every log-line write inside the instrumentation
+  condition (14b's grep sweep); frame times within budget and not worse than T001's baseline.
+
+**Per success criterion**:
+
+- **SC-001 — PASS**: check 1 (`verify.sh` all stages green) and the ten-pass run (596 tests,
+  0 failed, 10 identical), this phase's evidence above.
+- **SC-002 — PASS**: check 8's generated sequences (interleaved accepted and rejected trades:
+  wallet never negative, 022's hold invariants hold, every rejection bit-equal).
+- **SC-003 — PASS**: checks 2, 3 and 9 against the data as shipped (every station covered,
+  `buy > sell`, same-station round trip loses strictly, the Cradle→Forge ore route gains
+  strictly; a bad data edit fails the loader's tests, not the launch).
+- **SC-004 — PASS on macOS, UNVERIFIED on iOS.** macOS: the full run end to end (check 18 —
+  buy 5 t ore at Cradle, fly, dock at Forge, sell, 1,055 > 1,000; the log's intent order), the
+  screen operable (checks 15–17, 19–21). iOS: **the full trade run is unverified** — the
+  nonzero buy, the undock, the flight's world orders, the docking at Forge and the sale were
+  not run: the DeviceHub window's synthetic-tap injection dies after at most a handful of taps
+  (phase 6's five-session record), and no headless or bridge path can order the ship; the
+  pieces that did run (market opened, a stepper increment, six 0-t accepted trade lines, Back)
+  prove the intent path, not the run. Check 17 (rejections) and check 16's ore-3-t case are
+  likewise unverified on iOS. Marked unverified, never passing.
+- **SC-005 — PASS**: check 22's four runs (both platforms, market closed and open) against
+  T001's same-conditions baseline; the single-run uncertainty is named in that section.
+- **SC-006 — PASS**: the ten runs include the siblings' suites passing unchanged (the SC-006
+  paragraph above names the four additive test-file changes, none of them 022's, 004's, 006's
+  or 010's suites).
+
+**plan.md's Constitution Check, re-evaluated against the landed code and this record** (the
+gate's "re-check after Phase 1 design", now against the final diff; constitution v1.2.0):
+
+- **I. Architecture Discipline — PASS**: the wallet, flag and receipt are logic-layer stored
+  values; the trade rule lives in `Trade.swift` beside the state it extends; the market data
+  is loaded once and handed to the frame's context; the screen reads only the model and posts
+  only intents (14c); the rendering layer is untouched in the diff.
+- **II. Test Coverage Discipline — PASS**: 74 new headless tests over the maths, every
+  rejection, the boundaries, the overflow, the data rules and the transitions; the visual,
+  VoiceOver and platform behaviour recorded in this quickstart with its unverified legs named.
+- **III. Performance & Resource Efficiency — PASS**: check 22's comparable before/after
+  evidence on both platforms, open and closed; the tick untouched (14b).
+- **IV. Accessibility & Platform UX — PASS with unverified legs**: the implementation is
+  built to the principle (labels in visual order, prices by wording, announced rejections,
+  text styles, fixed-width digits), and the verified legs are recorded above — but the macOS
+  largest-Dynamic-Type leg, the iPad Split View leg, the iOS rejection display and the iOS
+  full-run operability are **unverified**, carried as unverified and not as passing.
+- **V. Simplicity & YAGNI — PASS**: every Complexity Tracking row landed as recorded (the
+  receipt with its `seq`, one log line per applied market intent, the second station as a
+  data row, the second `Foundation` file); nothing speculative was added (no baskets, no price
+  history, no dynamic prices).
+
+**The audit's verdict**: FR-001–FR-006, FR-008–FR-014, FR-017 and FR-018 verified as recorded
+above; FR-007's device sell leg, FR-012's undock-while-open device leg, FR-015's iOS message
+display and FR-016's macOS-largest-size / iPad-Split-View legs are **unverified** (headless or
+macOS evidence stands where it exists); SC-001–SC-003, SC-005 and SC-006 PASS; **SC-004 is
+verified on macOS and unverified on iOS**. The ticket's done-when on both platforms is
+therefore not fully evidenced: the honest record for the orchestrator is "verified on macOS,
+headless-verified throughout, with the iOS full-run leg unverified through the recorded harness
+limitation" — never marked passing.
+
+

@@ -352,17 +352,17 @@ after, market open and closed).
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T025 [P] Update `CLAUDE.md`: add spec 028 to the "Built so far" paragraph (per-station
+- [x] T025 [P] Update `CLAUDE.md`: add spec 028 to the "Built so far" paragraph (per-station
   fixed buy/sell prices from bundled `market.json`, the player wallet on the simulation state, the
   atomic trade rule, the market screen over the docked screen, trade intents through the event
   queue) and the market's entries in Key locations (`StationMarketData.swift`, `Trade.swift`,
   `TradeRequest.swift`, `Screens/MarketScreen.swift`, `market.json` beside `commodities.json`)
-- [ ] T026 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
+- [x] T026 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
   row (quickstart checks 1, 2): all existing and new tests pass — 022's, 004's, 006's and 010's
   suites unchanged (SC-006) — 10 identical passes, no `warning:` lines, the
   Release-instrumentation check passes; complete the Evidence section in
   `specs/028-station-market/quickstart.md` with only observed results. Depends on T010–T024
-- [ ] T027 Compare the final diff against the specification's acceptance criteria
+- [x] T027 Compare the final diff against the specification's acceptance criteria
   (spec.md's FR-001–FR-018 and SC-001–SC-006) and the plan's Constitution Check: name the checks
   actually run and their observed results; identify anything unverified as unverified, never as
   passing (constitution, Development Workflow & Quality Gates). Depends on T026
