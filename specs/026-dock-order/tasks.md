@@ -213,7 +213,7 @@ device, quickstart check 9 on macOS.
 
 ### Tests for User Story 2
 
-- [ ] T015 [P] [US2] In `Tests/SwiftSkySimulationTests/DockingTests.swift` (C4, C8, C9, check 4):
+- [x] T015 [P] [US2] In `Tests/SwiftSkySimulationTests/DockingTests.swift` (C4, C8, C9, check 4):
   undock from a docked state places the ship on the docked ray at exactly `dockingRadius + 1` from
   the centre with velocity exactly zero and the heading unchanged (FR-009); a docked position
   coinciding with the centre undocks along the ship's heading (the degenerate ray); undocking a
@@ -221,13 +221,13 @@ device, quickstart check 9 on macOS.
   and then flies (FR-004); a plain move order that ends at rest inside a zone never docks and an
   undocked ship never re-docks without a dock order (FR-010); dock → undock → re-dock round trips
   bit-identically
-- [ ] T016 [P] [US2] In `Tests/SwiftSkySimulationTests/SimulationTests.swift` (C10, check 5): the
+- [x] T016 [P] [US2] In `Tests/SwiftSkySimulationTests/SimulationTests.swift` (C10, check 5): the
   explicit-input advance steps no tick of a docked ship while `tickCount` advances — the frozen-ship
   rule — and the ship flies normally again the tick after undocking
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] On device, macOS instrumented build (quickstart check 9, SC-003): while docked,
+- [x] T017 [US2] On device, macOS instrumented build (quickstart check 9, SC-003): while docked,
   click anywhere else — the ship reappears just outside the station's zone, at rest, and flies;
   click the station again — it re-docks. Record the undock start position against the station's
   drawn edge in `specs/026-dock-order/quickstart.md`. Depends on T014, T015, T016

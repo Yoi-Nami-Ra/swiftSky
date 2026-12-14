@@ -7,7 +7,9 @@ import Testing
 /// (FR-001, contracts/docking.md C3, quickstart check 3), the docked condition's two inclusive
 /// bounds and their just-outside neighbours (FR-006, C6, check 2), the docking flights — from rest,
 /// from speed, mid-brake before the arrival tolerances, and past arrival until the speed decays
-/// (FR-007, C7, C12, check 2) — and the data rules the loader enforces (FR-008, C11, check 6).
+/// (FR-007, C7, C12, check 2) — the undock placement on its ray and its degenerate case, the
+/// no-op, the order-while-docked path and the never-re-dock rule (FR-004, FR-009, FR-010, C4,
+/// C8, C9, check 4) — and the data rules the loader enforces (FR-008, C11, check 6).
 /// Every state comparison is bit for bit through `StateBits`, as the suite does today.
 @Suite("Docking")
 struct DockingTests {
@@ -405,6 +407,279 @@ struct DockingTests {
         #expect(record.arrivalTick != nil)
         #expect(record.phases.contains(.arrived))
         #expect(record.arrivalTick! < record.ticks)
+    }
+
+    // MARK: - Undocking and the order-while-docked path (C4, C8, C9, FR-004, FR-009, FR-010, check 4)
+
+    /// A state docked at Cradle: the ship as docking left it (or as a test places it), the docked
+    /// fact recorded. The logic layer's own way in — the docking transition — is flown below; the
+    /// placement rules are the state's, whatever got it there.
+    private func dockedState(_ ship: Ship, tickCount: UInt64 = 0) -> SimulationState {
+        var state = SimulationState(tickCount: tickCount, ship: ship)
+        state.docked = cradle
+        return state
+    }
+
+    @Test("Undock places the ship on the docked ray at exactly radius + 1, at exact rest, heading unchanged (FR-009)")
+    func undockPlacesOnTheRay() {
+        // The four axial rays — where the rule's own arithmetic is exact, so the placement's bits
+        // are pinned: exactly `dockingRadius + undockMargin` (101) from the centre, along the ray
+        // from the centre through the docked position, whatever velocity and rate of turn the
+        // docked ship carried (a real docked state is at rest; undock zeroes them regardless).
+        let cases = [
+            (Vector2(x: 450, y: 0), Vector2(x: 501, y: 0)),
+            (Vector2(x: 330, y: 0), Vector2(x: 299, y: 0)),
+            (Vector2(x: 400, y: 60), Vector2(x: 400, y: 101)),
+            (Vector2(x: 400, y: -60), Vector2(x: 400, y: -101)),
+        ]
+        for (dockedPosition, placement) in cases {
+            let ship = Ship(
+                position: dockedPosition,
+                velocity: Vector2(x: 5, y: -3),
+                heading: 0.7,
+                angularVelocity: 0.25
+            )
+            var state = dockedState(ship, tickCount: 17)
+            state.undock()
+            #expect(state.docked == nil)
+            #expect(bits(state.ship.position) == bits(placement))
+            #expect(bits(state.ship.velocity) == bits(Vector2.zero))
+            #expect(state.ship.angularVelocity.bitPattern == 0.0.bitPattern)
+            #expect(state.ship.heading.bitPattern == 0.7.bitPattern)
+            // No order is created and nothing else changes (C8): the tick count included.
+            #expect(state.autopilot.order == nil)
+            #expect(state.plannedPath == .empty)
+            #expect(state.tickCount == 17)
+        }
+    }
+
+    @Test("Off the axes the placement still follows the docked ray to radius + 1 (FR-009)")
+    func undockPlacementOffAxis() {
+        // A 3-4-5 docked position — 30 right, 40 up of the centre, length exactly 50. The rule
+        // divides by that length, which no double holds exactly off the axes, so the honest pin
+        // is the rule's own arithmetic error bound: on the ray (the cross product against the
+        // docked ray is ~1 ulp of its magnitude, never a different direction) and at 101 within
+        // a few ulps — the placement D computed, (460.6, 80.80000000000001), sits 3e-14 out.
+        let ship = Ship(position: Vector2(x: 430, y: 40), velocity: .zero, heading: 0, angularVelocity: 0)
+        let placement = Docking.undockPlacement(ship: ship, target: cradle)
+        let ray = Vector2(x: 30, y: 40)
+        let offset = Vector2(x: placement.x - cradle.centre.x, y: placement.y - cradle.centre.y)
+        let cross = offset.x * ray.y - offset.y * ray.x
+        #expect(abs(cross) < 1e-12)
+        #expect(offset.x * ray.x + offset.y * ray.y > 0)
+        let placed = distance(placement, cradle.centre)
+        #expect(abs(placed - (cradle.dockingRadius + Docking.undockMargin)) < 1e-12)
+    }
+
+    @Test("A docked position at the centre undocks along the ship's heading — the degenerate ray (FR-009)")
+    func degenerateRayUsesTheHeading() {
+        // Heading zero is +x (004 FR-004): the ray is axial, the placement exact.
+        var aheading = dockedState(Ship(position: cradle.centre, velocity: .zero, heading: 0, angularVelocity: 0))
+        aheading.undock()
+        #expect(bits(aheading.ship.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(aheading.ship.heading.bitPattern == 0.0.bitPattern)
+
+        // Any other heading: the ray is the heading's own direction, the contract's formula
+        // verbatim (C8) — and the heading survives the transition untouched.
+        let heading = 1.23
+        var angled = dockedState(Ship(position: cradle.centre, velocity: .zero, heading: heading, angularVelocity: 0))
+        angled.undock()
+        let expected = Vector2(
+            x: cradle.centre.x + cos(heading) * (cradle.dockingRadius + Docking.undockMargin),
+            y: cradle.centre.y + sin(heading) * (cradle.dockingRadius + Docking.undockMargin)
+        )
+        #expect(bits(angled.ship.position) == bits(expected))
+        #expect(angled.ship.heading.bitPattern == heading.bitPattern)
+        #expect(angled.docked == nil)
+    }
+
+    @Test("Undocking a ship that is not docked changes nothing (FR-009)")
+    func undockWhenNotDockedIsANoOp() {
+        // Three undocked states, nothing alike: at rest at launch, mid-flight under a plain
+        // order, and mid-flight under a dock order not yet docked. None changes by a single bit.
+        var states: [SimulationState] = [SimulationState(tickCount: 3)]
+
+        var flying = SimulationState(
+            tickCount: 9,
+            ship: Ship(
+                position: Vector2(x: -80, y: 40),
+                velocity: Vector2(x: 60, y: -5),
+                heading: 2.2,
+                angularVelocity: 0.4
+            )
+        )
+        let flyingAccepted = flying.setOrder(to: Vector2(x: 300, y: 200))
+        #expect(flyingAccepted)
+        states.append(Simulation.advance(flying, ticks: 10))
+
+        var docking = SimulationState(tickCount: 9, ship: flying.ship)
+        _ = docking.setOrder(to: cradle.centre, system: haven)
+        let midDockFlight = Simulation.advance(docking, ticks: 10)
+        #expect(midDockFlight.docked == nil)
+        states.append(midDockFlight)
+
+        for state in states {
+            var undocked = state
+            undocked.undock()
+            #expect(bits(undocked) == bits(state))
+        }
+    }
+
+    @Test("A new order while docked — dock or move — undocks first and then flies (FR-004)")
+    func orderWhileDockedUndocksFirst() throws {
+        // Docked at (450, 0), heading 0.7, tick 12: every order entry places the ship at the
+        // undock placement first — (501, 0) on the +x ray, at exact rest — then flies the new
+        // order from there.
+        func docked() -> SimulationState {
+            dockedState(
+                Ship(position: Vector2(x: 450, y: 0), velocity: .zero, heading: 0.7, angularVelocity: 0),
+                tickCount: 12
+            )
+        }
+
+        // A dock order while docked: the hit-test hits the station, the ship undocks and re-flies,
+        // and the second flight completes by docking again.
+        var redock = docked()
+        let order = redock.setOrder(to: cradle.centre, system: haven)
+        #expect(order?.dockTarget == cradle)
+        #expect(redock.docked == nil)
+        #expect(bits(redock.ship.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(redock.ship.velocity) == bits(Vector2.zero))
+        #expect(redock.ship.heading.bitPattern == 0.7.bitPattern)
+        #expect(redock.autopilot.order?.dockTarget == cradle)
+        // The path is predicted from the undocked ship, not the docked one (010 FR-007, C4).
+        let expectedPath = PlannedPath(
+            predictingFrom: redock.ship,
+            autopilot: redock.autopilot,
+            tickCount: 12
+        )
+        #expect(bits(redock.plannedPath) == bits(expectedPath))
+        let record = try #require(flyToDock(redock))
+        #expect(record.docked.docked == cradle)
+
+        // A plain move order while docked — the dock-aware entry, the point outside every zone.
+        var flying = docked()
+        let moveOrder = flying.setOrder(to: Vector2(x: -300, y: 500), system: haven)
+        #expect(moveOrder?.dockTarget == nil)
+        #expect(moveOrder?.destination == Vector2(x: -300, y: 500))
+        #expect(flying.docked == nil)
+        #expect(bits(flying.ship.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(flying.ship.velocity) == bits(Vector2.zero))
+        let flyingPath = PlannedPath(predictingFrom: flying.ship, autopilot: flying.autopilot, tickCount: 12)
+        #expect(bits(flying.plannedPath) == bits(flyingPath))
+        // And it flies: the ship leaves the placement — the autopilot may align first, turning
+        // only, so the exit is awaited tick by tick, bounded — and stays undocked.
+        var moved = flying
+        var left = false
+        for _ in 0..<10_000 {
+            moved = Simulation.advance(moved, ticks: 1)
+            if bits(moved.ship.position) != bits(Vector2(x: 501, y: 0)) {
+                left = true
+                break
+            }
+        }
+        #expect(left)
+        #expect(moved.docked == nil)
+
+        // The plain entry undocks too (C4: every way of giving an order satisfies FR-004).
+        var plain = docked()
+        let plainAccepted = plain.setOrder(to: Vector2(x: -300, y: 500))
+        #expect(plainAccepted)
+        #expect(plain.docked == nil)
+        #expect(bits(plain.ship.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(plain.autopilot.order?.destination == Vector2(x: -300, y: 500))
+        #expect(plain.autopilot.order?.dockTarget == nil)
+
+        // A rejected order changes nothing, exactly as today (006 FR-001, C4): no order is
+        // created, so there is nothing to fly — the ship stays docked, byte-identical.
+        var rejected = docked()
+        #expect(rejected.setOrder(to: Vector2(x: .nan, y: 0), system: haven) == nil)
+        #expect(bits(rejected) == bits(docked()))
+    }
+
+    @Test("A plain order at rest inside a zone never docks, and nothing re-docks without a dock order (FR-010)")
+    func plainOrderInsideAZoneNeverDocks() {
+        // A plain move order whose destination sits inside the station's zone, flown to
+        // arrival: the ship comes to rest inside the zone, well under `dockSpeed` — and never
+        // docks, because the condition is evaluated only while a dock order is active (C9).
+        let ship = Ship(position: Vector2(x: 600, y: 0), velocity: .zero, heading: 0, angularVelocity: 0)
+        var state = SimulationState(tickCount: 2, ship: ship)
+        let accepted = state.setOrder(to: Vector2(x: 450, y: 0))
+        #expect(accepted)
+        #expect(state.autopilot.order?.dockTarget == nil)
+
+        var current = state
+        for _ in 0..<30_000 {
+            current = Simulation.advance(current, ticks: 1)
+            #expect(current.docked == nil)
+        }
+        // The flight did end: arrived, at rest, inside the zone — the condition's own inputs
+        // hold, and only the missing dock order keeps the ship undocked (FR-010, C9).
+        #expect(current.autopilot.phase == .arrived)
+        #expect(distance(current.ship.position, cradle.centre) < cradle.dockingRadius)
+        let speed = (
+            current.ship.velocity.x * current.ship.velocity.x
+                + current.ship.velocity.y * current.ship.velocity.y
+        ).squareRoot()
+        #expect(speed <= Docking.dockSpeed)
+
+        // And it stays undocked: an undocked ship never re-docks without a dock order.
+        let still = Simulation.advance(current, ticks: 5_000)
+        #expect(still.docked == nil)
+        #expect(still.tickCount == current.tickCount + 5_000)
+    }
+
+    @Test("Dock → undock → re-dock round trips bit-identically (C12)")
+    func dockUndockRedockRoundTrip() throws {
+        // The whole cycle — a dock order flown to docking, the undock, a second dock order
+        // flown to docking — from the identical start, twice: every stage bit-identical (C12).
+        func roundTrip() throws -> (SimulationState, SimulationState, SimulationState) {
+            let ship = Ship(
+                position: Vector2(x: -1_500, y: 200),
+                velocity: Vector2(x: 160, y: -20),
+                heading: 0,
+                angularVelocity: 0
+            )
+            var state = SimulationState(tickCount: 9, ship: ship)
+            _ = state.setOrder(to: cradle.centre, system: haven)
+            let first = try #require(flyToDock(state))
+
+            var undocked = first.docked
+            undocked.undock()
+
+            var second = undocked
+            _ = second.setOrder(to: cradle.centre, system: haven)
+            let reFlight = try #require(flyToDock(second))
+            return (first.docked, undocked, reFlight.docked)
+        }
+
+        let firstRun = try roundTrip()
+        let secondRun = try roundTrip()
+        #expect(bits(firstRun.0) == bits(secondRun.0))
+        #expect(bits(firstRun.1) == bits(secondRun.1))
+        #expect(bits(firstRun.2) == bits(secondRun.2))
+
+        // The stages are what they claim: docked at Cradle, undocked at exact rest just outside
+        // the zone with no order, docked at Cradle again (C7, C8).
+        #expect(firstRun.0.docked == cradle)
+        #expect(firstRun.1.docked == nil)
+        #expect(firstRun.1.autopilot.order == nil)
+        #expect(bits(firstRun.1.ship.velocity) == bits(Vector2.zero))
+        #expect(firstRun.1.tickCount == firstRun.0.tickCount)
+        let offCentre = distance(firstRun.1.ship.position, cradle.centre)
+        #expect(abs(offCentre - (cradle.dockingRadius + Docking.undockMargin)) < 1e-9)
+        #expect(firstRun.2.docked == cradle)
+    }
+
+    @Test("The undock placement is pure: identical inputs agree across ten runs (C12)")
+    func undockPlacementIsPure() {
+        let ship = Ship(position: Vector2(x: 430, y: 40), velocity: .zero, heading: 1.5, angularVelocity: 0)
+        var runs: [[UInt64]] = []
+        for _ in 0..<10 {
+            let placement = Docking.undockPlacement(ship: ship, target: cradle)
+            runs.append([placement.x.bitPattern, placement.y.bitPattern])
+        }
+        #expect(runs.allSatisfy { $0 == runs[0] })
     }
 
     // MARK: - The data rules (C11, FR-008, check 6)

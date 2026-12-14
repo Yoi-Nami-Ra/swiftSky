@@ -270,4 +270,73 @@ struct SimulationTests {
         }
         #expect(stepwise.tickCount == docked.tickCount + 10)
     }
+
+    // MARK: - The frozen ship and its exit under explicit input (026 C10, FR-007, FR-009, check 5)
+
+    /// A docked state the cheap way: a ship already inside the zone at rest docks at the first
+    /// boundary of its order (C6), exactly as the suite's earlier flight does.
+    private func dockedState() -> SimulationState {
+        let ship = Ship(position: Vector2(x: 470, y: -30), velocity: .zero, heading: 1, angularVelocity: 0)
+        var state = SimulationState(tickCount: 41, ship: ship)
+        _ = state.setOrder(to: Vector2(x: 460, y: -10), system: dockSystem)
+        let docked = Simulation.advance(state, ticks: 1)
+        #expect(docked.docked == cradle)
+        return docked
+    }
+
+    @Test(
+        "Explicit input steps no tick of a docked ship while the tick count advances (C10)",
+        arguments: [1, 2, 7, 120]
+    )
+    func frozenShipUnderExplicitInput(ticks: Int) {
+        let docked = dockedState()
+
+        // Full thrust and hard turn: no input of any kind moves a moored ship — no tick is
+        // stepped — while `tickCount` advances by all requested ticks and the docked fact,
+        // the cleared order and the empty path all survive (FR-007, C10).
+        let input = ControlInput(thrust: 1, turn: -1)
+        let frozen = Simulation.advance(docked, ticks: ticks, input: input)
+        #expect(frozen.tickCount == docked.tickCount + UInt64(ticks))
+        #expect(frozen.docked == cradle)
+        #expect(bits(frozen.ship) == bits(docked.ship))
+        #expect(frozen.autopilot.order == nil)
+        #expect(frozen.plannedPath == .empty)
+
+        // The previous pose is the pose the ship holds: it does not move between ticks while
+        // docked, so the renderer's blending draws the moored ship exactly where it is.
+        var previous = Self.sentinel
+        _ = Simulation.advance(docked, ticks: ticks, input: input, previousPose: &previous)
+        #expect(bits(previous) == bits(ShipPose(docked.ship)))
+    }
+
+    @Test("The ship flies normally again the tick after undocking (C10, FR-009)")
+    func fliesAgainAfterUndocking() {
+        let docked = dockedState()
+
+        var undocked = docked
+        undocked.undock()
+        #expect(undocked.docked == nil)
+        #expect(bits(undocked.ship.velocity) == bits(Vector2.zero))
+        #expect(undocked.tickCount == docked.tickCount)
+
+        // The frozen rule is gone the same tick: under an explicit input the undocked ship
+        // flies exactly its own steps — the advance is bit-identical to stepping the ship
+        // by hand, the frozen branch behind it.
+        let input = ControlInput(thrust: 1, turn: 0.5)
+        let flown = Simulation.advance(undocked, ticks: 25, input: input)
+        var manual = undocked.ship
+        for _ in 0..<25 {
+            manual.step(input)
+        }
+        #expect(bits(flown.ship) == bits(manual))
+        #expect(flown.tickCount == undocked.tickCount + 25)
+        #expect(bits(flown.ship.position) != bits(undocked.ship.position))
+
+        // And exactly as a ship that was never docked: the same ship handed to the same
+        // advance in a state with no docking history is bit-identical end to end — the
+        // docked past leaves no trace in the flight (C10's second clause).
+        let neverDocked = SimulationState(tickCount: undocked.tickCount, ship: undocked.ship)
+        let identically = Simulation.advance(neverDocked, ticks: 25, input: input)
+        #expect(bits(flown) == bits(identically))
+    }
 }

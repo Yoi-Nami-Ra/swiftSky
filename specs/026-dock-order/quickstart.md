@@ -78,9 +78,87 @@ are reported as unverified, never as passing).
 | 12 (before-figures only) | macOS instrumented Release + iPhone 18 Pro simulator (iOS 27.3) instrumented Release, Apple silicon, macOS 27.2.1 | 2026-12-14 | Before-figures recorded on both platforms under the closest workload the pre-change build can fly (launch, one move order, idle) — figures and conditions in [Notes → Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures); the check itself PASSES or FAILS only once the after-figures land (T023) |
 | 8 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T014) — docking completes and is observable; lines, pixels and caveats in [Notes → Phase 3 device run (T014)](#phase-3-device-run-t014--checks-8-and-10). Two runs, both with synthetic `CGEvent` clicks on the app window and `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate, raw log `/tmp/sky26p3/check8-final.log`): the dock order line carries `dock=3` (`order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes`), the arrival line still fires (`arrived world=(399.920754, 0.030794) ticks=9950`), and exactly one `docked body=Cradle ticks=9967` per run — 17 ticks after arrival, the order still active while the speed decayed, then docking (FR-007, C16). The ship stopped dead inside the zone (arrival at (399.92, 0.03), the station's centre); the order overlay (ring, marker, remaining path) is present mid-flight and gone in the docked screenshot — cleared by docking, not arrival. The debug overlay's order line reads `docked` with the station's name: `order   docked Cradle`, glyph-read from the screenshot (the `--no-bodies` run's clean black background), against `order   none` at launch. Caveats: the 17-tick (~0.3 s) arrived-but-not-yet-docked window was not captured frame-by-frame — the log's tick gap and the bracketing screenshots are the evidence the order outlived arrival; the overlay text was read in the `--no-bodies` run because the star's disc sits behind the text block in the bodies-drawn run (the text renders there too, but the glyph reading needed the clean background) |
 | 10 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), same window | 2026-12-14 | PASS (T014) — the star is a plain move order. The click, inside the star's art (view (719.5, 252.5) → world (150, 99), within the star's 600-unit square, outside every zone), logged `order view=(719.500000, 252.500000) world=(150.000000, 99.000000) predicted=(149.931419, 98.953155) ticks=8906 points=203 arrives=yes` — **no `dock=` field**, a plain move order byte-identical in shape to the pre-026 order line (C3, C15); the ship flew it and arrived at (149.93, 98.95), over the star's art, no `docked` line in that leg. The overlay's ring, marker and path were visible mid-flight (13,700 white pixels in the ship's ring annulus in `/tmp/sky26p3/star-flight.png`), and the marker is the plain circle — the dock marker's own shape (corner brackets) is check 7, Phase 5 (T019), so the two markers' side-by-side comparison is recorded there |
+| 9 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T017) — while docked, a click anywhere else undocks first and flies, and a click on the station re-docks. Both undock legs logged a plain order with **no `dock=` field** (world (100.11, 250.00) and (699.82, −250.01)) followed by its `arrived` line — the ship left the docked state and flew (FR-004, C4); the re-dock logged `order … world=(400.000000, 0.000000) dock=3`, then `arrived world=(399.936201, 0.053288) ticks=26819`, then `docked body=Cradle ticks=26836` — 17 ticks after arrival, docking completing the order as in check 8 (FR-007, C16). The undock start position: on the docked ray at 101 units from the station's centre — ~71 units beyond the station's drawn square's edge (half-extent 30); the screenshots bracket it but this session's pixel captures carry a stuck-screenshot-UI artifact, so the exact placement rests on the headless suite (T015 pins it bit-exactly) — lines, pixels and caveats in [Notes → Phase 4 device run (T017)](#phase-4-device-run-t017--check-9) |
 | —     | —                | —    | (filled in as checks are run) |
 
 ## Notes
+
+### Phase 4 device run (T017) — check 9
+
+**Conditions**: macOS 27.2.1, Apple silicon, 120 Hz display; the instrumented Release of this
+branch built by `./Scripts/build-instrumented.sh macos`, launched `open -n` (window 1139×703 pt
+at 2× backing, at (190, 169) on screen). Every order was given by a synthetic `CGEvent` click
+posted at the app window (`/tmp/sky26p4/click`, 023's harness shape) with the click's world point
+computed from the ship's rest position (the camera hard-locked on the ship, 023) — the log's own
+`view=`/`world=` pair on every order line confirms each conversion. Log via
+`/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate); the
+order/arrival/docked lines are saved verbatim in `/tmp/sky26p4/check9-lines.log`, the screenshots
+in `/tmp/sky26p4/*.png`.
+
+**The legs (all lines verbatim in the raw log).** After two positioning flights (a calibration
+click and a hop to (199.76, 0.099)), the check's own sequence:
+
+1. **Dock** (the leg check 8 already covered, restaged here as the undock leg's starting state):
+   `order view=(769.739990, 351.599976) world=(400.000000, 0.000000) dock=3
+   predicted=(399.914577, 0.000367) ticks=4671 points=249 arrives=yes`, then
+   `arrived world=(399.914577, 0.000367) ticks=4671`, then
+   `docked body=Cradle ticks=4688`.
+2. **Undock — a click anywhere else while docked**:
+   `order view=(269.589996, 101.500000) world=(100.111401, 249.999921)
+   predicted=(100.165210, 249.966101) ticks=10463 points=256 arrives=yes` — **no `dock=` field**:
+   the click 390 units from the station, outside every zone, was accepted as a plain move order
+   while the ship was docked, and per FR-004/C4 the state undocked first and flew it
+   (`arrived world=(100.165210, 249.966101) ticks=10463`). A screenshot at +0.6 s
+   (`undock-start.png`, below) shows the undock start.
+3. **Re-dock — click the station again**: `order view=(869.300049, 601.500000)
+   world=(400.000000, 0.000000) dock=3 predicted=(399.936201, 0.053288) ticks=26819 points=220
+   arrives=yes`, then `arrived world=(399.936201, 0.053288) ticks=26819`, then
+   `docked body=Cradle ticks=26836` — the second dock of the session, 17 ticks after arrival
+   exactly like the first: the dock order completes by docking, never by arrival alone
+   (FR-007, C16).
+4. **A second undock leg** (an extra click while docked): `order view=(869.300049, 601.500000)
+   world=(699.816639, -250.013858) predicted=(699.743359, -249.960948) ticks=28997 points=149
+   arrives=yes` — again no `dock=` field — then `arrived world=(699.743359, -249.960948)
+   ticks=28997`: the undock-and-fly transition observed twice.
+
+**The undock start position against the station's drawn edge.** The station's zone (radius 100)
+has no drawn edge of its own; the drawn reference is the station's square — 60×60 units, its edge
+30 units from the centre. The re-dock leg's docked position was (399.9362, 0.0533)-ish (the
+arrival position plus ≤17 ticks of station-keeping drift), i.e. marginally left of the station's
+centre (400, 0), so the docked ray points due left: the undock placement (C8, FR-009) is on that
+ray at `dockingRadius + undockMargin` = 101 units from the centre — ≈ (299, 0.5) — which is 71
+units beyond the station's drawn square's left edge. The placement's exactness is pinned
+bit-exactly headlessly (T015: the placement at exactly 101 on all four axial rays, the heading's
+ray in the degenerate case, velocity exactly zero, heading unchanged). On device,
+`undock-start.png` (taken 0.6 s after the undock click, during the new order's aligning phase,
+when the ship's position is still the placement) shows the ship sprite displaced left of the
+station's drawn square with the new order's ring and path present, and the docked-state
+screenshot (`docked-state.png`) shows the ship drawn atop the station's square; the station's
+blue square measures 120×120 px (60 units at 2×) in both.
+
+**Caveats (constitution III, honestly):**
+
+- **This desktop session carried a stuck macOS Screenshot UI overlay** — a full-screen
+  layer-24 window owned by "Screenshot", listed as on-screen from before the app even launched,
+  surviving `killall` and an Escape post. Two effects, both recorded: (1) it **delayed several
+  synthetic clicks by minutes** — e.g. the re-dock click was posted at ~17:22:35 but its order
+  line appears at 17:26:07 — every click was eventually delivered in posting order, and each
+  order line's own `view=`/`world=` pair shows the click converted against the ship's position at
+  its consumption time (the third and fourth clicks, consumed while the ship was elsewhere, are
+  the (999.66, −500.05) and (1299.52, −728.59) legs in the raw log — legs of the cascade, not of
+  the check); (2) it **composites vertical pure-green (0, 255, 0) stripes into window captures**
+  (25% of empty background pixels, a screen-fixed 20-px pattern invisible to the bright-blob
+  analysis but fatal to colour-based fits), so the ship sprite could not be pinned from pixels
+  to better than ±13 units — the blob-based measurement brackets the undock start at 101–128
+  units left of the station's centre, consistent with the contract's 101 but not resolving it.
+  The undock start position is therefore recorded from the logged docked position plus the
+  contract's rule, with the screenshots as directional support; the number's proof is the
+  headless suite's, not the pixels'.
+- The undock moment itself was not captured frame-by-frame — one screenshot at +0.6 s, inside
+  the aligning phase (turn-only, position unchanged from the placement), plus the log's tick
+  gap between the order and the arrival.
+- As in phase 3, clicks posted while another tool call held the foreground were swallowed or
+  delayed; each leg above was driven by activate-then-click in one command.
 
 ### Phase 3 device run (T014) — checks 8 and 10
 
