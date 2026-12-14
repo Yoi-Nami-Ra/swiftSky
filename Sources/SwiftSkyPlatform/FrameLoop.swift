@@ -317,6 +317,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #else
                 _ = request.apply(to: &state, camera: lastDrawnCamera)
                 #endif
+            case .screenLeaveRequested:
+                // The leave intent's state effect, a logic-layer transition applied at the boundary
+                // (025 FR-009, contract C23). Nothing posts the case until T016's Leave control.
+                state.closeScreen()
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
                 break

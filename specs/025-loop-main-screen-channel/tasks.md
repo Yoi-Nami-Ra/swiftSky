@@ -87,7 +87,7 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T003 In `Sources/SwiftSkySimulation/SimulationState.swift`: add `public var screenOpen: Bool`
+- [x] T003 In `Sources/SwiftSkySimulation/SimulationState.swift`: add `public var screenOpen: Bool`
   — the screen state, "docked or not", default `false`, held beside `tickCount` and `ship` in the
   logic layer, never in the loop or SwiftUI (FR-008, C17); add an
   `init(tickCount:ship:screenOpen:)` entry point beside the existing inits — the initial condition,
@@ -96,10 +96,10 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   nothing else: not the ship, the order, the autopilot, the hold (FR-009, C18). Update the type doc:
   the field is 026's seam — dock order widens it into "the body the ship is docked at, or none"
   (C19), and the snapshot's open field publishes its "is docked"
-- [ ] T004 In `Tests/SwiftSkySimulationTests/StateBits.swift`: extend `bits(_ state:)` with the
+- [x] T004 In `Tests/SwiftSkySimulationTests/StateBits.swift`: extend `bits(_ state:)` with the
   screen-state bit (0 closed, 1 open) so every whole-state bit-for-bit comparison covers it (C17).
   Depends on T003
-- [ ] T005 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift`: add
+- [x] T005 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift`: add
   `case screenLeaveRequested` — a bare case, no payload, documented like `moveOrderRequested`:
   posted from the main thread through the one queue, applied at a frame boundary, queue order
   preserved; an intent case carries a `Sendable` payload only when the intent has data (FR-010,
@@ -108,7 +108,7 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   enum) — `state.closeScreen()` (C23, FR-009) — so the switch stays exhaustive and the build stays
   green from this task on; nothing posts the case until T016's Leave control, so the product is
   unchanged. Depends on T003
-- [ ] T006 [P] Create `Sources/SwiftSkyPlatform/ScreenSnapshot.swift` (C1–C3, data-model §1): a
+- [x] T006 [P] Create `Sources/SwiftSkyPlatform/ScreenSnapshot.swift` (C1–C3, data-model §1): a
   `Sendable`, `Equatable` struct of exactly three fields — `screenOpen: Bool`,
   `shipSpeed: Double` (the magnitude of the ship's velocity, world units per second), and
   `hold: CargoHold` embedded as the existing value (its `InlineArray<16, Int>` is the bounded row
@@ -116,7 +116,7 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   no tolerances (FR-003); a doc comment naming the sources (the frame's final state, never the
   drawn pose, FR-001) and the no-heap guarantee. Compiled in every build — it is the mechanism, not
   a debug aid
-- [ ] T007 [P] Create `Sources/SwiftSkyPlatform/ScreenChannel.swift` (C4–C9, data-model §2): a pure
+- [x] T007 [P] Create `Sources/SwiftSkyPlatform/ScreenChannel.swift` (C4–C9, data-model §2): a pure
   value shaped like `DisplayIntervalLearner` — `lastPublished: ScreenSnapshot?`,
   `lastDataPublishClock: Double?`, `sequence: UInt64`, `suppressed: Bool`, and the named constant
   `publishInterval = 1.0` s (FR-004, SKY-91); one `mutating` decision entry fed per frame with the
@@ -127,7 +127,7 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   never (FR-003, C4); every publish bumps `sequence` and re-anchors the cadence (C8, C9). No
   `Foundation`, no clock of its own — the timestamp is fed in (FR-033, R3). Depends on T006 (the
   channel stores a `ScreenSnapshot` as `lastPublished`)
-- [ ] T008 [P] Create `Sources/SwiftSkyPlatform/ScreenModel.swift` (C11–C16, data-model §3): a
+- [x] T008 [P] Create `Sources/SwiftSkyPlatform/ScreenModel.swift` (C11–C16, data-model §3): a
   `@MainActor @Observable final class` with one stored property per field — `isOpen`, `shipSpeed`,
   `holdCapacity`, `holdCommodityCount`, `holdTons` (the snapshot's hold read out for the view) — and
   a private `lastAppliedSequence: UInt64`; `apply(_ snapshot: ScreenSnapshot, sequence: UInt64)`
@@ -136,24 +136,24 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   FR-007); an `init(initiallyOpen: Bool = false)` for the quiet-mode exception (C15, R10). No
   singleton, no global (001 FR-015; the POC's `static let shared` is rejected). Compiled in every
   build. Depends on T006 (`apply` takes a `ScreenSnapshot`)
-- [ ] T009 [P] Create `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` (C18, check 4):
+- [x] T009 [P] Create `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` (C18, check 4):
   `SimulationState(screenOpen: true)` starts open and `tickCount`/`ship`/`autopilot`/`plannedPath`
   unchanged (C17); `closeScreen()` from open → closed; the state's bits before and after a
   closed-state `closeScreen()` are identical (idempotence); every transition compared with
   `StateBits`' `bits(_:)` so whole-state equality covers the new field (T004). Depends on T003, T004
-- [ ] T010 [P] Create `Tests/SwiftSkyPlatformTests/ScreenSnapshotTests.swift` (C1–C3, check 2):
+- [x] T010 [P] Create `Tests/SwiftSkyPlatformTests/ScreenSnapshotTests.swift` (C1–C3, check 2):
   exact equality — equal fields equal, a 1-ulp speed difference unequal (FR-003's exactness);
   the hold bounds — `commodityCount` 0, 6 (the bundled list) and 16 (the cap), slots past the count
   not rows (FR-002); speed is the velocity's magnitude at rest, on the axes and diagonally. Depends
   on T006
-- [ ] T011 [P] Create `Tests/SwiftSkyPlatformTests/ScreenChannelTests.swift` (C4–C9, quickstart
+- [x] T011 [P] Create `Tests/SwiftSkyPlatformTests/ScreenChannelTests.swift` (C4–C9, quickstart
   check 2, at the contract's bounds): equal candidate → no publish (C4); both closed → nothing,
   from a nil `lastPublished` too (C5, the launch case); an open-state change → publish now, ahead of
   the cadence (C6); a data change at exactly 1.0 s since the last publish → publish, at 0.99 s →
   wait, from a nil anchor → publish (C7); a publish re-anchors — a data change right after a prompt
   open publish waits the full interval (C8); `sequence` increments only on publishes (C9);
   `suppressed` → never publishes, prompt or cadenced (C31). Depends on T006, T007
-- [ ] T012 [P] Create `Tests/SwiftSkyPlatformTests/ScreenModelTests.swift` (C13–C16, check 3): a
+- [x] T012 [P] Create `Tests/SwiftSkyPlatformTests/ScreenModelTests.swift` (C13–C16, check 3): a
   snapshot with an equal or lower sequence than the last applied changes nothing (C14); a newer
   snapshot writes only the fields that differ — an equal snapshot writes nothing, a speed-only
   change leaves the hold properties untouched (C13); created closed by default, open through

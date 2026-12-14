@@ -42,6 +42,16 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// FR-006, research R2).
     case moveOrderRequested(MoveOrderRequest)
 
+    /// The player asked to leave the open management screen (025 FR-010, contract C21): the first
+    /// screen intent. A bare case, no payload — an intent case carries a `Sendable` payload only when
+    /// the intent has data to deliver, and leave has none.
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in queue
+    /// order with every other event (C22, C23); the drain answers it with `SimulationState.closeScreen()`,
+    /// so the screen closes only when the state — and then the published snapshot — says so (C24).
+    /// Later tickets' intents (`undock`, `openMarket`, trade) arrive as further cases the same way.
+    case screenLeaveRequested
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate
