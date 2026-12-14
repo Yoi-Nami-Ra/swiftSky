@@ -337,7 +337,7 @@ A/B isolation the quiet argument exists for (FR-006, FR-015, SC-003, SC-004).
 **Independent Test**: quickstart checks 9–11 and 13 — the instrumented build's summaries, compared
 against T001's recorded baseline under the same conditions.
 
-- [ ] T026 [US4] Run quickstart checks 9–10 and record the evidence in
+- [x] T026 [US4] Run quickstart checks 9–10 and record the evidence in
   `specs/025-loop-main-screen-channel/quickstart.md`: by 011's "the method"
   (specs/011-draw-allocation-counter/quickstart.md), 60 s runs on the instrumented build, macOS and
   the iOS simulator, in three configurations — screen closed, open with `--debug-docked` and the
@@ -348,7 +348,7 @@ against T001's recorded baseline under the same conditions.
   matching the screen-closed baseline, no publish-caused stretch over one frame interval outside
   user interaction, no 200 ms-class idle stretch, the launch burst confined to the first summary
   (SC-003, SC-004). Depends on T019, T022
-- [ ] T027 [US4] Run quickstart checks 11 and 13 and record the evidence: `--debug-docked-quiet`
+- [x] T027 [US4] Run quickstart checks 11 and 13 and record the evidence: `--debug-docked-quiet`
   — the screen shown, the channel fully suppressed, 60 s of baseline-matching `mainworst` figures
   (the A/B isolation, FR-012, SC-004); then the macOS live-resize drag with the screen open per
   012's procedure (specs/012-main-thread-stall-probe/quickstart.md) — the app's own code under 5 %

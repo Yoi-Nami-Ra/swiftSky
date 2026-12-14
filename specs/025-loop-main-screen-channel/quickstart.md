@@ -369,3 +369,133 @@ caveats on what the simulator can prove.**
   observe "never per publish" live; that half is the C16 invariant — the host reads `isOpen` only,
   so a data publish cannot re-evaluate it — pinned by the headless model tests (check 3) and the
   macOS swap above. The content size was restored to extra-extra-large after the check.
+
+### User story 4 — T026–T027, 2026-12-14, 16:10–16:30 CET, checks 9–11 and 13
+
+Machine: MacBook Pro (Apple M1 Pro, 16 GB), macOS 27.2.1 (26B131), Xcode 27.3 RC; the same
+machine, build mode and method as the T001 baseline every figure below is compared against
+(Principle III). Build: `./Scripts/build-instrumented.sh both` from this branch after phase 5,
+both apps clean (zero `warning:` lines). Method: 011's "The Method" — 60 s runs of the instrumented
+optimised build, frontmost and untouched except where a check names input; macOS read with
+`/usr/bin/log stream`, the iOS simulator (iPhone 18 Pro ACE9EC4D, iOS 27.3) read with
+`xcrun simctl spawn <udid> log show --start … --end …` (T001's method note). Input is synthetic
+CGEvent on macOS (the phase-4 helper class, `/tmp/sky92-evidence/p6/`); screen presence is proven by
+Vision OCR of mid-run captures (`ch9-*`, `ch11-*`). `./Scripts/verify.sh` green at 16:34 CET (all
+stages, zero `warning:` lines); `swift test --build-system swiftbuild` 447 tests passing, 0 failed
+(181 + 148 + 118 — unchanged from phase 5; this phase changes no code).
+
+**Check 9 — the allocation counter holds: PASS on macOS and the iOS simulator** (the iOS
+open-while-flying configuration is NOT RUN — no synthetic taps reach the simulator, T019's and
+024's standing finding; the flying configuration is measured on macOS below, the at-rest and
+closed ones on both platforms).
+
+- **macOS, screen closed (the after-half against T001's baseline)**: 65 one-second summaries,
+  every one `allocs=0 allocframes=0 eventallocs=0` — including the first; `gfxallocs=1080` steady
+  (9.0 per frame at 120 Hz), `dropped=0`, per-summary mean 0.179–0.241 ms, worst steady frame
+  3.150 ms. Main thread: `mainworst=0.000000ms mainover=0` in 60/65; the first summary's
+  42.156 ms `mainover=1` is the one-time activation burst (baseline: 42.969), the remaining
+  one-offs (0.940, 3.738, 0.137, 1.076 ms) all `mainover=0`, the baseline's activation/teardown-edge
+  class. **This matches the baseline** (mainworst 0.000 in 62/68 there, 60/65 here).
+- Recorded for honesty: a first closed run taken while the simulator was mid-boot (concurrent
+  host load) showed the same all-zero allocations but two system-side one-off main-thread
+  stretches (53.455 ms activation, 22.068 ms `mainover=1` at ~16 s in) — host-load noise, the class
+  012's results record from window-server work; the quiet-host run above is the comparison figure.
+- **macOS, screen open (`--debug-docked`), ship at rest** (two runs; run 2 OCR-verified mid-run —
+  "Verification screen", "Speed", "Hold capacity: 20 t", "Leave"): 66 summaries, every one
+  `allocs=0 allocframes=0 eventallocs=0`, `dropped=0`, mean 0.216–0.265 ms. The screen-open static
+  panel costs the counted path nothing: identical all-zero allocation summaries to the closed run.
+- **macOS, screen open while flying**: two synthetic-click orders, each flown to arrival
+  (`order view` at 16:16:58.885 → `arrived` at 16:17:03.602; 16:17:41.249 → 16:17:45.431). Every
+  summary reads `allocs=0 allocframes=0` except the first order's second, which carries the click
+  frame (`eventallocs=1`, the event-queue drain's copy — lldb on `sky_alloc_app_allocation` put it
+  in `applyPendingEvents`'s `removeAll(keepingCapacity:)` COW copy) and the run harness's
+  one-time app-activation frame (`allocs=6 allocframes=1` — the exact size and class 023's check 14
+  and 024's check 17 recorded at the same point **on `main`**, not gated). The second order's
+  summary is pure `allocs=0 allocframes=0 eventallocs=1`. During the flights — a data publish
+  roughly once per second while the speed changes, then none at rest — every summary stays
+  `allocs=0 allocframes=0`: the publish path allocates nothing inside the counted stretch, by
+  construction (the check runs after `sky_alloc_frame_end()`, C10, FR-006). Mean 0.193–0.259 ms,
+  `dropped=0`.
+- **iOS simulator, screen closed**: 21 summaries; the first is the exempt launch burst
+  (`allocs=31 allocframes=4 eventallocs=4238 mainworst=77.394ms mainover=6` — the baseline's shape:
+  30/4818/82.731/6); every steady summary `allocs=0 allocframes=0 eventallocs=0`, `gfxallocs=3360`
+  (28 per frame), mean 0.240–0.350 ms, `mainworst=0.000000ms mainover=0` in 19/21 (one 0.912 ms
+  `mainover=0`), `dropped=1` process-lifetime (launch minutes), worst retained process-max
+  22.994 ms dating from the launch window. **011's check 25 still PASSes** — the PASS rule holds
+  with the first summary exempt.
+- **iOS simulator, screen open (`--debug-docked`), at rest** (OCR-verified mid-run): 22 summaries;
+  the first exempt (`allocs=29 allocframes=4 eventallocs=4465`, the baseline's shape), every steady
+  summary `allocs=0 allocframes=0 eventallocs=0`, mean 0.154–0.215 ms,
+  `mainworst=0.000000ms mainover=0` in 20/22 (launch-burst summary 10.076 ms, one-off 0.129 ms,
+  both `mainover=0`).
+- gfxallocs reference (011's step 5, reported apart): 9.0 per frame steady on macOS (1080 per
+  120-frame summary), 28 on the iOS simulator (3360), front-loaded launch intervals higher
+  (macOS 1056–1131, iOS 3602–3619) — unchanged from the baseline's shape.
+
+**Check 10 — the main thread holds: PASS** (simulator/host runs, not device hardware — SKY-91's
+device runs stay open and gate Phase 1 shipping).
+
+- **Open and static**: steady-state `mainworst=0.000000ms mainover=0` (62/66 summaries at rest,
+  run 2; 61/65 in run 1) — **identical to the screen-closed baseline** (60/65 in the after-run,
+  62/68 in T001), and SKY-91's quiet figure class (0.0 ms). The open static screen adds no
+  measurable main-thread work.
+- **While flying** (a publish roughly once per second): every flight summary reads
+  `mainover=0`, `mainworst` 0.049–8.214 ms — no publish-caused stretch exceeds one frame interval
+  (8.333 ms) outside user interaction. The two over-interval stretches of the run
+  (16.759 ms `mainover=1`, 25.650 ms `mainover=1`) sit in the launch-activation summary and in the
+  activation-plus-click second (user interaction, once each) — the same one-off class the baseline
+  recorded (its own 16.657 ms one-off).
+- **No 200 ms-class idle stretch in any configuration** — the largest figure anywhere is the
+  53.455 ms activation burst under host load (44 ms on the quiet host).
+- **The launch burst is confined to the first summary interval** on both platforms (iOS 77.394 ms
+  closed / 10.076 ms open; macOS 42–46 ms), with settling one-offs (all `mainover=0` apart from the
+  activation summary itself) inside the first ~5 s — the baseline's recorded class. The frame loop's
+  own figures match the baseline with the screen open: worst steady frame 4.990 ms at rest against
+  the closed run's 3.150 ms, both under the 8.333 ms budget, `dropped=0` everywhere.
+- Uncertainty (Principle III): run-to-run host noise dominates the 0.05–0.1 ms mean differences
+  (024's finding on this machine); the simulator-vs-hardware gap stays open until SKY-91's device
+  runs.
+
+**Check 11 — the A/B isolation (`--debug-docked-quiet`): PASS on macOS and the iOS simulator.**
+
+- macOS, 60 s: 63 summaries, every one `allocs=0 allocframes=0 eventallocs=0`; zero
+  `screen leave` lines, no orders. The screen is visible mid-run (OCR: "Verification screen",
+  "Speed", "Hold capacity: 0 t", "Leave") — and the **capacity reading 0 t is itself the zero-publish
+  proof**: C15's quiet exception creates the model open with zeroed data fields, and the channel is
+  suppressed, so no snapshot ever lands; a single publish would write the real 20 t capacity the
+  `--debug-docked` captures read. The suppression rule itself ("a suppressed channel never
+  publishes, prompt or cadenced") is pinned headlessly in `ScreenChannelTests`.
+  `mainworst=0.000000ms mainover=0` in 59/63 — the two over-interval values (31.919, 8.604 ms) are
+  the first two summaries' launch-activation edges; steady state matches the screen-closed baseline
+  and SKY-91's quiet run (0.0 ms steady).
+- iOS simulator, 60 s: 22 summaries; the first exempt (`allocs=29 allocframes=4 eventallocs=1485`),
+  every steady summary `allocs=0 allocframes=0 eventallocs=0`; `mainworst=0.000000ms mainover=0` in
+  19/22 (12.505 ms in the launch summary, one-offs 0.039/0.267 ms, all `mainover=0`); the screen
+  visible mid-run with the same zeroed-data proof (OCR: "Verification screen", "Speed",
+  "Hold capacity: 0 t", "Leave").
+- This is the measurement that separates the screen's cost from the channel's: with the screen
+  shown and the channel silent, every figure is bit-identical in class to the screen-closed runs.
+
+**Check 13 — live resize with the screen open: PASS** (the app's own code under 5 % of the main
+thread's busy samples, 001 SC-016 as amended).
+
+- Per 012's procedure, `--debug-docked` (the screen stays open), instrumented optimised build, a
+  synthetic continuous CGEvent drag on the window's bottom-right corner — 1000 dragged moves,
+  12 s, growing and shrinking (`drag.swift`, `/tmp/sky92-evidence/p6/`), bracketed by
+  `live resize began` 16:28:39.930 → `live resize ended` 16:28:54.232, with `sample <pid> 12`
+  spanning the drag: `python3 -I specs/012-main-thread-stall-probe/main-thread-share.py` reports
+  **idle 2209, busy 1780, app 13 → 0.7 % — PASS (< 5 %)** (exit 0). Caveat, honestly: the drags are
+  synthetic events, not a person's hand — the same accessibility path the phase-4 synthetic clicks
+  used, which 012's "a person at the Mac" prerequisite predates; and visual smoothness was not
+  independently observed (nobody watched) — the smoothness evidence is the summaries below.
+- A second, unsampled 10.8 s drag (16:29:27.662 → 16:29:40.598) for unperturbed summaries: every
+  covering summary reads `allocs=0 allocframes=0` (the resize event frames report
+  `eventallocs=3–29`, apart as 011 FR-004 intends), `dropped=0`, presentation continuous (120 frames
+  per second throughout the drag), `gfxallocs` 1116–1428 per summary (the resize redraws). Mid-drag
+  `mainworst` 6.6–23.0 ms with `mainover` 0–5 — the OS-driven mid-drag stretches 012 recorded on
+  this machine since macOS 26.7 (9.96–11.1 ms mid-drag on 27.2, the app's own share 1.4 % then);
+  with the sampler attached the same drags read 45–105 ms, the perturbation 012 recorded ("only the
+  stacks are evidence").
+- No publish-driven main-thread work is added to the drag: the ship was at rest, so the
+  change-driven channel published nothing during it (C4/C5), and the app's 13 busy samples are the
+  resize path (`setFrameSize` class), not the channel's.
