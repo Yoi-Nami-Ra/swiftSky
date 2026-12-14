@@ -154,8 +154,9 @@ the first working screen, its entry-point seam, and the accessibility pattern to
 
 A player flies to a planet or station and docks (SKY-50). The moment the logic layer says the ship is docked,
 a screen appears over the surface. It names the body the ship is docked at — the planet or station, from the
-star system's data — and offers the actions of a person standing on a dock: Leave and Trade. Nothing else
-appears; the screen is the game while it is open, and the world behind it keeps running.
+star system's data — and offers the actions of a person standing on a dock: Leave always, and Trade where a
+market exists, at a station (FR-006). Nothing else appears; the screen is the game while it is open, and the
+world behind it keeps running.
 
 **Why this priority**: The ticket's whole deliverable. Without the screen, docking is an invisible state
 change with no acknowledgement and nowhere to go next; every later management screen hangs off the pattern
@@ -215,8 +216,9 @@ nothing on screen. On device: dock, Leave, fly.
 
 ### User Story 3 - Trade names the way into the market (Priority: P3)
 
-A player wants to buy and sell. The docked screen offers Trade as its one further entry: pressing it opens
-the market (SKY-53, specs/028) through the same open-a-screen path this screen itself arrived by. This spec
+A player wants to buy and sell. Docked at a station, the docked screen offers Trade as its one further
+entry: pressing it opens the market (SKY-53, specs/028) through the same open-a-screen path this screen
+itself arrived by. (Docked at a planet there is no Trade — the market is a station's, FR-006.) This spec
 builds the entry point and the hand-off; the market's prices, credits, rows and maths are specs/028's scope
 and change nothing here. Later entries — outfitter, mission board — plug in beside Trade in later features.
 
@@ -230,17 +232,20 @@ dock, Trade, market; Leave from the docked screen still behaves exactly as story
 
 **Acceptance Scenarios**:
 
-1. **Given** the screen open, **When** the player activates Trade, **Then** the open-market intent is posted
-   through the event queue — the same one-direction path Leave uses (FR-006).
-2. **Given** specs/028's market screen present, **When** Trade is activated, **Then** the market opens over
+1. **Given** the screen open and the ship docked at a station, **When** the player activates Trade, **Then**
+   the open-market intent is posted through the event queue — the same one-direction path Leave uses
+   (FR-006).
+2. **Given** specs/028's market screen present and the ship docked at a station, **When** Trade is
+   activated, **Then** the market opens over
    the game without this screen changing beyond handing over (FR-006).
 
 ---
 
 ### User Story 4 - The screen works for every player, on both platforms (Priority: P3)
 
-A player using VoiceOver docks: the surface is not reachable, and the screen's elements — the title, Trade,
-Leave — are reachable in reading order, labelled, and usable. A player at the largest Dynamic Type size sees
+A player using VoiceOver docks: the surface is not reachable, and the screen's elements — the title
+and its actions, Trade at a station, Leave — are reachable in reading order, labelled, and usable. A
+player at the largest Dynamic Type size sees
 the screen wrap, not truncate. On iPad the screen fits a Split View third as well as the full screen; on
 macOS it works with the keyboard and a standard window. Reduced Motion changes nothing, because the screen
 requires no entrance animation at all.
@@ -365,9 +370,10 @@ after the change (SC-003); the debug launch argument opens the screen without a 
 
 **Leave**
 
-- **FR-005**: The screen MUST offer a Leave action that posts the undock intent as a `SurfaceEvent` case
-  through the loop's existing event queue (SKY-92's channel) and does nothing else: the logic layer performs
-  SKY-50's undock (the ship placed just outside the docking radius, at rest), and the screen closes when the
+- **FR-005**: The screen MUST offer a Leave action that posts the undock intent — `leave`, the
+  `SurfaceEvent` case specs/025 FR-010 defines — through the loop's existing event queue (SKY-92's
+  channel) and does nothing else: the logic layer performs SKY-50's undock (the ship placed just
+  outside the docking radius, at rest), and the screen closes when the
   published flag says undocked (FR-002). Repeated activation MUST be a no-op beyond the one intent, and the
   action MUST NOT be reachable while the flag is not docked. On macOS, Escape MUST activate Leave.
 
@@ -375,7 +381,9 @@ after the change (SC-003); the debug launch argument opens the screen without a 
 
 - **FR-006**: The screen MUST offer a Trade entry that opens the market (SKY-53, specs/028) through the
   screen-open path this screen itself uses — an intent posted through the event queue, never a direct
-  presentation. This spec defines only the entry point and the hand-off contract; the market screen, its
+  presentation — and MUST offer it **only while docked at a station**, the market's only home (see
+  Clarifications, decided in the plan); docked at a planet, the screen names the body and offers Leave
+  alone. This spec defines only the entry point and the hand-off contract; the market screen, its
   data and its maths are specs/028's scope. Until specs/028 lands, the entry MUST be present and enabled:
   the press posts the open-market intent, which no screen answers yet, and becomes the market's opening
   handshake the moment specs/028 lands — with no change to this screen when it does. Later entries
@@ -437,10 +445,12 @@ after the change (SC-003); the debug launch argument opens the screen without a 
   single source of truth for the screen's visibility, set by SKY-50's docking condition and cleared by its
   undock.
 - **The screen snapshot**: the small, sendable, per-field value SKY-92's channel publishes from the frame
-  loop to the main thread, at most 1 Hz, only on change. This feature's fields: the docked flag and the
-  docked body's name.
+  loop to the main thread, at most 1 Hz, only on change. This feature's fields: the docked flag, the
+  docked body's name, and the docked body's kind (station or planet — the fact Trade's visibility
+  derives from).
 - **The undock intent**: the `SurfaceEvent` case the Leave action posts through the loop's one event queue —
-  the player's only path out of the docked screen, performed by the logic layer as SKY-50's undock.
+  `leave`, the case specs/025 FR-010 defines, whose apply is composed with SKY-50's undock
+  operation (specs/026 FR-009). The player's only path out of the docked screen.
 - **The open-market intent**: the `SurfaceEvent` case the Trade entry posts — the hand-off specs/028's market
   screen answers, and the seam later entries (outfitter, mission board) reuse.
 
@@ -451,11 +461,11 @@ after the change (SC-003); the debug launch argument opens the screen without a 
 - **SC-001**: On iOS and macOS, the screen opens exactly on docking and closes exactly on undocking —
   including an undock no Leave caused — and is verified across window and scene sizes including iPad Split
   View at one-third width.
-- **SC-002**: A docked player can read the body's name, Trade (once specs/028 lands) and Leave using
-  VoiceOver alone, and Leave alone on a macOS keyboard; every element is labelled, Dynamic Type through the
-  largest accessibility size wraps without loss, and the game surface is unreachable while the screen is
-  open. Recorded with observed outcomes in the quickstart (constitution Principle II's visual-exemption
-  path).
+- **SC-002**: A docked player can read the body's name, Trade at a station (once specs/028 lands) and Leave
+  using VoiceOver alone, and Leave alone on a macOS keyboard; every element is labelled, Dynamic Type
+  through the largest accessibility size wraps without loss, and the game surface is unreachable while the
+  screen is open. Recorded with observed outcomes in the quickstart (constitution Principle II's
+  visual-exemption path).
 - **SC-003**: With the screen open and unchanged, the instrumented build on both platforms shows steady-state
   main-thread work at the 0.0 ms static-screen figure (no worse than the screen-closed baseline), `allocs=0`
   on frames without input, and frame times within budget — measured before and after the change under

@@ -143,15 +143,17 @@ no tap on it ever logs an `order` line (checks 8, 9).
   screen is visible ⇔ `isDocked` — true shows, false does not, any sequence of applied snapshots
   tracks the latest (C1, M1, FR-002); the title derivation formats "Docked at %@" with the
   snapshot's name and falls back to "Docked" alone for an empty or absent name (C4, FR-004) —
-  boundary cases: empty string, absent name, a name with whitespace only; the per-field
+  boundary cases: the empty string and the absent name, the contract's two; the per-field
   application writes only the changed property (M2). Written against the contracts; if one
   fails, fix the implementation, not the test
 - [ ] T010 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugDockedOptionTests.swift` (check 6,
   D1–D3, the `DebugWorldGridOptionTests` precedent): `--debug-docked` starts the simulation docked at the
   dockable body **nearest the launch position** — a crafted system with the planet at the origin
   docks there; a crafted system with a station nearer than the planet docks at the station;
-  `--debug-docked-quiet` shows the screen with publishing suppressed; neither parses outside the
-  instrumentation conditional (D3)
+  `--debug-docked-quiet` shows the screen with publishing suppressed; the argument strings are
+  exactly `--debug-docked` / `--debug-docked-quiet`. The exclusion — neither existing outside
+  the instrumentation conditional (D3) — is proven structurally, not in a unit test: quickstart
+  check 7d's grep (T023) and check 17's plain-Release launch (T020)
 
 ### Implementation for User Story 1
 
@@ -167,12 +169,13 @@ no tap on it ever logs an `order` line (checks 8, 9).
   layer is the input isolation (C9, R8) — no filtering code; the surface's VoiceOver-hiding is
   specs/025's existing flag driven by the same model state (C3's premise, FR-003). Depends on
   T003, T004, T008, T011
-- [ ] T013 [US1] On device, both platforms, run quickstart checks 8 and 9 and record the
-  evidence in `specs/027-docked-screen/quickstart.md`: instrumented build with `--debug-docked` —
-  the screen appears at launch naming the nearest dockable body (the planet at the origin,
-  R6); Leave-less for now (US2 not landed), quit and relaunch to close; taps and clicks on the
-  screen's background and title produce **no** `order` log line — the isolation holds (C9); the
-  surface's 001 FR-009 label is back after the screen closes. Depends on T009, T010, T012
+- [ ] T013 [US1] On device, both platforms, run the open-screen half of quickstart check 8 and
+  check 9 in full, recording the evidence in `specs/027-docked-screen/quickstart.md` (check 8's
+  Leave/Escape/log half lands with US2 and is run in full by T017): instrumented build with
+  `--debug-docked` — the screen appears at launch naming the nearest dockable body (the planet at
+  the origin, R6); taps and clicks on the screen's background and title produce **no** `order`
+  log line — the isolation holds (C9); the surface's 001 FR-009 label is back after the screen
+  closes (quit and relaunch to close, until US2's Leave lands). Depends on T009, T010, T012
 
 **Checkpoint**: `swift test` passes with the derivation and argument suites; on device the
 screen visibly appears on docking and names the body — the MVP.
@@ -250,12 +253,15 @@ real dock at a planet shows no Trade at all (checks 10, 11).
   `openMarketRequested` through the poster and does nothing else; the entry appears and
   disappears only because the snapshot says so (the user's 2026-12-14 present-and-enabled
   decision holds wherever a market exists). Depends on T011, T018
-- [ ] T020 [US3] On device, both platforms, run quickstart checks 10 and 11 and record the
+- [ ] T020 [US3] On device, both platforms, run quickstart checks 10, 11 and 17 and record the
   evidence: dock for real at a **station** (tap it; specs/026) — the screen names the station,
   Trade is present and enabled, pressing it logs the applied intent (a no-op until specs/028,
   T2) and changes nothing on screen, Leave then closes and the ship is outside the zone; dock
   for real at a **planet** — the screen names the planet and offers Leave alone, no Trade entry
-  (R3). Depends on T019, T017 (Leave needed to leave the station case)
+  (R3); then check 17 in plain Release — `--debug-docked` on the command line does nothing (no
+  screen at launch), and a real dock still opens the screen: the screen is a shipping feature,
+  only the debug argument is instrumented (FR-011, FR-001, D3). Depends on T019, T017 (Leave
+  needed to leave the station case)
 
 **Checkpoint**: the seam specs/028 plugs into exists and is proven at both of its body kinds;
 the market's handshake is wired before its screen exists.
@@ -321,9 +327,11 @@ before-figures from T001, evidence recorded with conditions and uncertainty (Pri
   simulator). Expected: steady-state `mainworst` in (b)/(c) at SKY-91's 0.0 ms static-screen
   figure and no worse than (a) — (b) and (c) indistinguishable, a difference is a regression;
   `allocs=0` on frames without input everywhere; the intent frames under `eventallocs=`; frame
-  times within budget; the first-layout burst once per launch, first summary only. Record the
-  conditions and uncertainty with the figures (SC-003, FR-008). Depends on T017, T020, T022
-  (the screen's full behaviour exists to measure)
+  times within budget; the first-layout burst once per launch, first summary only. The frame
+  summaries tick throughout the docked idle runs — the simulation demonstrably keeps running at
+  its fixed timestep while the screen is open, with no paused flag anywhere (FR-009, SC-003's
+  premise, US5-2). Record the conditions and uncertainty with the figures (SC-003, FR-008).
+  Depends on T017, T020, T022 (the screen's full behaviour exists to measure)
 
 **Checkpoint**: the open screen's cost is measured and matches the spike's figure on both
 platforms.

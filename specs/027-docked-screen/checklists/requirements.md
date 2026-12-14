@@ -43,6 +43,13 @@
   (no design exists; the POC is a starting point), and a user-driven Dynamic Type change may relayout
   once transiently over budget (SKY-91's measured 28–39 ms) while schedule-driven relayouts stay
   forbidden. No checklist item changed state; all still pass.
+- The speckit-analyze pass of 2026-12-14 (two remediation rounds, read-only analysis plus
+  pre-authorized fixes to this directory's artifacts) tightened: FR-005 and the undock-intent
+  entity now name `leave` (specs/025 FR-010's case) explicitly; FR-006 and the snapshot entity
+  now state the station-only Trade rule and the body-kind field the Clarifications decided; the
+  Trade enumerations in Stories 1, 3 and 4 and SC-002 carry their station qualifier; and tasks
+  T013/T020/T024/T009/T010 were aligned with the contracts and quickstart (checks 8, 16, 17 and
+  FR-009 now explicitly covered). All items still pass; no marker regressed.
 - Technology names (SwiftUI, Metal, `SurfaceEvent`, `Sources/SwiftSkyPlatform/Screens/`, the
   `--debug-docked` launch argument) appear as references to decided or shipped work — SKY-89/SKY-90's
   decided UI approach, 001 FR-007a's amendment, SKY-92's channel, SKY-15's string-catalog rule, the
