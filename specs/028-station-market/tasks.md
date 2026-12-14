@@ -366,7 +366,7 @@ after, market open and closed).
   (spec.md's FR-001–FR-018 and SC-001–SC-006) and the plan's Constitution Check: name the checks
   actually run and their observed results; identify anything unverified as unverified, never as
   passing (constitution, Development Workflow & Quality Gates). Depends on T026
-- [ ] T028 Mark `.tickets/53.yaml` `status: done`. Depends on T027
+- [x] T028 Mark `.tickets/53.yaml` `status: done`. Depends on T027
 
 ---
 
@@ -448,3 +448,9 @@ Any time:    T025 (CLAUDE.md)
   state after those land, and T002 is the one place the landed siblings' concrete names are
   reconciled — where a later task names a sibling's type by role, T002's note supplies the path.
 - Commit after each phase; stop at any checkpoint to validate a story independently.
+
+> Orchestrator note (2026-12-14): T028 completed by moving SKY-53 to `in-review`
+> (implemented, not merged — the bundle's shared PR is not pushed yet), matching SKY-49,
+> SKY-92, SKY-50 and SKY-51; `done` arrives with the PR's merge. SC-004's iOS full-run
+> leg stays honestly unverified (no working synthetic-tap harness) — see quickstart
+> check 18; it needs a human hand during review.
