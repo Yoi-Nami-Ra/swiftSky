@@ -55,14 +55,14 @@ after, beside these files (plan, Structure Decision; C19's named seam).
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `./Scripts/verify.sh` on the bundle branch (SKY-49's work landed) before any change
+- [x] T001 Run `./Scripts/verify.sh` on the bundle branch (SKY-49's work landed) before any change
   and record the baseline for the before/after evidence (Principle III, quickstart checks 9–10):
   the full suite passes, no `warning:` lines, the Release-instrumentation check passes; then
   `./Scripts/build-instrumented.sh both` and record 60 s of frame summaries (`allocs=`,
   `mainworst=`, `mainover=`) on macOS and the iOS simulator with the screen closed — the
   screen-closed baseline every later figure is compared against. Record the figures with their
   machine, build and date in `specs/025-loop-main-screen-channel/quickstart.md`
-- [ ] T002 Reconcile this list's anchors against SKY-49's landed code, and note the result in
+- [x] T002 Reconcile this list's anchors against SKY-49's landed code, and note the result in
   `specs/025-loop-main-screen-channel/quickstart.md`'s evidence area: read
   `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (where `buildSetup()` now also loads the star
   system — the commodity-names load this feature reuses sits in the same block),

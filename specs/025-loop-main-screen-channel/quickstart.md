@@ -121,3 +121,69 @@ names and every verification-screen string are compiled only under `SWIFTSKY_INS
 Record each check's result — date, machine, build, observed figures, PASS/FAIL — in this file
 below the check, as 001's quickstart does. A check that cannot be run (no device connected) is
 recorded as NOT RUN with its reason, never as passing.
+
+## Evidence
+
+Recorded as the work lands, per the section above.
+
+### Baseline — T001, 2026-12-14, before any change of this feature
+
+Machine: MacBook Pro (Apple M1 Pro, 16 GB), macOS 27.2.1 (26B131), Xcode 27; branch
+`sky-49/model-a-star-system-with-planets-and` at `2d798c4` (SKY-49 complete, landed) — the same
+machine, build mode and method as 024's figures (Principle III), so every later comparison in
+checks 9–11 is against this run.
+
+**`./Scripts/verify.sh`** (15:03 CET): **VERIFICATION PASSED — all stages green**, zero
+`warning:` lines (SC-015), the instrumented macOS build carries the instrumentation and plain
+Release carries none (001 check 27, 019 FR-008). Test suite: **412 tests passing, 0 failed** —
+175 + 148 + 89 across the three test bundles (`swift test --build-system swiftbuild`).
+**`./Scripts/build-instrumented.sh both`** (15:04): both apps built clean —
+`.build/instrumented/Build/Products/Release/swiftSky.app` (macOS) and
+`.../Release-iphonesimulator/swiftSky.app` (iOS).
+
+**macOS, 60 s idle, screen closed** (launch 15:05:06, 68 one-second summaries, 120 Hz, budget
+8.333 ms): every summary reads `allocs=0 allocframes=0 eventallocs=0`; `gfxallocs=1103` in the
+first (front-loaded), `1080` steady thereafter. Frame times: per-summary mean 0.188–0.245 ms,
+worst steady frame 3.837 ms, `dropped=0`. Main thread: `mainworst=0.000000ms mainover=0` in
+62/68 summaries; the first summary's `mainworst=42.969ms mainover=1` is the one-time
+app-activation burst, and the remaining one-off values (0.051, 0.458, 4.038, 5.093, 16.657 ms)
+are activation/teardown edges, `mainover=0` apart from the activation summary itself. **This is
+the macOS screen-closed baseline** every later figure is compared against (checks 9–11).
+
+**iOS simulator, 60 s idle, screen closed** (iPhone 18 Pro ACE9EC4D, iOS 27.3; launch 15:07:38,
+clean steady window 15:12:01–15:13:01, 23 summaries, budget 16.667 ms): the first summary is the
+exempt launch burst — `allocs=30 allocframes=4 eventallocs=4818 gfxallocs=3612
+mainworst=82.731ms mainover=6`, the same shape 024 recorded (`allocs=29–33 allocframes=4–5
+eventallocs≈4400–4500`); every steady summary reads `allocs=0 allocframes=0 eventallocs=0` with
+`gfxallocs=3360`. In the clean window: `allocs=0 allocframes=0 eventallocs=0` and
+`mainworst=0.000000ms mainover=0` in all 23, per-summary mean 0.2266–0.2343 ms, ~44 presented
+fps, `dropped=4` process-lifetime (all four in the launch minutes). The retained process-max
+`worst=140.7765ms` dates from the launch minutes under concurrent host load, not from the
+steady window. **This is the simulator's screen-closed baseline** (checks 9–11).
+
+Method note: `xcrun simctl spawn <udid> log stream` lost its buffer into the redirect when
+killed on this machine; `xcrun simctl spawn <udid> log show --start … --end … --predicate
+'subsystem == "com.swiftsky.app"'` proved reliable and is how these figures were read — prefer
+`log show` windows on the simulator here.
+
+### Anchor reconciliation — T002, 2026-12-14
+
+All of SKY-49's landed anchors match what this task list assumes; **no task below needs its
+anchor adjusted**.
+
+- `Sources/SwiftSkyPlatform/GameSurfaceView.swift`: `buildSetup()` (line 165) loads the star
+  system once on the launch path (`StarSystemList.load().systems.first`, line 181) and sets
+  `setup.launchSystem` on **both** build paths — line 212 inside `#if SWIFTSKY_INSTRUMENTATION`,
+  line 221 in the `#else`; the commodity-names load this feature reuses sits in the same
+  function, inside the instrumentation conditional (line 198).
+- `Sources/SwiftSkyPlatform/FrameLoop.swift`: step 4c (the camera, line 473) is followed by
+  024's step 4d (`launchSystem?.drawnBodies(atTick: state.tickCount) ?? .empty`, lines 479–484),
+  between 4c and the step-4a arrival block, before step 5's draw. The publish check's anchor —
+  in `metalDisplayLink(needsUpdate:)`, after the `#if`/`#else` `drawFrame` block
+  (`writePendingLogLines()`, line 386; `#else` 387; `#endif` 389), before step 6's switch (line
+  392) — is unchanged.
+- `Sources/SwiftSkySimulation/SimulationState.swift` and
+  `Tests/SwiftSkySimulationTests/StateBits.swift`: untouched by 024 — their last commits are
+  SKY-26's (`fbcd6b1`, `9dfce15`, `fd4d67d`); T003/T004 land cleanly on them.
+- `specs/001-metal-app-shell/contracts/frame-loop.md`: 024 appended step 4d (lines 49–54) and
+  step 5 draws with the bodies from 4d; T028's contract text appends after 4d, as written.
