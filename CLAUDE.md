@@ -48,7 +48,11 @@ from a bundled data file; the debug overlay shows the hold; nothing adds cargo y
 `specs/023-camera-follows-ship` (the camera gains a required world-space centre, hard-locked to the
 ship's blended position, so the ship stays mid-screen while it flies; input converts through the
 camera of the frame the player last saw; `--debug-world-grid` draws a faint world-fixed grid in
-instrumented builds).
+instrumented builds) and
+`specs/024-star-system-model` (the logic layer gains a star system loaded from a bundled data file
+— a star, two planets, a station, fixed or on tick-driven circular orbits — drawn through the
+ship's sprite pipeline above the background and below the ship; `--no-bodies` in instrumented
+builds).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -214,6 +218,26 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
+- `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
+  the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
+  `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
+  integer step) and fixed bodies bit-identical at every tick. `DrawnBodies` is `InlineArray<16, DrawnBody>`
+  fixed-capacity stack storage filled in place by `StarSystem.drawnBodies(atTick:)`; `FrameLoop`
+  stores the launch system (`systems.first`, loaded once from the bundled JSON with `Bundle.module`)
+  and builds the frame's value in step 4d at the frame's last completed tick, `?? .empty` for the
+  load-failed launch, so nothing draws. `StarSystem.swift` imports Darwin only, for `cos`/`sin`;
+  `StarSystemList.swift` is the logic layer's second Foundation file (after `Commodity.swift`),
+  launch-time only, and a file breaking any rule fails to load whole with a `StarSystemListError`
+  naming the rule — never a partial list. `Package.swift` declares the resource.
+- `Sources/SwiftSkyRendering/BodySpritePlacement.swift` and `BodySprites.swift` (024) — the bodies'
+  drawing: a second pure placement mirroring `ShipSpritePlacement`, axis-aligned with no heading and
+  a `size` parameter; no camera, no placement. `BodySprites` builds the three kind textures
+  (`star.png`, `planet.png`, `station.png` — SKY-87's 1,024-px sprites in the rendering layer's
+  `Resources/`, byte-identical copies of `design/sprites/`'s, which `verify.sh` checks) once in
+  `Renderer.init` through the texture helper shared with the ship, reusing the ship's `pipelineState`
+  and trilinear sampler — no pipeline state, shader function or sampler of the bodies' own — and
+  every image failure is `RendererError.bodyImageUnavailable`. Drawn above the background and the
+  grid, below the order overlay and the ship.
 - `Sources/SwiftSkyRendering/Debug/DebugWorldGrid.swift` (023) — the faint world-fixed grid,
   instrumented builds only (`--debug-world-grid`): lines every 100 world units with world (0, 0) on
   a crossing, its render pipeline built once by the renderer and drawn after the background and
@@ -281,7 +305,8 @@ artifacts, keep them consistent with these templates.
   process-wide), and depend on the counter, the rendering and the logic layers to name `RenderSurface`, `Vector2` and
   `SimulationState`. They must never create a Metal device; `verify.sh` enforces this.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
-  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn; together with
+  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn and
+  `--no-bodies` stops the star system's bodies (024); together with
   `--no-debug-overlay` it leaves the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the

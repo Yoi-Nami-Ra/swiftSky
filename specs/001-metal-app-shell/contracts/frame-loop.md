@@ -46,8 +46,14 @@ Invoked by `CAMetalDisplayLink` on the loop's queue (R5). Ordering is normative.
     no lead — and the heading never rotates the view. The one camera build per frame, handed to
     everything drawn in step 5. `nil` only for a non-finite blended position, which a finite ship
     cannot produce.
-5. **Draw** — `renderer.render(state:shipPose:poseTick:camera:surface:drawable:timestamp:)`, with
-   the blended pose and the frame's camera from 4c. If it returns `false`, no drawable was available:
+4d. **Build the frame's bodies** — `launchSystem?.drawnBodies(atTick: state.tickCount) ?? .empty`
+    (024): one `DrawnBodies` value per frame, built from the launch system — loaded once before the
+    loop starts and immutable thereafter (024 FR-008) — at the frame's last completed tick, the tick
+    the `--no-interpolation` ship pose uses, never interpolated. An absent system (the load-failed
+    launch) is the empty value, which draws nothing. Fixed-capacity stack storage, so the step
+    allocates nothing (FR-020).
+5. **Draw** — `renderer.render(state:shipPose:poseTick:camera:bodies:surface:drawable:timestamp:)`,
+   with the blended pose, the frame's camera from 4c and the frame's bodies from 4d. If it returns `false`, no drawable was available:
    count a **skipped frame** and return **without** consuming the accumulator further (FR-027a,
    FR-027b). On `true`, the frame's camera becomes `lastDrawnCamera` (step 1's input-conversion
    rule); a skipped frame leaves the previous frame's camera in place.

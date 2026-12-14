@@ -330,17 +330,17 @@ comparable before/after evidence.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T024 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md` (plan, Project
+- [x] T024 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md` (plan, Project
   Structure): add step 4d — the loop builds the frame's `DrawnBodies` from the launch system at
   the frame's last completed tick and hands it to `render` — to the normative sequence, 023's
   precedent for its step 4c, so 001's contract stays accurate. No other spec's contracts change
-- [ ] T025 [P] Update `CLAUDE.md`: add spec 024 to the "Built so far" paragraph (the logic layer
+- [x] T025 [P] Update `CLAUDE.md`: add spec 024 to the "Built so far" paragraph (the logic layer
   gains a star system loaded from a bundled data file — a star, two planets, a station, fixed or
   on tick-driven circular orbits — drawn through the ship's sprite pipeline above the background
   and below the ship; `--no-bodies` in instrumented builds) and add `StarSystem.swift`,
   `StarSystemList.swift`, `star-systems.json`, `BodySpritePlacement.swift` / `BodySprites.swift`
   and the argument to Key locations
-- [ ] T026 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
+- [x] T026 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
   row (quickstart checks 1, 2): all existing and new tests pass, 10 identical passes, no
   `warning:` lines, the three art-identity stages and the Release-instrumentation check pass.
   Then the final audit (constitution, Development Workflow): compare the diff against the spec's
@@ -348,7 +348,7 @@ comparable before/after evidence.
   exists; the only world bodies drawn are the bundled system's) — complete the Evidence table in
   `specs/024-star-system-model/quickstart.md` recording only observed results, and name any
   check not run as unverified. Depends on T017–T023
-- [ ] T027 Mark `.tickets/49.yaml` `status: done`. Depends on T026
+- [x] T027 Mark `.tickets/49.yaml` `status: done`. Depends on T026
 
 ---
 
