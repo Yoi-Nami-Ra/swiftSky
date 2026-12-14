@@ -50,7 +50,7 @@ public struct GameSurfaceView: View {
         // and the black macOS window background set in `MetalSurfaceView`.
         switch host.setup {
         case .success(let ready):
-            MetalSurface(device: ready.device) { layer in
+            MetalSurface(device: ready.device, screenOpen: ready.screenModel.isOpen) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
                 // offscreen surface — a bug indistinguishable from success, since both render black.

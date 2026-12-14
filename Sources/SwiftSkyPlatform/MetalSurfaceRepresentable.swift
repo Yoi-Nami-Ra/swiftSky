@@ -8,6 +8,17 @@ import AppKit
 import UIKit
 #endif
 
+/// C33 — the pure mapping (FR-014): while a screen is open, the surface is hidden from assistive
+/// technology; when the screen closes, it is not — the surface's 001 FR-009 label and traits are
+/// reachable again, exactly as `MetalSurfaceView.configureAccessibility()` set them, which this
+/// mapping never touches (the mapping is the only input to the hidden state). The per-platform
+/// spelling that applies it (`accessibilityElementsHidden` on the `UIView`,
+/// `setAccessibilityHidden` on the `NSView` — see the note in `updateNSView`) is C32's mechanism,
+/// applied below.
+func surfaceHidden(screenOpen: Bool) -> Bool {
+    screenOpen
+}
+
 /// Bridges the `CAMetalLayer`-backed view into SwiftUI.
 ///
 /// This is the whole of SwiftUI's involvement in what the user sees: create a scene, host a surface.
@@ -19,6 +30,12 @@ import UIKit
 /// signature. That is FR-014's "thinnest possible boundary" in practice.
 struct MetalSurface {
     let device: any MTLDevice
+
+    /// Whether a management screen is open over the surface (025 FR-014, contracts C32–C33): a plain
+    /// input the body re-evaluation carries, so an open or close re-runs `update…View` with the new
+    /// value and nothing else does — data publishes never re-evaluate the host (C16). The model's
+    /// `isOpen` is its only source.
+    let screenOpen: Bool
 
     /// Called once with the layer the frame loop's display link should attach to. Returns the sink the
     /// view pushes surface events and, on iOS, taps into, which the loop drains at a frame boundary
@@ -47,8 +64,14 @@ extension MetalSurface: NSViewRepresentable {
     func makeNSView(context: Context) -> MetalSurfaceView { makeSurfaceView() }
 
     func updateNSView(_ view: MetalSurfaceView, context: Context) {
-        // Nothing to update. The view owns its own geometry tracking, and SwiftUI state never drives
-        // what is drawn (FR-001, FR-012b).
+        // The only update: the surface's VoiceOver reachability swaps with the screen's open state
+        // (025 FR-014, C32). The mapping is C33; this spelling is the platform's own. C32 named
+        // `setAccessibilityElementsHidden` for macOS, but AppKit has no such method in this SDK —
+        // the compiler rejects it on `NSView` — so the representable applies the same mapping
+        // through `setAccessibilityHidden`, AppKit's own accessibility-hidden attribute, which
+        // VoiceOver treats the same way (verified in quickstart check 12). The view's own geometry
+        // tracking is untouched — SwiftUI state still never drives what is drawn (FR-001, FR-012b).
+        view.setAccessibilityHidden(surfaceHidden(screenOpen: screenOpen))
     }
 }
 
@@ -59,6 +82,7 @@ extension MetalSurface: UIViewRepresentable {
 
     func updateUIView(_ view: MetalSurfaceView, context: Context) {
         // See the macOS note above.
+        view.accessibilityElementsHidden = surfaceHidden(screenOpen: screenOpen)
     }
 }
 

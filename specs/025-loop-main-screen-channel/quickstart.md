@@ -305,3 +305,67 @@ state-level idempotence is proven headlessly by T021's closed-state leave test).
   summary carries the show's one-time burst (`allocs=6 allocframes=1 eventallocs=1 gfxallocs=1090`),
   the same class as the launch burst check 10 exempts; the steady summaries after read
   `allocs=0 eventallocs=0`.
+
+### User story 3 — T023–T025, 2026-12-14, 16:00–16:12 CET, check 12
+
+Machine, build and method as T019 above (Principle III): `./Scripts/build-instrumented.sh both`
+rebuilt from this branch after phase 5's code, both apps clean. The AX evidence was taken with a
+purpose-built probe (`/tmp/sky92-evidence/ax.swift`, compiled with `swiftc`) that walks a process's
+accessibility tree through the same AX UIElement API the Accessibility Inspector reads, printing
+every element's role, label and `AXHidden` attribute, and can `AXPress` a button; captures
+`/tmp/sky92-evidence/ch12-*.png` and `ch12-*-ax.txt`. Headless half: the T023 mapping suite passes —
+`swift test --build-system swiftbuild` **447 tests passing, 0 failed** (181 + 148 + 118; the
+phase's +4 over phase 4), `./Scripts/verify.sh` **VERIFICATION PASSED, all stages green, zero
+`warning:` lines** (run at 16:05 CET).
+
+**A deviation the contract should absorb**: C32 names `setAccessibilityElementsHidden(true)` on
+the `NSView`, but AppKit has no such method — the SDK's headers and the compiler both reject it
+(`value of type 'MetalSurfaceView' has no member 'setAccessibilityElementsHidden'`; AppKit's
+accessibility-hidden attribute is `setAccessibilityHidden`). `updateNSView` therefore applies the
+same tested mapping through `setAccessibilityHidden`, AppKit's own spelling of "hidden from
+assistive technology", which surfaces as the `AXHidden` attribute verified below. The iOS spelling
+C32 names, `accessibilityElementsHidden` on the `UIView`, exists and is used as written.
+
+**Check 12 — macOS: PASS, end to end** (instrumented Release, `--debug-docked`):
+
+- Screen open (launch 16:04): the AX tree holds the screen's labelled elements in reading order —
+  `AXHeading "Verification screen"`, the Speed row, the sixteen hold rows ("Water: 0 t" … "?:
+  0 t"), `AXStaticText "Hold capacity: 20 t"`, `AXButton "Leave"` — and the surface is
+  `AXImage "swiftSky game surface" AXHidden=true` (ch12-macos-open-ax.txt): hidden from assistive
+  technology exactly while open, its 001 FR-009 label and image role otherwise unchanged.
+- After Leave (AXPress on the Leave button — a real accessibility action, not a synthetic pointer
+  event): the screen's elements are gone from the tree and the surface reads
+  `AXImage "swiftSky game surface" AXHidden=false` (ch12-macos-closed-ax.txt): the 001 FR-009
+  description is reachable again, exactly as before the screen (FR-014, acceptance scenario 2).
+  Reproduced twice (ax-macos-open/closed.txt from the first run at 16:03, then the ch12 captures).
+- Caveat: VoiceOver's own audio run was NOT RUN (it cannot be launched from here; the recorded
+  evidence is the AX tree VoiceOver and the Accessibility Inspector both read).
+
+**Check 12 — iOS simulator (iPhone 18 Pro ACE9EC4D, iOS 27.3): PASS on the wiring, with honest
+caveats on what the simulator can prove.**
+
+- Screen open (ch12-ios-open-ax.txt, via the Xcode 27 simulator host's AX bridge — this Xcode has
+  no Simulator.app; DeviceHub hosts the device window): the screen's elements are exposed,
+  labelled and in reading order — `AXHeading "Verification screen"`, `Speed "0.0 u/s"`, the hold
+  rows, `AXButton "Leave"` — beside the surface's `AXImage "swiftSky game surface"`.
+- Caveat 1: the bridge does NOT surface UIKit's `accessibilityElementsHidden` — the raw tree keeps
+  listing the element either way, so the AX dump alone cannot prove VoiceOver non-reachability on
+  iOS. The wiring itself was proven with a temporary one-line probe (built, run, then reverted and
+  rebuilt clean; captures axprobe-ios-log.txt): `updateUIView screenOpen=false
+  elementsHidden=false` at launch, then `screenOpen=true elementsHidden=true` after the first
+  publish — the representable applies the same tested mapping on iOS, at the same update point.
+  The hiding semantics rest on Apple's documented `accessibilityElementsHidden` behaviour.
+- Caveat 2: VoiceOver itself was NOT RUN on iOS (enabling it needs Settings taps; no synthetic
+  taps on iOS — T019's standing rule), and the Leave round trip was NOT RUN on iOS for the same
+  reason; the closed state was verified by a plain launch instead (ch12-ios-closed-ax.txt: no
+  screen elements, the FR-009 surface label present). The open→Leave→closed swap is proven
+  end-to-end on macOS above, through the same shared mapping and representable.
+- Dynamic Type (`xcrun simctl ui … content_size`, no taps): with the screen open, each change
+  relayouts the screen once — the title's AXSize grows 148.4×21.1 (extra-extra-large) →
+  161.5×23.0 (extra-extra-extra-large) → 232.6×104.2 (accessibility size, wrapped)
+  (ch12-ios-dt-*-ax.txt), and at a fixed content size the AXFrame/AXSize of the title and the
+  Speed row are bit-identical 4 s apart. Caveat 3: in that window the published data was unchanged
+  (speed 0.0 u/s, ship at rest) and the channel is change-driven (C5), so no publishes fired to
+  observe "never per publish" live; that half is the C16 invariant — the host reads `isOpen` only,
+  so a data publish cannot re-evaluate it — pinned by the headless model tests (check 3) and the
+  macOS swap above. The content size was restored to extra-extra-large after the check.

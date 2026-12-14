@@ -304,19 +304,19 @@ quickstart check 12 — VoiceOver and the Accessibility Inspector on both platfo
 
 ### Implementation for User Story 3
 
-- [ ] T023 [P] [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift` (the one file
+- [x] T023 [P] [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift` (the one file
   the contract names, C32–C33): the pure mapping `surfaceHidden(screenOpen: Bool) -> Bool` — true
   while open, false while closed — plus `Tests/SwiftSkyPlatformTests/SurfaceAccessibilityTests.swift`
   covering both branches and the rule that the mapping is the only input (the surface's 001 FR-009
   label and traits never change — FR-014)
-- [ ] T024 [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift`: `MetalSurface` gains
+- [x] T024 [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift`: `MetalSurface` gains
   the model's open state as a plain input; `GameSurfaceView`'s body passes it (the body already
   re-evaluates only on an open-state change, C16); `updateUIView` sets
   `view.accessibilityElementsHidden = surfaceHidden(…)` and `updateNSView` calls
   `view.setAccessibilityElementsHidden(…)` — the platform's own spellings, applied at the
   representable level to `MetalSurfaceView`, today's accessibility element
   (MetalSurfaceView.swift:83–87) (C32, R11). Depends on T023
-- [ ] T025 [US3] On device, record quickstart check 12 in
+- [x] T025 [US3] On device, record quickstart check 12 in
   `specs/025-loop-main-screen-channel/quickstart.md`: with the screen open, VoiceOver (iOS
   simulator and macOS, or the Accessibility Inspector) reaches the screen's labelled elements and
   not the surface; after Leave, the surface's 001 FR-009 description is reachable again; a Dynamic
