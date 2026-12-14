@@ -146,3 +146,94 @@ Uncertainty: single runs per platform; the macOS mid-run `dropped=9`/`worst=29.3
 launch burst are host/sim load, not app allocations (027's and 011's standing caveats — the iOS
 launch bursts vary widely run to run), so the comparison rests on the steady `allocs=0` state,
 which held on all 58 + 18 summaries.
+
+### Phase 5 device run (T019 — checks 15–17 and 19–21), 2026-12-14, 20:40–21:05 CET
+
+**Conditions**: Apple M1 Pro, macOS 27.2.1; instrumented Release
+(`./Scripts/build-instrumented.sh both`, rebuilt after this phase's code — one mid-run fix, below);
+macOS launched `open -n … --args --debug-docked`, 1139×703-pt window, synthetic `CGEvent` clicks
+and one Escape key press (virtual key 53) on the app window; iOS on the iPhone 18 Pro simulator
+`ACE9EC4D` (iOS 27.3, `simctl install`/`launch --debug-docked`), evidence through the Device Hub's
+AX bridge (the same AX UIElement API the Accessibility Inspector reads), `simctl io screenshot`
+pixel analysis and `simctl spawn … log show`; the tap mapping re-derived this session from probe
+taps and probe-verified (027's method). Raw captures and AX dumps: `/tmp/sky53-p5/`
+(`mac-*-ax.txt`, `mac*.png`, `ios-*-ax.txt`, `ios-*.png`).
+
+**Check 15 (open, rows, wallet, hold) — PASS, both platforms.** macOS: Trade's press (AXButton
+"Open the market") opens the market over the still-open docked screen with no perceptible delay;
+the tree lists `Market`, `Credits: 1000`, `Hold: 0 / 20 tons, 20 free`, one row per commodity
+(Water 12/7, Food 30/18, Ore 34/22, Metals 80/55, Machinery 130/95, Electronics 210/160) — each
+row: name, `Buy price: N cr`, `Sell price: N cr`, `Held: 0 tons`, an `Amount` stepper
+(Increment/Decrement buttons), `Buy` and `Sell` — and `Back` last; the surface `AXImage
+"swiftSky game surface"` **AXHidden=true** while any screen is open, the docked screen's elements
+still in the tree beneath. iOS: the same open logs `market open`, and the bridge lists the same
+full labelled market (all six rows, both prices by wording, per-row steppers with
+`id=Increment/Decrement`, Back). Raw: `mac-open-ax.txt`/`mac3-open.png`, `ios-open-ax.txt`,
+`ios-market-full-ax.txt`.
+
+**Check 16 (buy 3 t of ore; wallet and row update) — PASS on macOS; PASS with one recorded
+deviation on iOS.** macOS: three presses on the ore row's amount increment then Buy → within the
+next publish the tree reads `Credits: 898` (−102 = 3 × 34), ore `Held: 3 tons`, `Hold: 3 / 20
+tons, 17 free`, and the persisted log shows `market open` then `trade buy ore 3 accepted`
+(20:41:03.966). iOS: a control-driven accepted buy proven end-to-end on the water row — one real
+tap on the row's amount increment (mapping probe-verified), then Buy → `trade buy water 1
+accepted` (20:58:44.747), the published tree updating within ~1 s to `Credits: 988` and `Hold: 1 /
+20 tons, 19 free`. **Deviation, honestly recorded**: the ore-3-t case itself was not reachable on
+iOS — the app renders landscape-only (view 852×393) and the ore row sits below the fold; reaching
+it needs a synthetic scroll, and this session measured that after a synthetic drag the harness's
+subsequent synthetic taps no longer reach the app (taps verified dead after the drag and alive
+before it — the same class of harness limitation 027 recorded for the Split View leg). The exact
+ore-3-t buy is macOS-only evidence; the water-1-t buy proves the same path on iOS: stepper tap →
+trade intent → accepted line → wallet and hold in the next publish.
+
+**Check 17 (each rejection shows its named message, nothing changes) — PASS on macOS; NOT RUN on
+iOS.** macOS: buy 18 t of water into 17 free → `Not enough hold space.`
+(`trade buy water 18 rejected notEnoughHoldSpace`); sell 18 t of water with 0 held → `Not enough
+cargo held.` (`trade sell water 18 rejected notEnoughCargoHeld`); buy 12 t of metals (960 cr)
+against 898 credits → `Not enough credits.` (`trade buy metals 12 rejected notEnoughCredits`) —
+after each, `Credits: 898` and `Hold: 3 / 20 tons, 17 free` unchanged and the message present in
+the AX tree. iOS: not run (the same reachability limitation as check 16's deviation — the
+rejections need the same row controls; the publishing path is identical and headless-tested
+(`ScreenSnapshotMarketTests` C3, `MarketTextTests` C13); recorded as unverified on iOS, never as
+passing).
+
+**Check 19 (VoiceOver reads labelled rows, prices by wording, announced rejection, surface
+unreachable) — PASS on macOS with 027's standing caveats; iOS half PASS with the same caveats.**
+macOS: every row, price, amount control and action is a labelled AX element in the layout's
+visual order (frames y-ascending: title → credits → hold → per row: name → buy price → sell
+price → held → Amount stepper → Buy → Sell; Back last); the two prices read differently by
+wording (`Buy price: 34 cr` vs `Sell price: 22 cr`) — no colour state exists at all; the rejection
+message is a real `AXStaticText` in the tree (announced through the receipt's
+`@AccessibilityFocusState` focus — VoiceOver's own audio cannot be launched from this harness,
+p3's standing caveat 3); the surface beneath is `AXHidden=true` and unreachable (taps on the
+open screens produce no `order` lines — the layer is the input isolation). iOS: the bridge lists
+the same labelled elements in reading order; the iOS bridge still does not surface the hidden
+flag (p3's standing caveat 2) — the surface's non-reachability on iOS rests on the same tested
+mapping macOS proves, plus the isolation (verified again: taps on the open screens produce no
+`order` lines).
+
+**Check 20 (Dynamic Type at the largest size; window shapes) — PASS with caveats.** iOS:
+`simctl ui content_size accessibility-extra-extra-extra-large` with the market open re-fits the
+layout once — the bridge still lists all six rows fully labelled (24 `Buy price` texts = 6 rows ×
+price text + Buy button), line frames grown to 52.6-pt height, the rows wrap and scroll with
+nothing clipped and no label lost; content size restored to `extra-extra-large` after. Raw:
+`ios-ax5-ax.txt`, `ios-ax5.png`, `ios-ax5-device.png`. macOS: the market at the app's minimum
+window 640×392 keeps all six rows present and usable (the ScrollView wraps; 6 `Buy price` elements
+in the tree) — raw `mac3-narrow-ax.txt`, `mac3-narrow.png`; the system text size has no
+harness-settable key on macOS (027's standing caveat), so the largest-size evidence is the iOS
+leg plus the platform text styles by construction. **The iPad Split View ⅓ leg: not attempted
+this session** — 027's harness recorded it attempted and unverified through the same Device Hub
+limitation; recorded here as unverified, never as passing.
+
+**Check 21 (Escape/Back closes to the docked screen without undocking) — PASS on both platforms,
+after the device check found and fixed a real bug.** The first Escape run (pre-fix build)
+applied **Leave** — `screen leave applied`, the ship undocked: while the market covered the
+docked screen both screens' buttons carried the Escape shortcut and SwiftUI resolved the press
+to the covered Leave — a C10 violation caught by the check. Fixed in `DockedScreen`: Leave's
+Escape shortcut now applies only while the published market flag says the market is closed, so
+the market's own Back owns the key while it is up (contracts/market-screen.md C10); rebuilt and
+re-run: Escape on macOS logs `market close`, the tree returns to `Docked at Cradle` with Trade
+and Leave, the surface stays `AXHidden=true` (the ship still docked), and the market reopens from
+Trade afterwards. iOS: Back's press logs `market close` (21:01:11.090) with the bridge listing
+`Docked at Cradle` again — no `screen leave applied`. Raw: `mac-escape-closed-ax.txt` (the bug),
+`mac3-escape-ax.txt` (the fix), `mac2-*` (the intermediate pre-fix re-run).

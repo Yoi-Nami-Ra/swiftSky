@@ -193,6 +193,186 @@
         }
       }
     },
+    "market.amount" : {
+      "comment" : "Label of a market row's whole-ton amount control.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "market.back" : {
+      "comment" : "Button that closes the market screen back to the docked screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "market.buy" : {
+      "comment" : "Button that posts one buy of the row's commodity and amount.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy"
+          }
+        }
+      }
+    },
+    "market.buyPrice" : {
+      "comment" : "The station's buy price — what the player pays per ton. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy price: %d cr"
+          }
+        }
+      }
+    },
+    "market.credits" : {
+      "comment" : "The wallet. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits: %d"
+          }
+        }
+      }
+    },
+    "market.hold" : {
+      "comment" : "The hold's used, capacity and free tons. %1$d used, %2$d capacity, %3$d free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold: %1$d / %2$d tons, %3$d free"
+          }
+        }
+      }
+    },
+    "market.rejection.generic" : {
+      "comment" : "Rejection message for a reason the controls cannot produce; a safety wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trade rejected."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughCargoHeld" : {
+      "comment" : "Rejection message: a sell of more tons than the hold holds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough cargo held."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughCredits" : {
+      "comment" : "Rejection message: a buy costing more than the wallet holds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough credits."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughHoldSpace" : {
+      "comment" : "Rejection message: a buy of more tons than the hold's free space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough hold space."
+          }
+        }
+      }
+    },
+    "market.rejection.notDocked" : {
+      "comment" : "Rejection message: a trade while not docked at a station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not docked at a station."
+          }
+        }
+      }
+    },
+    "market.sell" : {
+      "comment" : "Button that posts one sell of the row's commodity and amount.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell"
+          }
+        }
+      }
+    },
+    "market.sellPrice" : {
+      "comment" : "The station's sell price — what the station pays per ton. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell price: %d cr"
+          }
+        }
+      }
+    },
+    "market.title" : {
+      "comment" : "Title of the market screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market"
+          }
+        }
+      }
+    },
+    "market.tonsHeld" : {
+      "comment" : "Tons held of the row's commodity. %d is whole tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held: %d tons"
+          }
+        }
+      }
+    },
     "menu.close" : {
       "comment" : "macOS menu item that closes the key window.",
       "extractionState" : "manual",

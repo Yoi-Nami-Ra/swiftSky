@@ -135,7 +135,14 @@ struct DockedScreen: View {
                 // word; the last element in the layout's reading order.
                 .accessibilityLabel(UserFacingText.dockedLeaveAccessibilityLabel)
                 #if os(macOS)
-                    .keyboardShortcut(.escape, modifiers: [])
+                    // Escape activates Leave only while the market screen is closed (028
+                    // contracts/market-screen.md C10): while the market covers this screen —
+                    // still open beneath it — the market's own Back control owns the Escape
+                    // key, and the same key press can never undock the ship from behind the
+                    // market. The published market flag drives the shortcut's presence, so
+                    // the open state the model carries (M1's rule) is its only source — no
+                    // local copy of the market's state exists here.
+                    .modifier(EscapeShortcut(active: !model.marketOpen))
                 #endif
             }
             .padding(24)
@@ -185,3 +192,25 @@ struct DockedScreen: View {
         kind == .station
     }
 }
+
+#if os(macOS)
+/// The Escape shortcut, applied only while `active` — the docked screen's Leave owns the
+/// platform's dismissal key exactly while no other screen covers it (028 contracts/market-
+/// screen.md C10): while the market is open over this screen, its Back control carries the
+/// Escape shortcut instead, so a key press can never reach the covered screen's undock. A
+/// `ViewModifier` because a keyboard shortcut cannot be "absent" through a parameter — the
+/// modifier applies it or passes the view through, and the view rebuilds when the model's
+/// published market flag changes (025 FR-007's per-field rule).
+private struct EscapeShortcut: ViewModifier {
+    /// Whether this control is the window's Escape target.
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.keyboardShortcut(.escape, modifiers: [])
+        } else {
+            content
+        }
+    }
+}
+#endif

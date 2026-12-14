@@ -71,7 +71,15 @@ struct ScreenChannel {
         let snapshot = candidate()
         if let last = lastPublished, last == snapshot { return nil }  // C4, FR-003.
 
-        if snapshot.isDocked != lastPublished?.isDocked {
+        // An open-state change publishes on the frame that applies it, ahead of the cadence (C6,
+        // FR-005) — the docked screen's flag and, since 028, the market screen's own
+        // (contracts/market-screen.md C1): the market's open and close are what show and remove
+        // that screen, so they never wait for the data cadence. User- or simulation-caused, never
+        // idle, and it needs no timestamp, so a transition applied on a frame that never read the
+        // clock still publishes.
+        if snapshot.isDocked != lastPublished?.isDocked
+            || snapshot.marketOpen != lastPublished?.marketOpen
+        {
             return publish(snapshot, timestamp: timestamp)  // C6, FR-005.
         }
         // A data-only change: cadenced (C7, FR-004). No timestamp on this frame — no cadence tick.

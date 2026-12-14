@@ -590,9 +590,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private func publishScreenSnapshot() {
         guard let snapshot = screenChannel.decide(
             // The screen's open state is the docked state (027): visible exactly while the state
-            // names a body (contracts/snapshot-and-model.md S1–S2).
+            // names a body (contracts/snapshot-and-model.md S1–S2). The candidate carries the
+            // market's fields too (028 market-screen.md C1–C4), resolved against the loaded market
+            // beside the loaded system — the same immutable values the drain's applies use; the
+            // snapshot builds its market rows only while the state's market-open flag is set, so
+            // the closed frame's candidate costs what it did before the feature (C4).
             stateOpen: state.docked != nil,
-            candidate: { ScreenSnapshot(state: state, system: launchSystem) },
+            candidate: { ScreenSnapshot(state: state, system: launchSystem, market: marketData ?? .empty) },
             timestamp: frameTimestamp
         ) else { return }
         let sequence = screenChannel.sequence

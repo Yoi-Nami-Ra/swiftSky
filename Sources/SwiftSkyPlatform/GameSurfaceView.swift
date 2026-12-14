@@ -50,7 +50,10 @@ public struct GameSurfaceView: View {
         // and the black macOS window background set in `MetalSurfaceView`.
         switch host.setup {
         case .success(let ready):
-            MetalSurface(device: ready.device, screenOpen: ready.screenModel.isDocked) { layer in
+            MetalSurface(
+                device: ready.device,
+                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen
+            ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
                 // offscreen surface — a bug indistinguishable from success, since both render black.
@@ -73,6 +76,26 @@ public struct GameSurfaceView: View {
             .overlay {
                 if ready.screenModel.isDocked {
                     DockedScreen(
+                        model: ready.screenModel,
+                        poster: { [host] event in host.post(event) }
+                    )
+                }
+            }
+            // The market screen over the docked screen (028 FR-012, contracts/market-screen.md
+            // C6, C10, C11; 027's overlay pattern): a second plain conditional layer, above the
+            // docked screen's, shown exactly while the model's published `marketOpen` says so —
+            // and nothing else shows, hides or dismisses it. The docked screen beneath stays in
+            // the hierarchy the whole time (its own flag untouched), so the market's Back returns
+            // to it; an undock clears both flags in the state, the one publish closes both, and
+            // no screen outlives its docking (C11). The same body re-evaluation carries the
+            // surface's hidden flag above — the market's open state joined the `screenOpen`
+            // argument, so the surface beneath stays hidden from VoiceOver while any screen is
+            // open, driven by the same open-state fields (025 FR-014's rule, unchanged); and
+            // this layer is the input isolation above it (027 C9): the surface's recognizers
+            // receive nothing while it exists.
+            .overlay {
+                if ready.screenModel.marketOpen {
+                    MarketScreen(
                         model: ready.screenModel,
                         poster: { [host] event in host.post(event) }
                     )
@@ -289,17 +312,36 @@ public struct GameSurfaceView: View {
                     .error("station market unavailable: \(String(describing: error), privacy: .public)")
             }
 
+            // The commodity list, loaded once in every build (028 contracts/market-screen.md C12,
+            // seam T002(b)): the market is the mechanism, not a debug aid, and the screen model
+            // holds the list for the market screen's row names — so the load sits beside the star
+            // system and the market, deliberately outside the instrumentation conditional
+            // (unlike the overlay-only *names* below, which now read from this same value). A
+            // failure is a content bug surfaced by one log line, the commodity precedent's exact
+            // shape: the model gets `nil`, so the market screen has no row names — and the market
+            // data cannot have loaded without the list either (its loader validates against it),
+            // so Trade opens nothing and the degradation is total, never half-priced (C3).
+            var commodityList: CommodityList?
+            do {
+                commodityList = try CommodityList.load()
+            } catch {
+                Logger(subsystem: "com.swiftsky.app", category: "frame")
+                    .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
+            }
+
             // The screen model (025 FR-007, contract C11, research R6): created once here, beside
             // every other one-time device-shaped object, and carried on `Setup` to both the loop
-            // (the publish hop's landing) and the screens. Created undocked in every build (C15): the
-            // single exception is quiet mode's initially-docked creation, which matches the same
-            // initial condition `--debug-docked-quiet` gives the simulation (R10) — instrumented
-            // builds only, like the argument that triggers it (FR-012).
+            // (the publish hop's landing) and the screens. Created undocked with a closed market
+            // in every build (C15): the single exception is quiet mode's initially-docked creation,
+            // which matches the same initial condition `--debug-docked-quiet` gives the simulation
+            // (R10) — instrumented builds only, like the argument that triggers it (FR-012). The
+            // commodity list rides in at construction (028 C12): immutable, main-thread, the one
+            // place the market screen's row names resolve from.
             #if SWIFTSKY_INSTRUMENTATION
             let dockedOption = DebugDockedOption(arguments: ProcessInfo.processInfo.arguments)
-            let screenModel = ScreenModel(initiallyDocked: dockedOption.quiet)
+            let screenModel = ScreenModel(initiallyDocked: dockedOption.quiet, commodities: commodityList)
             #else
-            let screenModel = ScreenModel()
+            let screenModel = ScreenModel(commodities: commodityList)
             #endif
 
             #if SWIFTSKY_INSTRUMENTATION
@@ -307,22 +349,15 @@ public struct GameSurfaceView: View {
             let debugMode = DebugTextMode(arguments: arguments)
             renderer.debugTextPattern = debugMode.pattern
             renderer.debugOverlay = debugMode.overlay
-            // The commodity names, loaded once for the instrumented consumers (025 R9, contract
-            // C28): the overlay's cargo lines, keyed by slot index. (025's verification screen —
-            // the list's second consumer — is retired with 027's docked screen, which shows no
-            // hold; the hold returns as specs/028's market data.) A missing or bad
-            // commodities.json is logged once, here, and the overlay shows `?` for names; a
-            // missing resource bundle stops the process in `Bundle.module` (022 research R5).
-            var commodityNames: [String] = []
-            var commodityIDs: [String] = []
-            do {
-                let list = try CommodityList.load()
-                commodityNames = list.commodities.map(\.name)
-                commodityIDs = list.commodities.map(\.id)
-            } catch {
-                Logger(subsystem: "com.swiftsky.app", category: "frame")
-                    .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
-            }
+            // The commodity names and ids, derived from the list loaded above (025 R9, contract
+            // C28; 028 trade.md C16): the overlay's cargo lines, keyed by slot index, and the
+            // trade log lines' commodity field, keyed by list index. (025's verification screen —
+            // the names' second consumer — is retired with 027's docked screen; the hold returns
+            // as the market screen's data, which reads the list from the model, not from here.)
+            // A missing or bad commodities.json is logged once at the load above; the overlay and
+            // the log lines then show `?` / the honest index, as a missing list always did.
+            let commodityNames: [String] = commodityList?.commodities.map(\.name) ?? []
+            let commodityIDs: [String] = commodityList?.commodities.map(\.id) ?? []
             if debugMode == .overlay {
                 // The body names reach the overlay the way the commodity names do (026 contract
                 // C17): loaded once here on the launch path, encoded once at construction. The

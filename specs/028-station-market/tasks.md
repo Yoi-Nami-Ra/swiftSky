@@ -222,7 +222,7 @@ VoiceOver and platform behaviour, recorded in quickstart.md.
 
 ### Tests for User Story 4
 
-- [ ] T014 [P] [US4] Add the market fields to 025's landed snapshot and screen model (research
+- [x] T014 [P] [US4] Add the market fields to 025's landed snapshot and screen model (research
   R9; market-screen.md C1–C5; **use T002(b)'s types and files**): `marketOpen` (open-state field,
   publishes on the applying frame, 025 FR-005), `credits`, `tradeReceipt` and
   `marketPrices` (`InlineArray<16, {buy, sell}>`, data fields under the 1 Hz cadence, 025 FR-004),
@@ -233,12 +233,12 @@ VoiceOver and platform behaviour, recorded in quickstart.md.
   of each new field (quickstart check 12); a repeated identical rejection still publishes — the seq
   rule (market-screen.md C3); rows built only while open (C4); building and comparing the
   snapshot allocates nothing (025 FR-002)
-- [ ] T015 [P] [US4] Create `Tests/SwiftSkySimulationTests/MarketStateTests.swift` (trade.md
+- [x] T015 [P] [US4] Create `Tests/SwiftSkySimulationTests/MarketStateTests.swift` (trade.md
   C11–C13; quickstart check 10): `openMarket` while docked at a station → true and open; while
   docked at a planet, at a station without a table, or undocked → false, no change (C11 — the
   spec's planet edge case); `closeMarket` closes, and closing while closed changes nothing;
   026's undock clears the flag (C12); open-while-open and close-while-closed are no-ops
-- [ ] T016 [P] [US4] Add the market's strings to
+- [x] T016 [P] [US4] Add the market's strings to
   `Sources/SwiftSkyPlatform/UserFacingText.swift` and
   `Sources/SwiftSkyPlatform/Resources/Localizable.xcstrings` (market-screen.md C12, C13; the
   existing member pattern, no `defaultValue`, English only): `market.title`, `market.credits`,
@@ -251,7 +251,7 @@ VoiceOver and platform behaviour, recorded in quickstart.md.
 
 ### Implementation for User Story 4
 
-- [ ] T017 [US4] Create `Sources/SwiftSkyPlatform/Screens/MarketScreen.swift` (research R11;
+- [x] T017 [US4] Create `Sources/SwiftSkyPlatform/Screens/MarketScreen.swift` (research R11;
   market-screen.md C6–C11; 027's landed screen as the pattern): an opaque full-scene management
   screen whose visibility is a pure function of the model's `marketOpen` property; a title, the
   wallet, the hold's used and free tons, and one row per commodity — name (from the model's
@@ -262,11 +262,11 @@ VoiceOver and platform behaviour, recorded in quickstart.md.
   (FR-015, C7); the two prices told apart by wording, never colour (FR-013); a Back control
   posting `closeMarketRequested`, with Escape activating Back on macOS and never Leave (C10);
   fixed-width digits on every numeric text (C9, 025 FR-004). Depends on T014, T016
-- [ ] T018 [US4] Wire the screen into the platform's surface host beside 027's docked screen
+- [x] T018 [US4] Wire the screen into the platform's surface host beside 027's docked screen
   (T002's seam): shown only from the model's `marketOpen`, covering the docked screen beneath it
   (still open — Back returns to it); the surface hidden from VoiceOver while any screen is open
   stays 025's existing rule, driven by the same open-state fields. Depends on T017
-- [ ] T019 [US4] On device, on both platforms, run quickstart checks 15–17 and 19–21 and record
+- [x] T019 [US4] On device, on both platforms, run quickstart checks 15–17 and 19–21 and record
   the evidence in `specs/028-station-market/quickstart.md`: launch the instrumented build with
   `--debug-docked` (027 FR-011's argument), open Trade — the market shows every commodity with
   both prices and tons held, wallet 1,000, hold 0 / 20 t; buy 3 t of ore — wallet and row update
