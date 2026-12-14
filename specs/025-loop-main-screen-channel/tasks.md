@@ -258,7 +258,7 @@ the close follows it, `eventallocs=` covers its frame.
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: the drain's `screenLeaveRequested`
+- [x] T020 [US2] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: the drain's `screenLeaveRequested`
   handler landed with the case in T005 (`state.closeScreen()`, C23, FR-009 — kept there so the
   switch stays exhaustive from Phase 2 on); here, under `#if SWIFTSKY_INSTRUMENTATION`, note the
   applied intent in the drain and write one `screen leave applied` line in
@@ -271,12 +271,12 @@ the close follows it, `eventallocs=` covers its frame.
 
 ### Tests for User Story 2
 
-- [ ] T021 [P] [US2] Extend `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` with the
+- [x] T021 [P] [US2] Extend `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` with the
   leave-application boundaries (C18, check 4): a leave applied to an open state — the whole state's
   bits before and after differ only in the screen-state bit, the ship, order, autopilot and hold
   bit-identical (FR-009's "nothing else"); a leave applied to a closed state — every bit identical
   (idempotence at the boundary). These pin the mapping the drain calls (C23)
-- [ ] T022 [US2] On device, record quickstart checks 7–8 in
+- [x] T022 [US2] On device, record quickstart checks 7–8 in
   `specs/025-loop-main-screen-channel/quickstart.md`: with `--debug-docked`, press Leave — the
   screen closes and the log shows `screen leave applied` exactly once, the covering frame summary
   reporting it under `eventallocs=` (check 7, SC-002, FR-010); double-press Leave rapidly and order

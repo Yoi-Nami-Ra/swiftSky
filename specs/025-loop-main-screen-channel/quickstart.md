@@ -238,3 +238,70 @@ the ticket's lead platform, macOS, per the plan).
 - The hold rows read "0 t" in every capture; "rows never re-render" is likewise not directly
   observable from captures — it is check 3's per-field apply test (C13), which proves a
   speed-only publish writes no hold field.
+
+### User story 2 — T020–T022, 2026-12-14, 15:54–15:58 CET, checks 7–8
+
+Machine, build and method as T019 above (Principle III): `./Scripts/build-instrumented.sh both`
+rebuilt from this branch after phase 4's code, both apps clean; synthetic CGEvent clicks (down+up
+1 ms apart, several points a few ms apart), `screencapture` + Vision OCR, and
+`/usr/bin/log show --start … --style compact --predicate 'subsystem == "com.swiftsky.app" AND
+category == "frame"'`. Captures: `/tmp/sky92-evidence/leave-01…13*.png`, `ios-docked-phase4b.png`.
+Headless half: the two T021 leave-boundary tests pass — `swift test --build-system swiftbuild`
+**443 tests passing, 0 failed** (181 + 148 + 114; the phase's +2 over phase 3).
+
+**Check 7 — leave reaches the simulation: PASS on macOS** (the iOS press is NOT RUN — T019's
+standing caveat: this Xcode install has no Simulator.app, so no synthetic taps; the instrumented
+iOS binary carries the line — `strings` finds `screen leave applied`, plain Release finds nothing,
+FR-012 — and the screen shows on the new build, OCR reading "Verification screen" and "Speed"; the
+Leave control sits below the small capture's OCR-visible area, as in T019's iOS capture).
+
+- `--debug-docked` launch, screen up (OCR: the title, the speed row, the hold rows, "Leave").
+  One click on Leave: the log shows exactly one `screen leave applied` (15:54:12.590); the frame
+  summary covering it (15:54:13.231, frames=11757) reports `eventallocs=1` — the leave frame is an
+  event frame (C26); the capture 1.3 s later OCRs none of the screen's strings.
+- The close follows the line, never precedes it: structurally, `writePendingLogLines()` runs before
+  the publish check in the same callback, and the screen closes only through the publish (C24); as
+  observed, the line at 12.590 precedes the closed capture (~13.9).
+- "Pressing Leave again with the screen closed logs nothing" cannot be a physical press — the
+  button is gone once the screen closed (measured: within ~17 ms of the applied leave). Its proof
+  is the 4 ms double press below: the second leave applies to an already-closed state and writes
+  no line.
+- Observed caveat: the covering summary carried `mainworst=100.16ms mainover=2` — the click's own
+  one-time main-thread teardown of the SwiftUI screen (user interaction, once per leave); the
+  steady-state main-thread figures are check 10's, compared against the baseline there.
+- Failed attempt recorded: a leave-and-move double post 3 ms apart applied the leave but the surface
+  click did not land (no order line); 6 ms worked (below). Not evidence, a calibration note.
+
+**Check 8 — idempotence and racing: PASS on macOS** (iOS NOT RUN, same reason as check 7; the
+state-level idempotence is proven headlessly by T021's closed-state leave test).
+
+- True double press — two clicks 4 ms apart, both on the still-open button: exactly one
+  `screen leave applied` (15:54:58.548), no second line — the second leave applied to a closed
+  state changes nothing and logs nothing (FR-009, C23) — the covering summary reports
+  `eventallocs=1`, the screen closed once, and the steady summaries after read `allocs=0`.
+  A 20 ms variant instead landed the second press on the already-cleared surface, turning it into
+  a move order: one leave line, one order line, screen closed once — also no stuck state.
+- A move ordered while a leave is in flight — click Leave, then the surface 6 ms later:
+  `screen leave applied` at 15:55:48.615, `order view=(210, 391) world=(-359.5, −39.5) …
+  arrives=yes` at 48.623 — the order posted while the leave's publish was still in flight, applied
+  at the next boundary, and the ship flew to exactly its predicted end: `arrived
+  world=(−359.401421, −39.482255) ticks=471` (15:55:53.761), matching the order line's prediction.
+  The covering summary reports `eventallocs=2` (both event frames). The leave touched nothing
+  else (FR-009) — pinned bit-for-bit by T021 headlessly. Caveat: "the order overlay still draws"
+  is not OCR-verifiable (the planned path is a drawn line, not text); the flight and the exact
+  arrival are the recorded proof.
+- Hidden window, no leave — hide (`System Events set visible … to false`) with the screen open:
+  frame summaries stop (one at the pause, then a 7-second gap — no frames ran hidden, nothing
+  published). Show: the screen is unchanged on return — OCR reads the title, the hold rows and
+  "Leave" (`leave-12…front.png`). The first capture after show caught the Vibe window because
+  unhide does not force frontmost; frontmosted and recaptured, the unchanged screen is the
+  recapture.
+- A leave posted while hidden — AXPress on the verification screen's Leave button via System
+  Events (`click button 1 of group 1 of group 1 of window 1`) with the app hidden: the paused
+  loop's 0.1 s-turn drain applies it — `screen leave applied` at 15:57:10.361 with no frame
+  summaries in the window (012 R13's paused drain) — and the screen stays up while hidden (the
+  paused loop does not publish). On show, the first resumed frame publishes the closed state and
+  the screen is gone (`leave-13`, 0 screen strings). Observed caveat: the resumed-first-frame
+  summary carries the show's one-time burst (`allocs=6 allocframes=1 eventallocs=1 gfxallocs=1090`),
+  the same class as the launch burst check 10 exempts; the steady summaries after read
+  `allocs=0 eventallocs=0`.

@@ -67,4 +67,48 @@ struct ScreenStateTests {
         #expect(!state.screenOpen)
         #expect(bits(state) == before)
     }
+
+    // MARK: - The leave-application boundaries (C23, check 4)
+    //
+    // These pin the state-level boundary the frame loop's `screenLeaveRequested` case relies on: the
+    // drain calls `closeScreen()` and nothing else (C23), so these transitions are exactly what an
+    // applied leave does to the state. The hold is compared directly — `bits(_ ship:)` predates the
+    // hold field (022) — and `CargoHold`'s `==` compares capacity, count and every slot.
+
+    @Test("A leave applied to an open state changes only the screen bit; ship, order, autopilot and hold are untouched")
+    func leaveAppliedToOpenState() {
+        // A loaded hold and a live order, so "touches nothing else" has something to touch.
+        var ship = Ship()
+        ship.hold.add(5, of: 0)
+        ship.hold.add(2, of: 3)
+        var state = SimulationState(tickCount: 40, ship: ship, screenOpen: true)
+        state.setOrder(to: Vector2(x: -250, y: 180))
+        let holdBefore = state.ship.hold
+        let before = bits(state)
+        #expect(before.last == 1)
+        state.closeScreen()
+        let after = bits(state)
+        #expect(!state.screenOpen)
+        // The whole state's bits differ only in the screen-state bit, the last one.
+        #expect(after.count == before.count)
+        #expect(after.dropLast() == before.dropLast())
+        #expect(after.last == 0)
+        // The ship, its order, its autopilot and its hold are bit-identical (FR-009's "nothing else").
+        #expect(state.ship.hold == holdBefore)
+        #expect(state.ship.hold.used == 7)
+        #expect(state.autopilot.phase != nil)
+    }
+
+    @Test("A leave applied to a closed state is bit-identical, hold included (idempotence at the boundary)")
+    func leaveAppliedToClosedState() {
+        var ship = Ship()
+        ship.hold.add(3, of: 1)
+        var state = SimulationState(tickCount: 9, ship: ship, screenOpen: false)
+        state.setOrder(to: Vector2(x: 500, y: 500))
+        let before = bits(state)
+        state.closeScreen()
+        #expect(!state.screenOpen)
+        #expect(bits(state) == before)
+        #expect(state.ship.hold == ship.hold)
+    }
 }

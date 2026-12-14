@@ -274,6 +274,16 @@ struct Instrumentation {
         )
     }
 
+    /// Logs one applied screen leave intent (025 FR-010, contract C25): `screen leave applied`, the
+    /// line the frame loop's drain notes when a leave closes the screen and writes here after the
+    /// counted stretch — like `recordOrder`, so the allocations of writing it are not counted as the
+    /// event's (011 FR-004, 011 FR-006). A closed-state leave never reaches here (FR-009, check 7).
+    /// The line carries no data (research R8): the message is a constant, so `Logger` builds no
+    /// `String` here.
+    func recordScreenLeaveApplied() {
+        Self.log.notice("screen leave applied")
+    }
+
     #else
 
     // Release: every member is an empty inlinable no-op, so the optimiser leaves nothing behind for

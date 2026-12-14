@@ -129,6 +129,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         lines.reserveCapacity(8)
         return lines
     }()
+
+    /// Whether a step-1 drain applied a screen leave that closed the screen (025 FR-010, contract C25,
+    /// research R8): noted in the drain, written by `writePendingLogLines()` after the counted stretch,
+    /// like the order lines — writing a log line allocates, and inside the stretch it was counted
+    /// against the frame (011 FR-006). A plain flag rather than an `OrderLogLine`-sized struct because
+    /// the line carries no data. Set only when the leave actually closed the screen: one applied to an
+    /// already-closed state changes nothing and logs nothing (FR-009, quickstart check 7's second
+    /// half). A plain `Bool`, so holding it allocates nothing.
+    private var pendingScreenLeave = false
     #endif
 
     // MARK: - Cross-thread
@@ -374,7 +383,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .screenLeaveRequested:
                 // The leave intent's state effect, a logic-layer transition applied at the boundary
-                // (025 FR-009, contract C23). Nothing posts the case until T016's Leave control.
+                // (025 FR-009, contract C23). The frame that applies it publishes the closed state
+                // through the publish check below (contract C24) — the round trip closes the screen,
+                // never the button.
+                #if SWIFTSKY_INSTRUMENTATION
+                // Noted for the log line, written after the counted stretch (contract C25, R8). Only a
+                // leave that actually closed the screen notes one: a leave applied to an already-closed
+                // state changes nothing and logs nothing (FR-009, quickstart check 7).
+                if state.screenOpen { pendingScreenLeave = true }
+                #endif
                 state.closeScreen()
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -385,15 +402,21 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
 
     #if SWIFTSKY_INSTRUMENTATION
-    /// Writes the order and arrival lines noted inside a counted stretch, in the order they happened:
-    /// orders (step 1), then the arrival (step 4a). Called once the stretch has closed, and after the
-    /// paused loop's own event drain.
+    /// Writes the order, leave and arrival lines noted inside a counted stretch, after it has closed:
+    /// orders (step 1), then a leave the same drain applied (step 1, its own line — grouped after the
+    /// orders rather than interleaved, since the leave line carries no data to order by), then the
+    /// arrival (step 4a). Called once the stretch has closed, and after the paused loop's own event
+    /// drain.
     private func writePendingLogLines() {
         if !pendingOrderLines.isEmpty {
             for line in pendingOrderLines {
                 instrumentation.recordOrder(line)
             }
             pendingOrderLines.removeAll(keepingCapacity: true)
+        }
+        if pendingScreenLeave {
+            pendingScreenLeave = false
+            instrumentation.recordScreenLeaveApplied()
         }
         if let arrival = pendingArrival {
             pendingArrival = nil
