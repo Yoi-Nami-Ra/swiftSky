@@ -95,3 +95,39 @@ Record results below as checks are run.
 | 12–15 | *pending* | |
 | 16 | *pending* | |
 | 17 | *pending* | |
+
+## Notes
+
+### Baseline (T001 — green branch and check 16's before-figures)
+
+**Check 1's baseline** — `./Scripts/verify.sh` run on the branch before any change (HEAD `3cbc818`,
+2026-12-14): **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary
+`swift build`, the headless `swift test` with its metal-device guard, both app targets, the
+instrumented/plain Release split), **zero `warning:` lines**, and the Release-instrumentation check
+passed (the instrumented macOS build carries the frame summaries, plain Release carries none — 001
+check 27). The headless suite: **502 tests passed, 0 failed** (215 + 159 + 128 across the three test
+targets), including the siblings' 024/025/026 suites. Raw run log: `/tmp/sky51-t001-verify.log`.
+
+**Check 16's before-figures — the closed-screen idle, condition (a)** (SC-003's comparable
+conditions, R9's method, 011 check 25: instrumented Release, frame summaries read from the unified
+log, same machine and build mode the after-run (T024) must repeat):
+
+- **macOS** 27.2.1, Apple M1 Pro, `./Scripts/build-instrumented.sh` + `open -n`, 1139×703-pt window
+  at 2×, **no launch arguments, no input**, 45 s idle — 45 frame summaries, 41 steady after the
+  launch window: `allocs=0 allocframes=0 eventallocs=0` on **every** steady frame; steady mean
+  0.218–0.252 ms; worst frame 6.62 ms (budget 8.333); steady `mainworst=0.000000 ms` on all but two
+  summaries (2.763 / 0.272 ms host-load outliers); the first summary alone carries the one-time
+  first-layout burst (`mainworst=28.542 ms mainover=2`); `dropped=0 skipped=0` throughout.
+- **iOS** iPhone 18 Pro simulator (iOS 27.3, `simctl install`/`launch`), **no launch arguments, no
+  input**, 30 s idle — 15 frame summaries: `allocs=0 allocframes=0 eventallocs=0` on every steady
+  frame; steady mean 0.214–0.225 ms; worst frame 12.17 ms (budget 16.667); `mainworst=0.000000 ms`
+  on every summary after the launch window (the launch summary's `allocs=31 allocframes=4
+  eventallocs=4540 mainworst=11.812 ms` is the first-layout burst; one 4.640 ms outlier at summary
+  3); `dropped=0 skipped=0` throughout.
+- Raw logs: `/tmp/sky51-p1/mac-closed.log`, `/tmp/sky51-p1/ios-closed.log` (captured via
+  `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` on macOS and
+  `simctl spawn … log show --start/--end` on iOS, 008's predicate, 026's method).
+- Uncertainty (Principle III): single runs per platform; the two sub-budget `mainworst` outliers
+  (2.763 ms macOS, 4.640 ms iOS) are host-load blips, not app work — both platforms' steady state
+  sits at SKY-91's 0.0 ms static-screen figure, which is the budget the docked-screen after-runs
+  (T024, conditions (b)/(c)) must match, not exceed.

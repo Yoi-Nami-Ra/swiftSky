@@ -49,12 +49,12 @@ story can be implemented and validated on its own.
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `./Scripts/verify.sh` on the branch before any change and note the baseline: the
+- [x] T001 Run `./Scripts/verify.sh` on the branch before any change and note the baseline: the
   full suite passes (including the siblings' 024/025/026 tests), no `warning:` lines, the
   Release-instrumentation check passes — the before-figure for quickstart check 1, and the
   "before" half of check 16's performance comparison (record the closed-screen idle figures now,
   SC-003's comparable conditions, R9)
-- [ ] T002 [P] **Reconciliation — pin the sibling artifacts by reading the landed code** (the
+- [x] T002 [P] **Reconciliation — pin the sibling artifacts by reading the landed code** (the
   bundle implements 024 → 025 → 026 before this feature): locate and record the actual file
   paths of (a) specs/025's snapshot type and its build/compare site, (b) specs/025's screen model
   and its per-field application, (c) specs/025's verification screen in
@@ -66,6 +66,52 @@ story can be implemented and validated on its own.
   specs/026 FR-007/FR-009; if a sibling's shape differs from the contract's reading, reconcile
   per plan.md's Complexity Tracking row 4 (research R5) — the contracts' guarantees are the
   authority, not the names. No product change in this task.
+
+  **T002 — pinned sibling artifacts** (read from the landed code at HEAD `3cbc818`, 2026-12-14):
+
+  - **(a) 025's snapshot type**: `ScreenSnapshot` — `Sources/SwiftSkyPlatform/ScreenSnapshot.swift`
+    (fields `screenOpen`, `shipSpeed`, `hold`; built from the state's latest tick by
+    `init(state: SimulationState)`). Build/compare site: the candidate is built in
+    `FrameLoop.publishScreenSnapshot()` (`Sources/SwiftSkyPlatform/FrameLoop.swift:461`,
+    `candidate: { ScreenSnapshot(state: state) }`); the compare/publish decision is
+    `ScreenChannel.decide(stateOpen:candidate:timestamp:)` —
+    `Sources/SwiftSkyPlatform/ScreenChannel.swift:61` (S3's build/compare site).
+  - **(b) 025's screen model**: `ScreenModel` — `Sources/SwiftSkyPlatform/ScreenModel.swift`
+    (properties `isOpen`, `shipSpeed`, `holdCapacity`, `holdCommodityCount`, `holdTons`); the
+    per-field application is `apply(_:sequence:)` — `ScreenModel.swift:59` (M1–M3's site).
+  - **(c) 025's verification screen**: `Sources/SwiftSkyPlatform/Screens/VerificationScreen.swift`
+    (the whole file under `#if SWIFTSKY_INSTRUMENTATION`, D4's retirement target).
+  - **(d) 025's `leave` case**: `SurfaceEvent.screenLeaveRequested` —
+    `Sources/SwiftSkyPlatform/SurfaceEvent.swift:54` (bare case, no payload, L1's shape). Drain
+    apply: `case .screenLeaveRequested:` in `FrameLoop.applyPendingEvents` —
+    `Sources/SwiftSkyPlatform/FrameLoop.swift:396–407`, calling `state.closeScreen()` — the
+    leave-apply site T015 composes with 026's undock. Applied-intent log line:
+    `Instrumentation.recordScreenLeaveApplied()` —
+    `Sources/SwiftSkyPlatform/Instrumentation.swift:316` (`screen leave applied`), noted via
+    `pendingScreenLeave` (`FrameLoop.swift:145`) and written only when the leave closed the screen.
+  - **(e) 025's `--debug-docked`/`--debug-docked-quiet` parsing**: `DebugDockedOption` —
+    `Sources/SwiftSkyPlatform/GameSurfaceView.swift:492–499` (argument strings
+    `--debug-docked` / `--debug-docked-quiet`), parsed at `GameSurfaceView.swift:256` inside
+    `#if SWIFTSKY_INSTRUMENTATION` (D3). Initial condition: the loop's
+    `SimulationState(screenOpen: initiallyOpenScreen)` — `FrameLoop.swift:209`, with the quiet
+    twin's channel suppression at `FrameLoop.swift:281` (D2).
+  - **(f) 026's docked state**: `SimulationState.docked: DockTarget?` —
+    `Sources/SwiftSkySimulation/SimulationState.swift:52` (`DockTarget` in
+    `Sources/SwiftSkySimulation/Docking.swift:32`). Undock operation: `SimulationState.undock()`
+    — `SimulationState.swift:129`, placement by `Docking.undockPlacement(ship:target:)` —
+    `Docking.swift:132` (FR-009's postconditions).
+  - **(g) 024's body accessors**: `StarSystemBody.name` (display name) and `StarSystemBody.kind:
+    BodyKind` — `Sources/SwiftSkySimulation/StarSystem.swift:47`, `:49`; `BodyKind`
+    (`.star`/`.planet`/`.station`) — `StarSystem.swift:16`.
+
+  **Reconciliation**: exactly one naming divergence — the contracts and tasks call 025's case
+  "`leave`"; the landed case is `screenLeaveRequested` (025 FR-010's own C21 naming). Its shape
+  and guarantees match the contracts exactly (bare, no payload; drain-applied `closeScreen()`
+  transition; applied-intent line only on an actual close), so per plan.md's Complexity Tracking
+  row 4 nothing changes: T006/T015/T016 wire `screenLeaveRequested`, and T014's tests name it.
+  Every other artifact matches its contract reading (S1–S6/M1–M3 against the snapshot/model
+  shapes; L1–L5 against the drain and log line; D1–D4 against the argument and the verification
+  screen; 026 FR-007/FR-009 against `docked`/`undock()`'s documented postconditions).
 
 **Checkpoint**: the branch is green, the baseline recorded, and every sibling artifact this
 feature touches has a pinned path.
