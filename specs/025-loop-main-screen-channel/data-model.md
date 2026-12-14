@@ -67,7 +67,7 @@ platform layer's surface host (contracts [C11–C16](./contracts/screen-model.md
 | `isOpen` | `Bool` | `apply` only (the single exception: created open in quiet mode, R10) |
 | `shipSpeed` | `Double` | `apply` only |
 | `holdCapacity` | `Int` | `apply` only |
-| `holdTons` | `InlineArray<16, Int>` + `commodityCount` (or equivalent read of §1's hold) | `apply` only |
+| `holdTons` | `InlineArray<16, Int>` — the snapshot's hold read out for the view, with `holdCommodityCount` naming the valid slots (0..<count are rows, the rest not) | `apply` only |
 | `lastAppliedSequence` | `UInt64` | `apply` only, private |
 
 Behaviour:

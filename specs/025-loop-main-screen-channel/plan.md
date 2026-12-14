@@ -88,10 +88,10 @@ after the counted stretch.
   strings exist outside instrumented builds — `verify.sh`'s Release strings check enforces it.
 
 **Scale/Scope**: 4 new source files (`ScreenSnapshot.swift`, `ScreenChannel.swift`,
-`ScreenModel.swift`, `Screens/VerificationScreen.swift` — the last instrumented only) and 2 new
-logic-layer members on `SimulationState`; 8 changed source files across the platform and logic
-layers (the rendering layer is untouched); 5 new test files and 3 changed
-(`StateBits` + the two layer suites); new catalog keys in `Localizable.xcstrings`; no change to
+`ScreenModel.swift`, `Screens/VerificationScreen.swift` — the last instrumented only) and three new
+`SimulationState` members (the `screenOpen` field, its init entry point, `closeScreen()`); 7
+changed source files across the platform and logic layers (the rendering layer is untouched); 6 new
+test files and 1 changed (`StateBits.swift`); new catalog keys in `Localizable.xcstrings`; no change to
 `Package.swift`, `Scripts/verify.sh` or `Scripts/build-instrumented.sh`. `CLAUDE.md` gains a line
 for spec 025, and 001's frame-loop contract sequence gains the after-stretch publish step.
 
@@ -168,8 +168,9 @@ Sources/
     │                               #   DebugDockedOption parsed in buildSetup (C30–C31); the
     │                               #   screen overlay when open (C27); the surface-host reads
     │                               #   isOpen only (C16)
-    ├── MetalSurfaceRepresentable.swift # CHANGED: updateUIView/updateNSView set the surface's
-    │                               #   accessibilityElementsHidden from the model (C32–C33)
+    ├── MetalSurfaceRepresentable.swift # CHANGED: the pure surfaceHidden mapping (C33);
+    │                               #   updateUIView/updateNSView set the surface's
+    │                               #   accessibilityElementsHidden from the model (C32)
     ├── UserFacingText.swift        # CHANGED: + the verification screen's strings (SKY-15)
     ├── Resources/Localizable.xcstrings # CHANGED: + the new catalog keys
     └── Screens/
@@ -187,7 +188,8 @@ Tests/
     │                               #   prompt open/close, cadence re-anchoring, sequence (C4–C9)
     ├── ScreenModelTests.swift      # NEW: per-field apply, stale-sequence drop, initial state,
     │                               #   the quiet-mode exception (C13–C16)
-    └── DebugDockedOptionTests.swift # NEW: --debug-docked / --debug-docked-quiet parsing (C30–C31)
+    ├── DebugDockedOptionTests.swift # NEW: --debug-docked / --debug-docked-quiet parsing (C30–C31)
+    └── SurfaceAccessibilityTests.swift # NEW: the surfaceHidden mapping's branches (C33)
 
 CLAUDE.md                           # CHANGED: mention spec 025
 ```

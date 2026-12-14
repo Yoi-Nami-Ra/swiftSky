@@ -66,7 +66,11 @@ line appears exactly once per applied leave and the close follows it, never prec
 **Check 8 — Idempotence and racing** (FR-009, C23): double-press Leave rapidly; order a move while
 Leave is in flight. The screen closes once; the move order flies exactly as before — leave touches
 nothing else (bit-for-bit state equality covers this headlessly; on device confirm the order
-overlay still draws). **PASS**: no stuck state, no lost order, no second close.
+overlay still draws). Hide the macOS window with the screen open and show it again: the screen is
+unchanged on return (no frames ran hidden, so nothing published), and a leave posted while hidden
+closes the screen on the first resumed frame — the paused loop still drains its queue on the 0.1 s
+run-loop turns (012 R13, the spec's paused-loop edge case). **PASS**: no stuck state, no lost order,
+no second close, and the hidden-window round trip behaves exactly as stated.
 
 **Check 9 — The allocation counter holds** (SC-003, C10): run the instrumented app on macOS and the
 iOS simulator, idle 60 s in three configurations — screen closed, screen open (`--debug-docked`)

@@ -99,11 +99,15 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
 - [ ] T004 In `Tests/SwiftSkySimulationTests/StateBits.swift`: extend `bits(_ state:)` with the
   screen-state bit (0 closed, 1 open) so every whole-state bit-for-bit comparison covers it (C17).
   Depends on T003
-- [ ] T005 [P] In `Sources/SwiftSkyPlatform/SurfaceEvent.swift`: add
+- [ ] T005 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift`: add
   `case screenLeaveRequested` — a bare case, no payload, documented like `moveOrderRequested`:
   posted from the main thread through the one queue, applied at a frame boundary, queue order
   preserved; an intent case carries a `Sendable` payload only when the intent has data (FR-010,
-  C21–C22)
+  C21–C22). In the same stroke, in `Sources/SwiftSkyPlatform/FrameLoop.swift`: add the case's
+  handler to `applyPendingEvents`'s drain switch (FrameLoop.swift:281 — the only switch over the
+  enum) — `state.closeScreen()` (C23, FR-009) — so the switch stays exhaustive and the build stays
+  green from this task on; nothing posts the case until T016's Leave control, so the product is
+  unchanged. Depends on T003
 - [ ] T006 [P] Create `Sources/SwiftSkyPlatform/ScreenSnapshot.swift` (C1–C3, data-model §1): a
   `Sendable`, `Equatable` struct of exactly three fields — `screenOpen: Bool`,
   `shipSpeed: Double` (the magnitude of the ship's velocity, world units per second), and
@@ -121,7 +125,8 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   candidate, nothing (C5); open state differs from `lastPublished` → publish now (FR-005, C6);
   only data fields differ → publish only at ≥ 1.0 s since `lastDataPublishClock` (C7); equal →
   never (FR-003, C4); every publish bumps `sequence` and re-anchors the cadence (C8, C9). No
-  `Foundation`, no clock of its own — the timestamp is fed in (FR-033, R3)
+  `Foundation`, no clock of its own — the timestamp is fed in (FR-033, R3). Depends on T006 (the
+  channel stores a `ScreenSnapshot` as `lastPublished`)
 - [ ] T008 [P] Create `Sources/SwiftSkyPlatform/ScreenModel.swift` (C11–C16, data-model §3): a
   `@MainActor @Observable final class` with one stored property per field — `isOpen`, `shipSpeed`,
   `holdCapacity`, `holdCommodityCount`, `holdTons` (the snapshot's hold read out for the view) — and
@@ -130,7 +135,7 @@ visible product is unchanged (nothing opens a screen yet; the channel is silent 
   each field and writes only the ones that differ, so unchanged fields re-render nothing (C13,
   FR-007); an `init(initiallyOpen: Bool = false)` for the quiet-mode exception (C15, R10). No
   singleton, no global (001 FR-015; the POC's `static let shared` is rejected). Compiled in every
-  build
+  build. Depends on T006 (`apply` takes a `ScreenSnapshot`)
 - [ ] T009 [P] Create `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` (C18, check 4):
   `SimulationState(screenOpen: true)` starts open and `tickCount`/`ship`/`autopilot`/`plannedPath`
   unchanged (C17); `closeScreen()` from open → closed; the state's bits before and after a
@@ -194,8 +199,10 @@ holds on frames without input.
   (GameSurfaceView.swift:176–181, R9), lift those names onto `Setup` so the screen can read them by
   slot index; `Setup` gains `screenModel` (every build) and the names (instrumented only);
   `LoopHost.start` passes `setup.screenModel` into `FrameLoop` (T013's signature); `body` shows the
-  verification screen over the surface when `model.isOpen` — reading `isOpen` only, so data
-  publishes never re-evaluate the surface host (C16, per-field granularity). Depends on T013
+  verification screen over the surface when `model.isOpen` — the overlay block sits inside
+  `#if SWIFTSKY_INSTRUMENTATION` (the POC's shape: the type it references exists only there),
+  reading `isOpen` only, so data publishes never re-evaluate the surface host (C16, per-field
+  granularity). Depends on T013
 - [ ] T015 [P] [US1] In `Sources/SwiftSkyPlatform/UserFacingText.swift` and
   `Sources/SwiftSkyPlatform/Resources/Localizable.xcstrings`: add the verification screen's
   catalog keys and members, no `defaultValue` — the title, the speed row's label and unit, the hold
@@ -206,7 +213,8 @@ holds on frames without input.
   only; the title, the ship's speed in fixed-width digits (the changing field, FR-013), the hold's
   rows (names from `Setup`'s list by slot index, tons per row, capacity — the static fields) and a
   Leave control that posts `screenLeaveRequested` through the surface-event sink (C21 — the case
-  exists from T005; its application is US2's T020, so the control is inert until then); no live tick
+  and its `closeScreen()` handler exist from T005, so the control works end to end from this task;
+  the log line and the round-trip validation are US2's T020–T022); no live tick
   counter, no timers, no scheduled text (FR-004); Dynamic Type, VoiceOver labels, contrast not by
   colour alone (Principle IV, FR-013). Depends on T014, T015
 - [ ] T017 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift`, under
@@ -238,25 +246,31 @@ cadence, and no publish happens without a change.
 
 ## Phase 4: User Story 2 — Leave reaches the simulation; the screen closes because the state says so (Priority: P2)
 
-**Goal**: the return half of the one-way flow — the leave intent applied at the frame-boundary
-drain, its log line written after the stretch, and the screen closing only when the published
-snapshot says so (FR-008–FR-011, SC-002).
+**Goal**: the return half of the one-way flow — the leave intent's application proven at the
+frame-boundary drain, its log line written after the stretch, and the screen closing only when the
+published snapshot says so (FR-008–FR-011, SC-002). The application handler itself landed with the
+case in T005 (Phase 2), so the switch stays exhaustive from the start; this story delivers its
+validation, its log line and the on-device round trip.
 
 **Independent Test**: `swift test --build-system swiftbuild` (T021's transition boundaries, check
 4's leave cases); quickstart check 7 on the instrumented build — the log names the applied leave,
 the close follows it, `eventallocs=` covers its frame.
 
+### Implementation for User Story 2
+
+- [ ] T020 [US2] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: the drain's `screenLeaveRequested`
+  handler landed with the case in T005 (`state.closeScreen()`, C23, FR-009 — kept there so the
+  switch stays exhaustive from Phase 2 on); here, under `#if SWIFTSKY_INSTRUMENTATION`, note the
+  applied intent in the drain and write one `screen leave applied` line in
+  `writePendingLogLines()` — subsystem `com.swiftsky.app`, category `frame`, written after the
+  counted stretch exactly as the order lines are (C25, FR-010, OrderLogLine's
+  note-here-write-after shape; the line carries no data, so a pending flag suffices — no
+  `OrderLogLine`-sized struct needed, R8). The frame that applied the intent publishes the
+  closed state on that same callback through the T013 check (C24 — the round trip closes the
+  screen, never the button). Depends on T013, T005
+
 ### Tests for User Story 2
 
-- [ ] T020 [US2] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: in `applyPendingEvents`'s drain
-  switch, add the `screenLeaveRequested` case — `state.closeScreen()` (C23, FR-009), nothing else;
-  under `#if SWIFTSKY_INSTRUMENTATION`, note the intent in the drain and write one
-  `screen leave applied` line in `writePendingLogLines()` — subsystem `com.swiftsky.app`, category
-  `frame`, written after the counted stretch exactly as the order lines are (C25, FR-010,
-  OrderLogLine's note-here-write-after shape; the line carries no data, so a pending flag
-  suffices — no `OrderLogLine`-sized struct needed, R8). The frame that applied the intent publishes
-  the closed state on that same callback through the T013 check (C24 — the round trip closes the
-  screen, never the button). Depends on T013, T003
 - [ ] T021 [P] [US2] Extend `Tests/SwiftSkySimulationTests/ScreenStateTests.swift` with the
   leave-application boundaries (C18, check 4): a leave applied to an open state — the whole state's
   bits before and after differ only in the screen-state bit, the ship, order, autopilot and hold
@@ -267,7 +281,11 @@ the close follows it, `eventallocs=` covers its frame.
   screen closes and the log shows `screen leave applied` exactly once, the covering frame summary
   reporting it under `eventallocs=` (check 7, SC-002, FR-010); double-press Leave rapidly and order
   a move while a leave is in flight — the screen closes once, the order flies exactly as before,
-  no stuck state (check 8, FR-009, C23); read the log with
+  no stuck state (check 8, FR-009, C23); hide the macOS window with the screen open and show it
+  again — the screen is unchanged on return (no frames ran hidden, so nothing published), and a
+  leave posted while hidden closes the screen on the first resumed frame (the paused loop still
+  drains its queue on the 0.1 s turns, 012 R13 — the spec's paused-loop edge case); read the log
+  with
   `/usr/bin/log show --last 1m --style compact --predicate 'subsystem == "com.swiftsky.app" AND category == "frame"'`
   (on the simulator: `xcrun simctl spawn <udid> log stream`). Depends on T019, T020, T021
 
@@ -286,8 +304,8 @@ quickstart check 12 — VoiceOver and the Accessibility Inspector on both platfo
 
 ### Implementation for User Story 3
 
-- [ ] T023 [P] [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift` (or a small new
-  platform file beside it, C33): the pure mapping `surfaceHidden(screenOpen: Bool) -> Bool` — true
+- [ ] T023 [P] [US3] In `Sources/SwiftSkyPlatform/MetalSurfaceRepresentable.swift` (the one file
+  the contract names, C32–C33): the pure mapping `surfaceHidden(screenOpen: Bool) -> Bool` — true
   while open, false while closed — plus `Tests/SwiftSkyPlatformTests/SurfaceAccessibilityTests.swift`
   covering both branches and the rule that the mapping is the only input (the surface's 001 FR-009
   label and traits never change — FR-014)
@@ -368,14 +386,17 @@ with its conditions recorded.
 ### Phase dependencies
 
 - **Setup (T001–T002)** → **Foundational (T003–T012)** → stories.
-- The foundational shapes land as one stroke: the types (T003, T005–T008) are independent of each
-  other; T004 needs T003; each test file (T009–T012) needs its type and lands beside it, so the
-  suites pin the contracts before any wiring exists.
+- The foundational shapes land as one stroke: T006 lands first among the new values (T007 and T008
+  both name its type); T005 needs T003 (its drain handler calls `closeScreen()`) and touches
+  `FrameLoop.swift`, so it is not parallel with the type-only tasks; T004 needs T003; each test
+  file (T009–T012) needs its type and lands beside it, so the suites pin the contracts before any
+  wiring exists.
 - **US1 (T013–T019)** needs the foundation; within it, T013 defines the loop's new construction
   signature, T014 passes it, T015 can run in parallel from T003 onward, T016 needs T014 and T015,
   T017 needs T013/T014/T016, T018 needs T017, T019 needs T016–T018.
-- **US2 (T020–T022)** needs T013 (the publish check closes the round trip) and T003; T021 is
-  independent of T020 (different files); T022 needs T019's screen on device plus T020/T021.
+- **US2 (T020–T022)** needs T013 (the publish check closes the round trip) and T005 (the
+  application handler); T021 is independent of T020 (different files); T022 needs T019's screen
+  on device plus T020/T021.
 - **US3 (T023–T025)** needs only the foundation until T024 wires it (T024 needs T023 and the
   US1 overlay's open state); T025 needs T022's Leave on device.
 - **US4 (T026–T027)** needs the stories complete enough to measure: T026 needs T019 and T022;
@@ -393,8 +414,8 @@ with its conditions recorded.
 
 ### Parallel opportunities
 
-- T005, T006, T007 and T008 in parallel (four new/one-changed files, no shared dependency); T004
-  alongside them once T003 lands.
+- T004 and T006 in parallel once T003 lands; T007 and T008 in parallel once T006 lands (different
+  files, both naming its type); T005 after T003 (it touches `FrameLoop.swift`, unlike the rest).
 - T009, T010, T011 and T012 in parallel (four different test files) once their types exist.
 - T015 alongside T013/T014; T021 alongside T020; T023 anytime after Phase 2.
 - T028 and T029 alongside any later phase.
@@ -402,8 +423,9 @@ with its conditions recorded.
 ## Parallel Example
 
 ```text
-After T003:  T004 (StateBits.swift) | T005 (SurfaceEvent.swift) | T006 (ScreenSnapshot.swift) |
-             T007 (ScreenChannel.swift) | T008 (ScreenModel.swift)
+After T003:  T004 (StateBits.swift) | T006 (ScreenSnapshot.swift) | T005 (SurfaceEvent.swift + the
+             drain handler in FrameLoop.swift)
+After T006:  T007 (ScreenChannel.swift) | T008 (ScreenModel.swift)
 After Phase 2: T009 | T010 | T011 | T012 (four test files) — and T013 (FrameLoop.swift), T015 (UserFacingText)
 After T014:  T016 (Screens/VerificationScreen.swift)
 After T017:  T018 (DebugDockedOptionTests.swift) | T021 (ScreenStateTests.swift) | T023 (accessibility mapping)
