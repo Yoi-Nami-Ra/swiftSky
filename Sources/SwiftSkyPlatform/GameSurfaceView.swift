@@ -72,6 +72,11 @@ public struct GameSurfaceView: View {
         let device: any MTLDevice
         let renderer: Renderer
 
+        /// The launch system (024 FR-008, contract C20): the bundled file's first system, loaded once
+        /// by `buildSetup()` in every build — plain Release included, because every build draws
+        /// bodies (024 contract C32). `nil` when the load failed: the game runs with none.
+        var launchSystem: StarSystem?
+
         #if SWIFTSKY_INSTRUMENTATION
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
@@ -117,7 +122,11 @@ public struct GameSurfaceView: View {
 
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
-            let created = FrameLoop(renderer: setup.renderer, layer: layer)
+            let created = FrameLoop(
+                renderer: setup.renderer,
+                layer: layer,
+                launchSystem: setup.launchSystem
+            )
             #if SWIFTSKY_INSTRUMENTATION
             created.debugShipSpin = setup.debugShipSpin
             created.debugNoInterpolation = setup.debugNoInterpolation
@@ -162,6 +171,19 @@ public struct GameSurfaceView: View {
 
         do {
             let renderer = try Renderer(device: device, pixelFormat: .bgra8Unorm_srgb, textFont: textFont())
+
+            // The star system, loaded once at launch (024 FR-008, research R4) — deliberately OUTSIDE
+            // the instrumentation conditional: every build draws bodies (024 contract C32). A failure
+            // is a content bug surfaced by one log line, the commodity precedent's exact shape, and
+            // the game runs with no bodies: the empty `DrawnBodies` draws nothing.
+            var launchSystem: StarSystem?
+            do {
+                launchSystem = try StarSystemList.load().systems.first
+            } catch {
+                Logger(subsystem: "com.swiftsky.app", category: "frame")
+                    .error("star system unavailable: \(String(describing: error), privacy: .public)")
+            }
+
             #if SWIFTSKY_INSTRUMENTATION
             let arguments = ProcessInfo.processInfo.arguments
             let debugMode = DebugTextMode(arguments: arguments)
@@ -185,7 +207,9 @@ public struct GameSurfaceView: View {
             let shipOptions = DebugShipOptions(arguments: arguments)
             renderer.drawsShip = !shipOptions.hidesShip
             renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
+            renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
             var setup = Setup(device: device, renderer: renderer)
+            setup.launchSystem = launchSystem
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -193,7 +217,9 @@ public struct GameSurfaceView: View {
             }
             return .success(setup)
             #else
-            return .success(Setup(device: device, renderer: renderer))
+            var setup = Setup(device: device, renderer: renderer)
+            setup.launchSystem = launchSystem
+            return .success(setup)
             #endif
         } catch let error as RendererError {
             RendererFailureReporter.report(error)
@@ -357,6 +383,22 @@ struct DebugWorldGridOption: Equatable {
 
     init(arguments: [String]) {
         draws = arguments.contains(Self.argument)
+    }
+}
+
+/// `--no-bodies` (024 FR-016, contracts C30–C32): the star system's bodies are not drawn, so that with
+/// `--no-ship` and `--no-debug-overlay` the surface is the uniformly black one 001's and 002's
+/// visible-output checks expect. On by default, like the ship; only the argument hides them — the
+/// simulation is untouched. It follows `--no-ship`'s rules exactly (007 FR-014, FR-015): Debug and
+/// instrumented Release builds only; in plain Release neither this type, its parsing nor its string
+/// exists, and bodies are always drawn (024 contract C32). Independent of every other debug argument.
+struct DebugBodiesOption: Equatable {
+    static let argument = "--no-bodies"
+
+    var hidesBodies: Bool
+
+    init(arguments: [String]) {
+        hidesBodies = arguments.contains(Self.argument)
     }
 }
 

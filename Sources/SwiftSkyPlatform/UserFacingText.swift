@@ -33,6 +33,8 @@ public enum UserFacingText {
             String(localized: "failure.geometryBufferCreationFailed", bundle: .module)
         case .shipImageUnavailable(let reason):
             String(format: String(localized: "failure.shipImageUnavailable", bundle: .module), reason)
+        case .bodyImageUnavailable(let reason):
+            String(format: String(localized: "failure.bodyImageUnavailable", bundle: .module), reason)
         }
     }
 }

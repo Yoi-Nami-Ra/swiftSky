@@ -132,31 +132,31 @@ landing as before, `--no-bodies` hiding them, plain Release unaffected.
 
 ### Implementation for User Story 1
 
-- [ ] T006 [P] [US1] In `Sources/SwiftSkyRendering/ShipImageBitmap.swift`: add
+- [x] T006 [P] [US1] In `Sources/SwiftSkyRendering/ShipImageBitmap.swift`: add
   `init(contentsOf url: URL, expectedSize: Int) throws(ShipImageError)` — the existing decode and
   error mapping with the expected square size as a parameter — and make the existing
   `init(contentsOf:)` delegate with 80, so 007's call site and tests are untouched (R8)
-- [ ] T007 [P] [US1] In `Sources/SwiftSkyRendering/ShipSprite.swift`: extract the texture-creation
+- [x] T007 [P] [US1] In `Sources/SwiftSkyRendering/ShipSprite.swift`: extract the texture-creation
   steps (the `rgba8Unorm_srgb` descriptor, the bytes replace, the GPU mip generation) into one
   internal helper, used by the ship exactly as before — behaviour identical, no contract change;
   the bodies' builder calls the same helper (R8)
-- [ ] T008 [P] [US1] In `Sources/SwiftSkyRendering/RendererError.swift`: add
+- [x] T008 [P] [US1] In `Sources/SwiftSkyRendering/RendererError.swift`: add
   `case bodyImageUnavailable(reason: String)` with the stable code `body_image_unavailable`, in
   `shipImageUnavailable`'s documented shape — one case and one diagnostic code for the family,
   `reason` says which image and which step (`RendererError.swift:29-30, 41`) (FR-012, C28)
-- [ ] T009 [P] [US1] Ship the art and its checks: `cp design/sprites/star.png planet.png station.png
+- [x] T009 [P] [US1] Ship the art and its checks: `cp design/sprites/star.png planet.png station.png
   Sources/SwiftSkyRendering/Resources/`, and in `Scripts/verify.sh` add three byte-identity stages
   beside the ship's (`verify.sh:114-124`): `cmp -s design/sprites/<kind>.png
   Sources/SwiftSkyRendering/Resources/<kind>.png`, each its own `run_stage` naming the file
   (FR-011, R9, check 11c)
-- [ ] T010 [P] [US1] Create `Sources/SwiftSkyRendering/BodySpritePlacement.swift` (R7, C22–C24):
+- [x] T010 [P] [US1] Create `Sources/SwiftSkyRendering/BodySpritePlacement.swift` (R7, C22–C24):
   `init?(position: Vector2, size: Double, camera: Camera?, surface: RenderSurface)` — the camera
   maps the world position to view points (`camera.view(fromWorld:)`), the centre snaps to a whole
   surface pixel (007 FR-006a's precedent), the corners are centre ± half `size` on both axes
   (axis-aligned always — no rotation, the sprite's up is screen up), the same clip conversion and
   `clipCorners` shape as `ShipSpritePlacement` (`ShipSpritePlacement.swift:56-80`); `nil` camera →
   `nil` placement (C23); a plain value of doubles, allocating nothing (C24, FR-017)
-- [ ] T011 [US1] Create `Sources/SwiftSkyRendering/BodySprites.swift` (R8, C25, C27): hold the
+- [x] T011 [US1] Create `Sources/SwiftSkyRendering/BodySprites.swift` (R8, C25, C27): hold the
   three textures — star, planet, station, decoded once through
   `ShipImageBitmap(contentsOf: url, expectedSize: 1024)` and built once through the shared helper
   from T007 (full mip chains, `rgba8Unorm_srgb`) — and the encode:
@@ -166,7 +166,7 @@ landing as before, `--no-bodies` hiding them, plain Release unaffected.
   **the ship's** `pipelineState` — the `encodeShip` shape (`Renderer.swift:258-283`) — in data
   order, a later body over an earlier one (C22). No pipeline state, shader function or sampler of
   its own exists (C27, R8). Depends on T006, T007, T009, T010
-- [ ] T012 [US1] In `Sources/SwiftSkyRendering/Renderer.swift` (R6, C21, C25–C27): add
+- [x] T012 [US1] In `Sources/SwiftSkyRendering/Renderer.swift` (R6, C21, C25–C27): add
   `bodies: DrawnBodies` to `render` after `camera`; load the three body images in
   initialisation and build the textures once (a load or creation failure →
   `RendererError.bodyImageUnavailable(reason:)` — the 001 FR-024 failure notice names the image,
@@ -177,14 +177,14 @@ landing as before, `--no-bodies` hiding them, plain Release unaffected.
   overlay, guarded by `drawsBodies` under the conditional — the frame's order is background →
   grid → **bodies** → order overlay → ship → text (FR-010, C26); a `nil` camera draws no bodies,
   the frame still presents (C21). Depends on T008, T011
-- [ ] T013 [US1] In `Sources/SwiftSkyPlatform/FrameLoop.swift` (R4, R6, C17–C21): add
+- [x] T013 [US1] In `Sources/SwiftSkyPlatform/FrameLoop.swift` (R4, R6, C17–C21): add
   `var launchSystem: StarSystem?` to `Setup`, store it once on the loop as an immutable value;
   add step 4d after 4c (the camera) and before the draw —
   `let bodies = launchSystem?.drawnBodies(atTick: state.tickCount) ?? .empty`, the frame's last
   completed tick (FR-009, C17), never interpolated (C18); pass it to
   `renderer.render(…, bodies: bodies, …)`. Nothing reloads, mutates or locks (C20). Depends on
   T002, T012
-- [ ] T014 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (R4, R10, C16, C30–C32): in
+- [x] T014 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (R4, R10, C16, C30–C32): in
   `buildSetup()`, load the system **outside** the `SWIFTSKY_INSTRUMENTATION` conditional so every
   build draws bodies — `StarSystemList.load()`, on failure log one line
   `star system unavailable: <error>` (subsystem `com.swiftsky.app`, category `frame`, the
@@ -196,17 +196,17 @@ landing as before, `--no-bodies` hiding them, plain Release unaffected.
   (`GameSurfaceView.swift:186-188`) with `renderer.drawsBodies = !option.hidesBodies`; nothing
   exists outside the conditional, so plain Release has neither the string nor the parsing
   (FR-016, C31, C32). Depends on T004, T005, T013
-- [ ] T015 [P] [US1] Create `Tests/SwiftSkyRenderingTests/BodySpritePlacementTests.swift` (R11,
+- [x] T015 [P] [US1] Create `Tests/SwiftSkyRenderingTests/BodySpritePlacementTests.swift` (R11,
   check 9, C22–C24): a square of exactly the body's size in points at 1× for sizes 60, 150, 200
   and 600, at backing scales 1, 2 and 3, positions across and beyond any screen and odd surface
   sizes (005 FR-001, FR-010); the centre on the camera's view position for the body's world
   position, snapped to a whole pixel, axis-aligned at any position; `nil` camera → `nil`
   placement (C23) — the `ShipSpritePlacementTests` pattern
-- [ ] T016 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugBodiesOptionTests.swift` (R10,
+- [x] T016 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugBodiesOptionTests.swift` (R10,
   check 10, C30–C32): `hidesBodies` true only with `--no-bodies`; independent of the other debug
   arguments when mixed with them; the argument string is exactly `"--no-bodies"`. Depends on T014
   (the type exists)
-- [ ] T017 [US1] Verify the system on device and structurally, recording the evidence in
+- [x] T017 [US1] Verify the system on device and structurally, recording the evidence in
   `specs/024-star-system-model/quickstart.md`: run structural check 11b
   (`grep -n "no-bodies\|DebugBodiesOption\|drawsBodies\|bodySprites" Sources/`) — every hit inside
   `#if SWIFTSKY_INSTRUMENTATION` (FR-016); instrumented build on macOS and the iOS simulator

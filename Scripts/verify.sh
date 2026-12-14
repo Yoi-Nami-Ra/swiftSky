@@ -125,6 +125,36 @@ run_stage "Sources/SwiftSkyRendering/Resources/ship.png is byte-identical to des
     ship_image_matches
 
 # ---------------------------------------------------------------------------
+# The body sprites (024 FR-011, SKY-87's art). design/sprites/{star,planet,station}.png are the
+# source of truth; the rendering layer ships copies, exactly as the ship's image does. A copy that
+# drifts from the design is a failure. To fix it, copy the design file over the bundled one:
+#
+#     cp design/sprites/star.png Sources/SwiftSkyRendering/Resources/star.png
+#     cp design/sprites/planet.png Sources/SwiftSkyRendering/Resources/planet.png
+#     cp design/sprites/station.png Sources/SwiftSkyRendering/Resources/station.png
+#
+# Each file is its own stage so a failure names the file (024 research R9, quickstart check 11c).
+# ---------------------------------------------------------------------------
+section "Body sprites match the design files"
+star_sprite_matches() {
+    cmp -s design/sprites/star.png Sources/SwiftSkyRendering/Resources/star.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/star.png is byte-identical to design/sprites/star.png" \
+    star_sprite_matches
+
+planet_sprite_matches() {
+    cmp -s design/sprites/planet.png Sources/SwiftSkyRendering/Resources/planet.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/planet.png is byte-identical to design/sprites/planet.png" \
+    planet_sprite_matches
+
+station_sprite_matches() {
+    cmp -s design/sprites/station.png Sources/SwiftSkyRendering/Resources/station.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/station.png is byte-identical to design/sprites/station.png" \
+    station_sprite_matches
+
+# ---------------------------------------------------------------------------
 # The iOS app icon (SKY-13). design/icons/app-icon-ios-{background,foreground}.png are the source of
 # truth; Apps/iOS/AppIcon.icon (an Icon Composer file) holds copies of both as its two layers. A layer
 # that drifts from the design is a failure. To fix it, copy the design files over the layers:

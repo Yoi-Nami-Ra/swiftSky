@@ -29,6 +29,12 @@ public enum RendererError: Error, Equatable, Sendable {
     /// R7). One case and one diagnostic code for all of them; `reason` says which step failed.
     case shipImageUnavailable(reason: String)
 
+    /// A body image could not be used: missing from the app, not a readable image, not 1,024 × 1,024
+    /// pixels, or not placeable in graphics memory with its mip chain (024 FR-012, contract C28).
+    /// In `shipImageUnavailable`'s documented shape — one case and one diagnostic code for the
+    /// family, `reason` naming the image and the step that failed.
+    case bodyImageUnavailable(reason: String)
+
     /// Terse, stable identifier for the FR-026 log diagnostic, so failures can be grepped and
     /// compared without depending on the wording.
     public var diagnosticCode: String {
@@ -39,6 +45,7 @@ public enum RendererError: Error, Equatable, Sendable {
         case .pipelineStateCreationFailed: return "pipeline_state_creation_failed"
         case .geometryBufferCreationFailed: return "geometry_buffer_creation_failed"
         case .shipImageUnavailable: return "ship_image_unavailable"
+        case .bodyImageUnavailable: return "body_image_unavailable"
         }
     }
 }

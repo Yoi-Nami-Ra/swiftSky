@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "failure.bodyImageUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ names the body image and the step that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not load a body image (%@). The installation may be incomplete."
+          }
+        }
+      }
+    },
     "failure.geometryBufferCreationFailed" : {
       "comment" : "Renderer-failure explanation.",
       "extractionState" : "manual",

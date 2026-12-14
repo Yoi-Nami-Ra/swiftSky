@@ -80,11 +80,17 @@ let package = Package(
         .target(
             name: "SwiftSkyRendering",
             dependencies: ["SwiftSkySimulation"],
-            // The ship image (007 FR-002, research R1): a byte-identical copy of design/sprites/ship.png,
-            // which stays the source of truth — Scripts/verify.sh fails if the two ever differ.
-            // `.copy`, not `.process`: processing may re-encode a PNG, and the shipped bytes would then
-            // stop matching the design file.
-            resources: [.copy("Resources/ship.png")],
+            // The ship image (007 FR-002, research R1) and the three body sprites (024 FR-011, research
+            // R9): byte-identical copies of design/sprites/{ship,star,planet,station}.png, which stay
+            // the source of truth — Scripts/verify.sh fails if any copy ever differs. `.copy`, not
+            // `.process`: processing may re-encode a PNG, and the shipped bytes would then stop
+            // matching the design file.
+            resources: [
+                .copy("Resources/ship.png"),
+                .copy("Resources/star.png"),
+                .copy("Resources/planet.png"),
+                .copy("Resources/station.png"),
+            ],
             swiftSettings: layerSettings
         ),
 

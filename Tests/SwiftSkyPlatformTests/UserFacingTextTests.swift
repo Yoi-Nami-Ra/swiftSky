@@ -15,6 +15,7 @@ struct UserFacingTextTests {
             (.pipelineStateCreationFailed(underlying: "bad format"), "pipeline: bad format"),
             (.geometryBufferCreationFailed, "graphics memory"),
             (.shipImageUnavailable(reason: "ship.png is missing"), "ship image (ship.png is missing)"),
+            (.bodyImageUnavailable(reason: "star.png is missing"), "body image (star.png is missing)"),
         ]
     )
     func explanation(error: RendererError, fragment: String) {

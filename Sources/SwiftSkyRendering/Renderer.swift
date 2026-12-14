@@ -4,9 +4,10 @@ import QuartzCore
 import SwiftSkySimulation
 import os
 
-/// Draws the visible surface: the black background, the order overlay (014), the ship at its pose
+/// Draws the visible surface: the black background, the star system's bodies (024), the order
+/// overlay (014), the ship at its pose
 /// (007), and any text. Owns
-/// Metal, the shaders, the black colour and the ship image.
+/// Metal, the shaders, the black colour and the images.
 ///
 /// Knows nothing about windows, views, scenes, or app lifecycle — only a `CAMetalLayer` to present
 /// into and a `RenderSurface` describing its size (FR-010, FR-014). That is what lets the same code
@@ -23,6 +24,12 @@ public final class Renderer {
     /// The ship's pipeline and texture, built once (007 FR-011). The ship is part of the game, not an
     /// optional extra, so a failure here is a `RendererError` (007 FR-005), unlike text.
     private let ship: ShipSprite
+
+    /// The bodies' three textures and their encode (024 FR-011, contracts C25, C27, research R8).
+    /// Part of the game like the ship, drawn in every build — plain Release included (contract C32)
+    /// — so a failure here is a `RendererError` too (024 FR-012, contract C28): a load or creation
+    /// failure names the image. Built once, through the ship's own pipeline state.
+    private let bodyTextures: BodySprites
 
     /// The order overlay's pipelines, built once (014 FR-013). Gameplay UI, so a failure here is a
     /// `RendererError`, as for the ship.
@@ -82,6 +89,13 @@ public final class Renderer {
     /// contracts C20, C21). Instrumented builds only — in plain Release neither this flag nor the
     /// argument exists, so no launch can put a grid on screen (023 contract C22).
     public var drawsWorldGrid = false
+
+    /// Whether to draw the bodies (024 FR-016, contracts C30–C32). Set once, before the loop starts,
+    /// by the platform layer: `false` for `--no-bodies`, so that with `--no-ship` and
+    /// `--no-debug-overlay` the surface is the uniformly black one 001's and 002's visible-output
+    /// checks expect. Instrumented builds only — in plain Release neither this flag nor the
+    /// argument exists, and bodies are always drawn (contract C32).
+    public var drawsBodies = true
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -124,6 +138,13 @@ public final class Renderer {
             pixelFormat: pixelFormat,
             commandQueue: queue,
             image: Self.loadShipImage()
+        )
+        // The bodies' three textures, decoded and built once through the same shared steps
+        // (024 FR-011, contract C27) — the ship's pipeline state, no pipeline of their own.
+        self.bodyTextures = try BodySprites(
+            device: device,
+            commandQueue: queue,
+            pipelineState: ship.pipelineState
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
 
@@ -176,12 +197,18 @@ public final class Renderer {
     ///   position (023 FR-006, FR-007, contract C15). Handed down to everything drawn in the world;
     ///   `nil` draws no world content — the background quad and text still present, and the frame
     ///   still returns `true` (023 contract C15, 007 FR-012's precedent).
+    /// - Parameter bodies: the frame's bodies — one `DrawnBody` per body of the launch system, kind,
+    ///   size and world position at the frame's last completed tick (024 FR-009, contracts C17–C19).
+    ///   A value handed across the layer boundary: the renderer never computes orbits, ids or names.
+    ///   Drawn above the background and the grid and below the order overlay and the ship
+    ///   (024 FR-010, contract C26); a `nil` camera draws none of them (contract C21).
     @discardableResult
     public func render(
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
         camera: Camera?,
+        bodies: DrawnBodies,
         surface: RenderSurface,
         drawable: any CAMetalDrawable,
         timestamp: Double
@@ -227,6 +254,11 @@ public final class Renderer {
         }
         #endif
 
+        // The bodies over the background and the grid, under the order overlay and the ship — the
+        // frame's order (024 FR-010, contract C26) — in data order, a later body over an earlier
+        // one, in every build (contract C25). A `nil` camera draws none (contract C21).
+        encodeBodies(bodies, camera: camera, surface: surface, encoder: encoder)
+
         // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
         // drawn through the frame's one camera (023 FR-007).
         encodeOrderOverlay(
@@ -248,6 +280,23 @@ public final class Renderer {
 
         passDescriptor.colorAttachments[0].texture = nil
         return true
+    }
+
+    /// Draws the frame's bodies, through the frame's `camera`, or nothing when there is no camera
+    /// (024 FR-013, contract C21) or, in instrumented builds, when the bodies switch hid them
+    /// (024 FR-016) — the `encodeShip` pattern. Everything per body is the stack placement and the
+    /// encoder calls (024 FR-017, contract C29); the textures and the pipeline were built once, at
+    /// setup.
+    private func encodeBodies(
+        _ bodies: DrawnBodies,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsBodies else { return }
+        #endif
+        bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
     }
 
     /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera

@@ -60,6 +60,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private let renderer: Renderer
     private let layer: CAMetalLayer
 
+    /// The launch system, handed through `Setup` and stored once as an immutable value (024 FR-008,
+    /// contract C20, research R4): loaded by the platform layer at launch — the first system in the
+    /// file — and never reloaded, mutated or locked. `nil` (a failed or absent load) yields the
+    /// empty `DrawnBodies` every frame, and nothing draws. Loop thread only, like `renderer`.
+    private let launchSystem: StarSystem?
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -119,9 +125,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private static let log = Logger(subsystem: "com.swiftsky.app", category: "frame")
     #endif
 
-    public init(renderer: Renderer, layer: CAMetalLayer) {
+    public init(renderer: Renderer, layer: CAMetalLayer, launchSystem: StarSystem?) {
         self.renderer = renderer
         self.layer = layer
+        self.launchSystem = launchSystem
         // Assume 60 Hz until the display tells us otherwise.
         #if SWIFTSKY_INSTRUMENTATION
         self.instrumentation = Instrumentation(budgetSeconds: 1.0 / 60.0, stallProbe: stallProbe)
@@ -469,6 +476,13 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         //     only for a non-finite blended position, which a finite ship cannot produce (023 FR-005).
         let camera = Camera(surface: surface, centre: shipPose.position)
 
+        // 4d. The frame's bodies (024 FR-009, contracts C17–C19): one `DrawnBodies` value per frame,
+        //     built from the launch system at the frame's last completed tick — the tick the
+        //     `--no-interpolation` ship pose uses — never interpolated (contract C18). Fixed-capacity
+        //     stack storage, six cos/sin calls for the launch system, nothing allocated; an absent
+        //     system (the load-failed launch, FR-008) is the empty value, which draws nothing.
+        let bodies = launchSystem?.drawnBodies(atTick: state.tickCount) ?? .empty
+
         // 4a. Each arrival is logged once (008 FR-015, SC-007b): one comparison and one flag test, in
         //     debug and profiling builds only. Noted here, written after the counted stretch.
         #if SWIFTSKY_INSTRUMENTATION
@@ -492,6 +506,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             shipPose: shipPose,
             poseTick: poseTick,
             camera: camera,
+            bodies: bodies,
             surface: surface,
             drawable: update.drawable,
             timestamp: now
