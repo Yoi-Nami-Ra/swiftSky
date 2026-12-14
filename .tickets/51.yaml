@@ -15,7 +15,7 @@ description: |
   Done when: the screen opens on docking and closes on Leave on iOS and macOS,
   works with VoiceOver and Dynamic Type, and fits iPad Split View.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 48

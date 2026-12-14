@@ -161,15 +161,16 @@ fragment float4 swiftsky_sprite_fragment(
     return image.sample(trilinear, in.uv);
 }
 
-// MARK: - Order overlay (014-order-overlay)
+// MARK: - Order overlay (014-order-overlay, 026-dock-order)
 //
-// Two instanced draws while an order is flown: the planned path's line, one quad per segment, then two
-// rings (the destination marker and the ship highlight), one quad each. One fragment shader covers
-// both from a distance field (research R4): the distance d from the pixel centre to the segment
-// p0 → p1, and coverage halfWidth + 0.5 − |d − radius|, clamped to 0…1 — a one-pixel anti-aliased edge.
-// A line segment has radius 0, which makes it a capsule with round ends; a ring has p0 = p1. Everything
-// arrives in surface pixels from `OrderOverlay`, +y down, which is also what `[[position]]` gives the
-// fragment shader, so the shape is drawn where the tests put it.
+// Instanced draws while an order is flown: the planned path's line, one quad per segment, then the
+// rings — the destination marker and the ship highlight, one quad each — or, for a dock order, the
+// highlight ring plus the marker's eight bracket arms (026 research R7). One fragment shader covers
+// them all from a distance field (research R4): the distance d from the pixel centre to the segment
+// p0 → p1, and coverage halfWidth + 0.5 − |d − radius|, clamped to 0…1 — a one-pixel anti-aliased
+// edge. A line segment has radius 0, which makes it a capsule with round ends; a ring has
+// p0 = p1. Everything arrives in surface pixels from `OrderOverlay`, +y down, which is also what
+// `[[position]]` gives the fragment shader, so the shape is drawn where the tests put it.
 //
 // Blending is `max`, not "over" (research R5): consecutive capsules overlap at every joint, and "over"
 // would brighten each overlap. The overlay is drawn on the black background only, where `max` and
@@ -189,6 +190,14 @@ struct OverlayUniforms {
 struct OverlayRing {
     float2 centre;
     float radius;
+    float halfWidth;
+};
+
+/// Mirrors `OrderOverlayBrackets` on the Swift side — 24 bytes.
+struct OverlayBrackets {
+    float2 centre;
+    float halfExtent;
+    float armLength;
     float halfWidth;
 };
 
@@ -252,6 +261,44 @@ vertex swiftsky::OverlayRasterizerData swiftsky_overlay_ring_vertex(
     out.p1 = ring.centre;
     out.radius = ring.radius;
     out.halfWidth = ring.halfWidth;
+    return out;
+}
+
+/// The dock marker: instance i of 8 is one bracket arm — the horizontal arms (i & 4 == 0) or the
+/// vertical arms (i & 4 == 4) of the four corners — drawn as a capsule around the arm's segment,
+/// grown by the half width plus one pixel on every side like the line's segments (026 FR-011,
+/// research R7, contract C18). The corner's x sign is bit 0, its y sign bit 1 (− then +, in
+/// surface pixels, +y down); every arm runs `armLength` **inward** from its corner along the box's
+/// edge — towards −sx horizontally, towards −sy vertically — so each corner is an L that opens
+/// towards the box's centre.
+vertex swiftsky::OverlayRasterizerData swiftsky_overlay_brackets_vertex(
+    uint vertexID [[vertex_id]],
+    uint instanceID [[instance_id]],
+    constant swiftsky::OverlayBrackets &brackets [[buffer(0)]],
+    constant swiftsky::OverlayUniforms &uniforms [[buffer(1)]])
+{
+    const float2 sign = float2((instanceID & 1) ? 1.0 : -1.0, (instanceID & 2) ? 1.0 : -1.0);
+    const float2 cornerPoint = brackets.centre + sign * brackets.halfExtent;
+    const float2 b = (instanceID & 4)
+        ? cornerPoint + float2(0.0, -sign.y * brackets.armLength)
+        : cornerPoint + float2(-sign.x * brackets.armLength, 0.0);
+
+    const float2 a = cornerPoint;
+    const float2 delta = b - a;
+    const float len = length(delta);
+    const float2 along = len > 0.0 ? delta / len : float2(1.0, 0.0);
+    const float2 across = float2(-along.y, along.x);
+    const float reach = brackets.halfWidth + 1.0;
+
+    const float2 end = (vertexID & 2) ? b + along * reach : a - along * reach;
+    const float2 corner = end + across * ((vertexID & 1) ? reach : -reach);
+
+    swiftsky::OverlayRasterizerData out;
+    out.position = swiftsky::overlayClip(corner, uniforms.surfacePixels);
+    out.p0 = a;
+    out.p1 = b;
+    out.radius = 0.0;
+    out.halfWidth = brackets.halfWidth;
     return out;
 }
 

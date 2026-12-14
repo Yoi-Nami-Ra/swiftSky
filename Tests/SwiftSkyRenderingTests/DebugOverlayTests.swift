@@ -30,8 +30,12 @@ struct DebugOverlayTests {
         return lines
     }
 
-    private func written(_ statistics: DebugOverlayStatistics?, ship: DebugOverlayShip? = nil) -> TextBuffer {
-        let overlay = DebugOverlay()
+    private func written(
+        _ statistics: DebugOverlayStatistics?,
+        ship: DebugOverlayShip? = nil,
+        bodyNames: [String] = []
+    ) -> TextBuffer {
+        let overlay = DebugOverlay(commodityNames: [], bodyNames: bodyNames)
         overlay.statistics = statistics
         overlay.ship = ship
         let buffer = TextBuffer(metrics: syntheticMetrics(scale: 2))
@@ -320,5 +324,103 @@ struct DebugOverlayTests {
         var ship = atRest
         ship.position = Vector2(x: -1_234_567.891, y: 0)
         #expect(lines(in: written(example, ship: ship))[6] == "pos     x-1234567.89 y     0.00")
+    }
+
+    // MARK: Dock lines (026, FR-012, contract C17)
+
+    /// The launch system's shape: the star at the origin and one dockable station, Cradle — body
+    /// index 1 — fixed at (400, 0) with a docking radius of 100.
+    private let dockSystem = StarSystem(id: "haven", name: "Haven", bodies: [
+        StarSystemBody(id: "star", name: "Ember", kind: .star, size: 600, placement: .fixed(.zero)),
+        StarSystemBody(
+            id: "station",
+            name: "Cradle",
+            kind: .station,
+            size: 60,
+            placement: .fixed(Vector2(x: 400, y: 0)),
+            dockingRadius: 100
+        ),
+    ])
+
+    private let bodyNames = ["Ember", "Cradle"]
+
+    @Test("The snapshot maps a dock order: the dock flag, and no docked body")
+    func snapshotMapsADockOrder() {
+        var state = SimulationState()
+        let order = state.setOrder(to: Vector2(x: 400, y: 0), system: dockSystem)
+        #expect(order?.dockTarget != nil)
+        let snapshot = DebugOverlayShip(state)
+        #expect(snapshot.dockedBodyIndex == nil)
+        #expect(snapshot.order?.dock == true)
+        #expect(snapshot.order?.destination == Vector2(x: 400, y: 0))
+    }
+
+    @Test("The snapshot maps a plain move order: no dock flag, no docked body")
+    func snapshotMapsAPlainOrder() {
+        var state = SimulationState()
+        let accepted = state.setOrder(to: Vector2(x: 400, y: 0))
+        #expect(accepted)
+        let snapshot = DebugOverlayShip(state)
+        #expect(snapshot.dockedBodyIndex == nil)
+        #expect(snapshot.order?.dock == false)
+    }
+
+    @Test("The snapshot maps the docked state: the body's index, and no order at all")
+    func snapshotMapsTheDockedState() {
+        // A ship inside the zone at rest docks at the first boundary of its order.
+        let ship = Ship(position: Vector2(x: 450, y: 0), velocity: .zero, heading: 0, angularVelocity: 0)
+        var state = SimulationState(tickCount: 5, ship: ship)
+        let order = state.setOrder(to: Vector2(x: 460, y: 10), system: dockSystem)
+        #expect(order?.dockTarget != nil)
+        let docked = Simulation.advance(state, ticks: 1)
+        #expect(docked.docked != nil)
+        let snapshot = DebugOverlayShip(docked)
+        #expect(snapshot.dockedBodyIndex == 1)
+        #expect(snapshot.order == nil)
+        // And the un-docked ship beside it: neither fact set.
+        let flying = DebugOverlayShip(state)
+        #expect(flying.dockedBodyIndex == nil)
+        #expect(flying.order?.dock == true)
+    }
+
+    @Test("A dock order's line writes dock before the phase; destination and distance follow")
+    func dockOrderLine() {
+        var ship = inFlight
+        ship.order?.dock = true
+        let text = lines(in: written(example, ship: ship))
+        #expect(text.count == 14)
+        #expect(text[11] == "order   dock burning")
+        #expect(text[12] == "dest    x   300.00 y  -200.00")
+        #expect(text[13] == "dist       394.03 u")
+    }
+
+    @Test("A plain move order's line writes neither dock nor docked, exactly as before 026")
+    func plainOrderLineUnchanged() {
+        let text = lines(in: written(example, ship: inFlight))
+        #expect(text[11] == "order   burning")
+    }
+
+    @Test("While docked the order line reads docked with the body's name, and nothing follows")
+    func dockedLine() {
+        var ship = atRest
+        ship.order = nil
+        ship.dockedBodyIndex = 1
+        let text = lines(in: written(example, ship: ship, bodyNames: bodyNames))
+        #expect(text.count == 12)
+        #expect(text[11] == "order   docked Cradle")
+        #expect(text.allSatisfy { $0.count <= 33 })
+    }
+
+    @Test("A docked body with no encoded name writes ?, as the cargo lines do for a missing list")
+    func dockedLineWithoutName() {
+        var ship = atRest
+        ship.order = nil
+        ship.dockedBodyIndex = 1
+        #expect(lines(in: written(example, ship: ship))[11] == "order   docked ?")
+    }
+
+    @Test("An un-docked ship without an order writes none, exactly as before 026")
+    func noOrderStillNone() {
+        #expect(lines(in: written(example, ship: atRest))[11] == "order   none")
     }
 }

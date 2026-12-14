@@ -18,6 +18,145 @@ public enum UserFacingText {
     /// The macOS Close menu item; public because the app target declares the menu.
     public static var closeMenuItem: String { String(localized: "menu.close", bundle: .module) }
 
+    /// The docked screen's wording (027 FR-004, FR-006, FR-010, research R7, SKY-15): every string
+    /// the docked screen shows or announces, through the catalog with no `defaultValue` like all
+    /// the rest. The screen is a shipping feature, not a debug aid, so the members are compiled in
+    /// every build; the screen's file (`Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`) is
+    /// their only reader among views.
+    ///
+    /// The title's format (FR-004): `%@` is the docked body's name — the format precedent is
+    /// `failure.shipImageUnavailable`'s `String(format:)` member.
+    static func dockedTitle(_ name: String) -> String {
+        String(format: String(localized: "docked.title", bundle: .module), name)
+    }
+
+    /// The title's fallback (FR-004): an empty or absent name shows the localized "Docked" wording
+    /// alone — never a blank title. Defensive: 024 validates every name non-empty at load.
+    static var dockedTitleFallback: String { String(localized: "docked.titleFallback", bundle: .module) }
+
+    /// The Leave control (FR-005): posts the `leave` intent through the loop's event queue.
+    static var dockedLeave: String { String(localized: "docked.leave", bundle: .module) }
+
+    /// The Trade entry (FR-006): posts the `openMarketRequested` intent, offered only at a station.
+    static var dockedTrade: String { String(localized: "docked.trade", bundle: .module) }
+
+    /// The title's accessibility label (FR-010, research R7). `%@` is the docked body's name —
+    /// the element that receives assistive focus on open announces where the ship is.
+    static func dockedTitleAccessibilityLabel(_ name: String) -> String {
+        String(format: String(localized: "docked.title.accessibilityLabel", bundle: .module), name)
+    }
+
+    /// The Leave control's accessibility label (FR-005, FR-010).
+    static var dockedLeaveAccessibilityLabel: String {
+        String(localized: "docked.leave.accessibilityLabel", bundle: .module)
+    }
+
+    /// The Trade entry's accessibility label (FR-006, FR-010).
+    static var dockedTradeAccessibilityLabel: String {
+        String(localized: "docked.trade.accessibilityLabel", bundle: .module)
+    }
+
+    /// The market screen's wording (028 FR-013–FR-016, contracts/market-screen.md C12, C13,
+    /// SKY-15): every string the market screen shows or announces, through the catalog with no
+    /// `defaultValue` like all the rest. The screen is a shipping feature, so the members are
+    /// compiled in every build; the screen's file (`Sources/SwiftSkyPlatform/Screens/`
+    /// `MarketScreen.swift`) is their only reader among views. Rejection reasons cross from the
+    /// logic layer as values (`TradeRejection`) and are worded only here — the logic layer never
+    /// sees a display string (FR-016).
+    ///
+    /// The price labels tell the two prices apart by wording — "buy price" is what the player
+    /// pays, "sell price" what the station pays — never by colour (FR-013). The number formats'
+    /// `%d`s are whole credits or tons.
+
+    /// The market screen's title.
+    static var marketTitle: String { String(localized: "market.title", bundle: .module) }
+
+    /// The wallet, with its whole-credit count.
+    static func marketCredits(_ credits: Int) -> String {
+        String(format: String(localized: "market.credits", bundle: .module), credits)
+    }
+
+    /// The hold's used, capacity and free tons.
+    static func marketHold(used: Int, capacity: Int, free: Int) -> String {
+        String(
+            format: String(localized: "market.hold", bundle: .module),
+            used, capacity, free
+        )
+    }
+
+    /// The station's buy price for one commodity — what the player pays per ton.
+    static func marketBuyPrice(_ price: Int) -> String {
+        String(format: String(localized: "market.buyPrice", bundle: .module), price)
+    }
+
+    /// The station's sell price for one commodity — what the station pays per ton.
+    static func marketSellPrice(_ price: Int) -> String {
+        String(format: String(localized: "market.sellPrice", bundle: .module), price)
+    }
+
+    /// The tons held of one commodity.
+    static func marketTonsHeld(_ tons: Int) -> String {
+        String(format: String(localized: "market.tonsHeld", bundle: .module), tons)
+    }
+
+    /// The row's whole-ton amount control's label, with the chosen tons.
+    static func marketAmount(_ tons: Int) -> String {
+        String(format: String(localized: "market.amount", bundle: .module), tons)
+    }
+
+    /// The amount control's accessibility label, naming the row's commodity.
+    static func marketAmountAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.amount.accessibilityLabel", bundle: .module), commodity)
+    }
+
+    /// The amount control's accessibility value: the chosen tons.
+    static func marketAmountAccessibilityValue(_ tons: Int) -> String {
+        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), tons)
+    }
+
+    /// The row's Buy action — posts one `tradeRequested` buy.
+    static var marketBuy: String { String(localized: "market.buy", bundle: .module) }
+
+    /// The Buy action's accessibility label, naming the row's commodity.
+    static func marketBuyAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.buy.accessibilityLabel", bundle: .module), commodity)
+    }
+
+    /// The row's Sell action — posts one `tradeRequested` sell.
+    static var marketSell: String { String(localized: "market.sell", bundle: .module) }
+
+    /// The Sell action's accessibility label, naming the row's commodity.
+    static func marketSellAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.sell.accessibilityLabel", bundle: .module), commodity)
+    }
+
+    /// The market's back control — posts `closeMarketRequested`, closing to the docked screen.
+    static var marketBack: String { String(localized: "market.back", bundle: .module) }
+
+    /// The rejection messages (FR-015, C13), mapped from the receipt's `TradeRejection` value in
+    /// the screen: the user-reachable reasons by name, the unreachable ones
+    /// (`negativeAmount`, `unknownCommodity`, `amountOverflow` — the controls cannot produce
+    /// them) through the generic safety wording.
+    static var marketRejectionNotEnoughCredits: String {
+        String(localized: "market.rejection.notEnoughCredits", bundle: .module)
+    }
+
+    static var marketRejectionNotEnoughHoldSpace: String {
+        String(localized: "market.rejection.notEnoughHoldSpace", bundle: .module)
+    }
+
+    static var marketRejectionNotEnoughCargoHeld: String {
+        String(localized: "market.rejection.notEnoughCargoHeld", bundle: .module)
+    }
+
+    static var marketRejectionNotDocked: String {
+        String(localized: "market.rejection.notDocked", bundle: .module)
+    }
+
+    static var marketRejectionGeneric: String {
+        String(localized: "market.rejection.generic", bundle: .module)
+    }
+
     /// What failed, for the renderer-failure notice and the FR-026 log line.
     static func explanation(for error: RendererError) -> String {
         switch error {
@@ -33,6 +172,8 @@ public enum UserFacingText {
             String(localized: "failure.geometryBufferCreationFailed", bundle: .module)
         case .shipImageUnavailable(let reason):
             String(format: String(localized: "failure.shipImageUnavailable", bundle: .module), reason)
+        case .bodyImageUnavailable(let reason):
+            String(format: String(localized: "failure.bodyImageUnavailable", bundle: .module), reason)
         }
     }
 }

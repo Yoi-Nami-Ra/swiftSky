@@ -1,6 +1,7 @@
 // Commodity.swift — a tradeable good and the validated list loaded from the bundled data file (022, SKY-52).
 //
-// This is the only logic-layer file that imports Foundation (for `Bundle.module` and `JSONDecoder`).
+// One of the logic layer's three Foundation files, with `StarSystemList.swift` and
+// `StationMarketData.swift` (for `Bundle.module` and `JSONDecoder`).
 // Nothing here runs per frame; the hold itself works on plain indices (research R3).
 
 import Foundation

@@ -1,8 +1,23 @@
 import Foundation
-import SwiftSkySimulation
+@testable import SwiftSkySimulation
 import Testing
 
 @testable import SwiftSkyRendering
+
+/// The launch system's shape for the dock orders (026): the star at the origin and one dockable
+/// station, Cradle, fixed at (400, 0) with a docking radius of 100 — the shipped launch system's
+/// station, as SimulationTests shapes it.
+private let dockSystem = StarSystem(id: "haven", name: "Haven", bodies: [
+    StarSystemBody(id: "star", name: "Ember", kind: .star, size: 600, placement: .fixed(.zero)),
+    StarSystemBody(
+        id: "station",
+        name: "Cradle",
+        kind: .station,
+        size: 60,
+        placement: .fixed(Vector2(x: 400, y: 0)),
+        dockingRadius: 100
+    ),
+])
 
 /// The order overlay's geometry (014 contract C2): when it shows, which planned-path points remain, and
 /// where the line, marker and highlight are placed. Headless: `OrderOverlay` is a value, and nothing
@@ -193,6 +208,62 @@ struct OrderOverlayTests {
         let state = Self.ordered(to: Vector2(x: 300, y: 100))
         let overlay = try #require(Self.overlay(state, poseTick: state.plannedPath.endTick))
         #expect(overlay.lineCount == 2)
+    }
+
+    // MARK: - Dock orders (026 FR-011, contract C18)
+
+    @Test("A dock order's overlay carries the dock flag, its marker centred on the destination")
+    func dockFlagAndMarker() throws {
+        var state = SimulationState(tickCount: 100, ship: Ship())
+        let order = state.setOrder(to: Vector2(x: 400, y: 0), system: dockSystem)
+        #expect(order?.dockTarget != nil)
+        let overlay = try #require(Self.overlay(state))
+        #expect(overlay.isDockOrder)
+        #expect(overlay.markerCentre == Self.pixels(Vector2(x: 400, y: 0)))
+        #expect(overlay.linePoints[overlay.lineCount - 1] == overlay.markerCentre)
+    }
+
+    @Test("A dock order's overlay survives arrival, until docking clears the order")
+    func dockOverlaySurvivesArrival() throws {
+        var state = SimulationState(tickCount: 100, ship: Ship())
+        _ = state.setOrder(to: Vector2(x: 400, y: 0), system: dockSystem)
+        var arrived = false
+        var docked = false
+        for _ in 0..<20_000 {
+            state = Simulation.advance(state, ticks: 1)
+            if state.docked != nil {
+                docked = true
+                break
+            }
+            if state.autopilot.phase == .arrived {
+                // The order is complete but not finished: docking, not arrival, clears the overlay.
+                arrived = true
+                let overlay = try #require(Self.overlay(state))
+                #expect(overlay.isDockOrder)
+                #expect(overlay.markerCentre == Self.pixels(Vector2(x: 400, y: 0)))
+            }
+        }
+        #expect(arrived, "the order must arrive before it docks, or the survival has nothing to prove")
+        #expect(docked)
+        #expect(state.autopilot.order == nil)
+        #expect(Self.overlay(state) == nil)
+    }
+
+    @Test("A plain move order's overlay is unchanged: no dock flag")
+    func plainMoveHasNoDockFlag() throws {
+        let overlay = try #require(Self.overlay(Self.ordered(to: Vector2(x: 300, y: 100))))
+        #expect(!overlay.isDockOrder)
+        #expect(overlay.markerCentre == Vector2(x: 1_400, y: 400))
+    }
+
+    // MARK: - Shader layouts
+
+    @Test("The inline shader arguments are as large as the shader's structs")
+    func shaderArgumentSizes() {
+        // `withUnsafeBytes(of:)` binds `size` bytes, not `stride`, so `size` is what must match.
+        #expect(MemoryLayout<OrderOverlayUniforms>.size == 32)
+        #expect(MemoryLayout<OrderOverlayRing>.size == 16)
+        #expect(MemoryLayout<OrderOverlayBrackets>.size == 24)
     }
 
     // MARK: - Capacity (FR-013)

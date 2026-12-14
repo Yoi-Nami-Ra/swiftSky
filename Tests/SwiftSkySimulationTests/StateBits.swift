@@ -1,17 +1,67 @@
 @testable import SwiftSkySimulation
 
 /// A state's exact bits, for "bit-for-bit" assertions (004 SC-001, SC-004, research R8), planned path
-/// included since 010, so every whole-state comparison covers the path too.
+/// included since 010, so every whole-state comparison covers the path too, the screen state
+/// since 025 (contract C17): 0 closed, 1 open — still the last element, where 025's suite reads
+/// it — and the docking state since 026 (contracts/docking.md C12) just before it: the docked
+/// target's bits, or a single 0 when the ship is flying — and the market's fields since 028
+/// (contracts/trade.md) before both flags: the wallet, the receipt's whole value and the
+/// market-open flag, so whole-state comparisons cover the undock clear of the flag too.
 ///
 /// `==` on `Double` is not enough: it treats `+0` and `−0` as equal and `NaN` as unequal to itself, so
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
     [state.tickCount] + bits(state.ship) + bits(state.autopilot) + bits(state.plannedPath)
+        + bits(state.docked)
+        + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
+        + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
+}
+
+/// A trade receipt's exact bits (028, contracts/trade.md C1): the sequence, a direction code
+/// (1 buy, 2 sell), the commodity index and tons, the acceptance flag, then a rejection code —
+/// 0 for none, 1…7 in `TradeRejection`'s case order. The whole value, so whole-state
+/// comparisons cover the receipt the market's publishes carry.
+func bits(_ receipt: TradeReceipt) -> [UInt64] {
+    let directionCode: UInt64 = receipt.direction == .buy ? 1 : 2
+    let rejectionCode: UInt64 = switch receipt.rejection {
+    case nil: 0
+    case .notDockedAtStation: 1
+    case .negativeAmount: 2
+    case .unknownCommodity: 3
+    case .amountOverflow: 4
+    case .notEnoughHoldSpace: 5
+    case .notEnoughCredits: 6
+    case .notEnoughCargoHeld: 7
+    }
+    return [
+        receipt.seq,
+        directionCode,
+        UInt64(bitPattern: Int64(receipt.commodityIndex)),
+        UInt64(bitPattern: Int64(receipt.tons)),
+        receipt.accepted ? 1 : 0,
+        rejectionCode,
+    ]
+}
+
+/// A dock target's exact bits (026, contracts/docking.md C1, C12): a presence flag, then the body
+/// index and the centre and radius bits — the whole value, so bit-for-bit comparisons cover the
+/// order's target and the docked state's record alike.
+func bits(_ target: DockTarget?) -> [UInt64] {
+    guard let target else { return [0] }
+    return [
+        1,
+        UInt64(bitPattern: Int64(target.bodyIndex)),
+        target.centre.x.bitPattern,
+        target.centre.y.bitPattern,
+        target.dockingRadius.bitPattern,
+    ]
 }
 
 /// The autopilot's exact bits (006): the two tolerances, an order-present flag and the destination
-/// (zeros when there is no order), then a phase code — 0 for none, 1…5 for aligning…arrived.
+/// (zeros when there is no order), then a phase code — 0 for none, 1…5 for aligning…arrived — and
+/// the order's dock target's bits (026 C12): a plain move order and a dock order to the same
+/// destination differ here, and every determinism comparison covers the target.
 func bits(_ autopilot: Autopilot) -> [UInt64] {
     let destination = autopilot.order?.destination
     let phaseCode: UInt64 = switch autopilot.phase {
@@ -29,7 +79,7 @@ func bits(_ autopilot: Autopilot) -> [UInt64] {
         destination?.x.bitPattern ?? 0,
         destination?.y.bitPattern ?? 0,
         phaseCode,
-    ]
+    ] + bits(autopilot.order?.dockTarget)
 }
 
 /// The planned path's exact bits (010): the count, the three tick numbers (start, spacing, end), the

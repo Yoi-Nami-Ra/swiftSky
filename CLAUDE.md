@@ -48,7 +48,35 @@ from a bundled data file; the debug overlay shows the hold; nothing adds cargo y
 `specs/023-camera-follows-ship` (the camera gains a required world-space centre, hard-locked to the
 ship's blended position, so the ship stays mid-screen while it flies; input converts through the
 camera of the frame the player last saw; `--debug-world-grid` draws a faint world-fixed grid in
-instrumented builds).
+instrumented builds) and
+`specs/024-star-system-model` (the logic layer gains a star system loaded from a bundled data file
+— a star, two planets, a station, fixed or on tick-driven circular orbits — drawn through the
+ship's sprite pipeline above the background and below the ship; `--no-bodies` in instrumented
+builds) and
+`specs/025-loop-main-screen-channel` (the loop-to-main snapshot channel: a `Sendable` snapshot of the
+open screen's state and data — open state, ship speed, the hold — published from the frame loop after
+the counted stretch, change-driven with data publishes at most 1 Hz and open-state changes prompt, into
+a per-field `@MainActor` model; the leave intent as a bare `SurfaceEvent` case; the screen state
+(`screenOpen`, `closeScreen()`) in the simulation state; the surface hidden from VoiceOver while a
+screen is open; the instrumented-only verification screen in `Screens/` behind `--debug-docked` and
+`--debug-docked-quiet` — retired by 027's docked screen) and
+`specs/026-dock-order` (tap a dockable body for a dock order — the world point hit-tested in the
+logic layer at order time, the docked condition checked at every tick boundary while a dock order is
+active, and the undock placement just outside the zone at rest; the overlay's dock marker is corner
+brackets, distinct by shape, surviving `arrived` and clearing at docking) and
+`specs/027-docked-screen` (the docked screen: a SwiftUI management screen over the surface, visible
+exactly when the published docked flag says docked — no button closes it directly, only a published
+snapshot does; Leave composed with 026's undock (Escape activates it on macOS), Trade — offered only
+at a station — posting `openMarketRequested`, a no-op apply until specs/028; and `--debug-docked`
+starting the simulation docked at the nearest dockable body in instrumented builds, re-pointed from
+025's retired verification screen) and
+`specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
+from a bundled `market.json` — the launch system's data gains its second station; the player's wallet
+on the simulation state, 1,000 credits at launch; the atomic trade rule — docked at a station, whole
+tons, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
+that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
+still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
+its trade intents back through the same event queue).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -160,6 +188,24 @@ artifacts, keep them consistent with these templates.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
   step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 t  free 20`, then one line per commodity held.
   Names are written with `TextBuffer.write(asciiBytes:limit:)`, which copies bytes without allocating.
+- `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
+  the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
+  every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
+  commodities in whole credits with `buy > sell`, and tuned so ore and electronics route profitably between the
+  two stations. It is loaded once on the launch path into `StationMarketData` (the logic layer's second
+  `Foundation` file beside `Commodity.swift`, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
+  missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
+  JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
+  the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`).
+  `Trade.swift` holds the wallet (`SimulationState.credits`, 1,000 at launch), `marketOpen`, the
+  `TradeReceipt` (its `seq` advancing on every applied trade, accepted or rejected, is what makes a repeated
+  identical rejection a publishable change) and the one trade rule, `SimulationState.trade(_:commodity:tons:
+  market:system:)`: a fixed check order — docked at a station with a loaded table (resolved through the
+  launch system, the docked screen's planet edge case included) → negative → unknown → overflow
+  (`multipliedReportingOverflow`, never wrapped) → hold space then credits on a buy, stock then the grown
+  wallet on a sell — applied through `CargoHold.add`/`remove` so 022's rules stay the last word, or rejected
+  with a `TradeRejection` that leaves wallet and hold bit-for-bit unchanged. `openMarket(markets:system:)`
+  opens only while docked at a station with a table; `closeMarket()` and 026's `undock()` clear the flag.
 - `Sources/SwiftSkySimulation/Autopilot.swift` and `AutopilotLaw.swift` — the move order, phases,
   arrival tolerances and the autopilot value held in `SimulationState`, and the per-tick law.
   `Simulation.advance(_:ticks:)` is flown by the autopilot when there is an order;
@@ -214,6 +260,48 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
+- `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
+  the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
+  `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
+  integer step) and fixed bodies bit-identical at every tick. `DrawnBodies` is `InlineArray<16, DrawnBody>`
+  fixed-capacity stack storage filled in place by `StarSystem.drawnBodies(atTick:)`; `FrameLoop`
+  stores the launch system (`systems.first`, loaded once from the bundled JSON with `Bundle.module`)
+  and builds the frame's value in step 4d at the frame's last completed tick, `?? .empty` for the
+  load-failed launch, so nothing draws. `StarSystem.swift` imports Darwin only, for `cos`/`sin`;
+  `StarSystemList.swift` is the logic layer's second Foundation file (after `Commodity.swift`),
+  launch-time only, and a file breaking any rule fails to load whole with a `StarSystemListError`
+  naming the rule — never a partial list. `Package.swift` declares the resource.
+  Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
+  a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
+  dockable; the launch system's station "Cradle" (index 3) carries radius 100.
+- `Sources/SwiftSkySimulation/Docking.swift` (026) — the docking rules: `DockTarget`
+  (`bodyIndex`, `centre`, `dockingRadius` — three value fields, no heap storage) and `Docking`'s
+  constants and pure functions — `dockSpeed = 0.1` u/s, `undockMargin = 1`, `minimumRadius = 2`;
+  `dockTarget(under:in:)`, the order-time hit-test (nearest dockable body whose closed zone contains
+  the point, ties to the earlier body in the data order, never the star or a body without a radius);
+  `isDocked(ship:target:)` (inside the radius and at most `dockSpeed`, both inclusive, checked at
+  every tick boundary only while a dock order is active — in `Simulation.advance(_:ticks:previousPose:)`,
+  never in `tick`, so the prediction never docks); `undockPlacement(ship:target:)` (the docked ray at
+  radius + margin, the heading's ray in the degenerate case). `MoveOrder` (Autopilot.swift) gains
+  `dockTarget: DockTarget?` — non-`nil` is a dock order flown by the untouched `AutopilotLaw` to the
+  body's centre — and `MoveOrderRequest.apply(to:camera:system:)` calls the dock-aware
+  `SimulationState.setOrder(to:system:)`. `SimulationState.docked: DockTarget?` is the docked fact —
+  beside 025's `screenOpen`, a separate fact until 027 unifies them at its Leave intent — and
+  `SimulationState.undock()` is the FR-009 transition (ray placement, velocity and turn exactly zero,
+  heading unchanged, no order); `setOrder` undocks first too, so any order while docked flies. While
+  docked, explicit-input advances step no ship tick (`advance(_:ticks:input:)`). The overlay's dock
+  marker is corner brackets (`OrderOverlayStyle.bracketHalfExtent`/`bracketArmLength`,
+  `swiftsky_overlay_brackets_vertex`) that survive `arrived` and clear at docking; the order log line
+  carries `dock=<bodyIndex>` and `docked body=<name>` once per dock order.
+- `Sources/SwiftSkyRendering/BodySpritePlacement.swift` and `BodySprites.swift` (024) — the bodies'
+  drawing: a second pure placement mirroring `ShipSpritePlacement`, axis-aligned with no heading and
+  a `size` parameter; no camera, no placement. `BodySprites` builds the three kind textures
+  (`star.png`, `planet.png`, `station.png` — SKY-87's 1,024-px sprites in the rendering layer's
+  `Resources/`, byte-identical copies of `design/sprites/`'s, which `verify.sh` checks) once in
+  `Renderer.init` through the texture helper shared with the ship, reusing the ship's `pipelineState`
+  and trilinear sampler — no pipeline state, shader function or sampler of the bodies' own — and
+  every image failure is `RendererError.bodyImageUnavailable`. Drawn above the background and the
+  grid, below the order overlay and the ship.
 - `Sources/SwiftSkyRendering/Debug/DebugWorldGrid.swift` (023) — the faint world-fixed grid,
   instrumented builds only (`--debug-world-grid`): lines every 100 world units with world (0, 0) on
   a crossing, its render pipeline built once by the renderer and drawn after the background and
@@ -233,10 +321,50 @@ artifacts, keep them consistent with these templates.
   `MetalSurfaceView.swift`. Debug and instrumented Release builds log `order view=… world=…` and `arrived world=…`
   lines under subsystem `com.swiftsky.app` (category `frame`). Read them with `/usr/bin/log`: in zsh a
   bare `log` is a shell builtin.
+- `Sources/SwiftSkyPlatform/TradeRequest.swift` and `TradeLogLine.swift` (028, SKY-53) — the market's
+  posted value, the `MoveOrderRequest` precedent: "trade this many tons of that commodity" — direction,
+  commodity index, whole tons, all validated at apply and never by the screen — posted as
+  `SurfaceEvent.tradeRequested` (beside `openMarketRequested` and `closeMarketRequested` on the same one
+  queue) and applied at the frame-boundary drain through `SimulationState.trade`, in queue order, so a
+  stale-screen double-tap can neither overdraw the wallet nor overload the hold. In instrumented builds
+  each applied market intent notes one `TradeLogLine`, written after the counted stretch like the order
+  lines: `market open`, `market close`, `trade buy water 5 accepted` / `trade sell ore 3 rejected
+  notEnoughCredits`; plain Release carries none of it.
 - `Sources/SwiftSkyPlatform/ClickPosition.swift` — the Mac click's bottom-left → top-left flip,
   (x, h − y) against the view's `bounds.height`; pure and tested. The macOS click recogniser is in
   `MetalSurfaceView.swift`: primary button only, Control-click ignored (a secondary click by convention),
   and `acceptsFirstMouse` returns `false`, so the first click on an inactive window only activates it.
+- `Sources/SwiftSkyPlatform/ScreenSnapshot.swift`, `ScreenChannel.swift` and `ScreenModel.swift` (025) —
+  the loop-to-main snapshot channel: the snapshot (the screen's open state, the ship's speed, the
+  hold — exact equality, no heap), the pure change-and-cadence decision (equal → never; a data
+  change → at most 1.0 s apart; an open-state change → prompt; a suppressed channel → never), and the
+  `@MainActor @Observable` model that applies each published snapshot per field in sequence order,
+  created once in `GameSurfaceView.buildSetup()` — no singleton. `FrameLoop` runs the publish check
+  once per frame after the counted stretch, feeding the frame's step-3 timestamp, and the screen
+  state (`screenOpen`, `closeScreen()`) lives in `SimulationState`; the leave intent is the bare
+  `SurfaceEvent.screenLeaveRequested` case, applied at the frame-boundary drain and logged as
+  `screen leave applied` in instrumented builds. `MetalSurfaceRepresentable`'s pure
+  `surfaceHidden(screenOpen:)` hides the surface from assistive technology while a screen is open.
+- `Sources/SwiftSkyPlatform/Screens/` (025, 027, 028) — the directory 001 FR-007a names for SwiftUI
+  management screens. Its first file was 025's instrumented-only proof screen, retired with the
+  snapshot's speed/hold fields by 027; the directory now holds `DockedScreen.swift` (027) — the
+  docked screen, shown by the host's single conditional exactly while the model's published docked
+  flag is true. It reads the model only and posts its intents through the event queue: Leave posts
+  `SurfaceEvent.screenLeaveRequested` (its apply composed with 026's `undock()`), Trade — offered
+  only at a station, derived from the snapshot's body kind — posts `SurfaceEvent.openMarketRequested`
+  (028's market screen answers it; Leave's Escape shortcut applies only while the published market
+  flag says the market is closed, so the market's Back owns the key while it is up). Escape activates
+  Leave on macOS, assistive focus moves to the title on appearance, and the layer's own hit-testing is
+  the whole input isolation — the surface's recognizers receive nothing while it exists.
+  `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the
+  host's single conditional exactly while the model's published `marketOpen` flag is true (Back
+  returns to the docked screen; the closing publish removes the layer). One row per commodity —
+  name, the station's buy and sell prices told apart by wording never colour, tons held, a whole-ton
+  amount stepper, Buy and Sell — plus the wallet and the hold's used and free tons once, the rejected
+  receipt rendered as the catalog message with assistive focus (never a silent no-op), and Back
+  posting `closeMarketRequested` (Escape activates Back on macOS, never Leave). Fixed-width digits
+  on every numeric text; no raw user-facing string literal — every wording through
+  `UserFacingText`, rejection reasons crossing from the logic layer as values.
 - `Sources/SwiftSkyAllocationCounter/` — a C target, Debug and instrumented Release only (its body is under
   `SWIFTSKY_INSTRUMENTATION`): a libmalloc `malloc_logger` hook that counts the frame-loop thread's heap
   allocations inside each frame, and calls one the graphics framework's when a return address between the
@@ -281,12 +409,16 @@ artifacts, keep them consistent with these templates.
   process-wide), and depend on the counter, the rendering and the logic layers to name `RenderSurface`, `Vector2` and
   `SimulationState`. They must never create a Metal device; `verify.sh` enforces this.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
-  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn; together with
+  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn and
+  `--no-bodies` stops the star system's bodies (024); together with
   `--no-debug-overlay` it leaves the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
-  stalls the main thread once (012). `--debug-text` draws the test string with live FPS, and
+  stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
+  body nearest the ship, opening the docked screen at launch, and `--debug-docked-quiet` the same
+  with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
+  docked screen). `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there

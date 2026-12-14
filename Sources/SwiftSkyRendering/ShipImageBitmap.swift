@@ -11,7 +11,7 @@ enum ShipImageError: Error, Equatable, Sendable {
     /// The file exists but is not an image ImageIO can read.
     case undecodable
 
-    /// The image decoded, but it is not 80 × 80 pixels.
+    /// The image decoded, but it is not the expected square size.
     case wrongSize(width: Int, height: Int)
 }
 
@@ -43,15 +43,19 @@ struct ShipImageBitmap: Sendable {
     let bytes: [UInt8]
 
     /// Decodes the image at `url`, whatever its bit depth and colour space, into 8-bit premultiplied
-    /// sRGB.
-    init(contentsOf url: URL) throws(ShipImageError) {
+    /// sRGB — the ship's decode with the expected square size as a parameter, so the bodies' 1,024 ×
+    /// 1,024 sprites reuse the same path and error mapping (024 research R8, FR-011).
+    ///
+    /// - Parameter expectedSize: the square edge the image must have, in pixels. The ship passes 80
+    ///   (005 FR-009); the bodies pass 1,024 (SKY-87's art).
+    init(contentsOf url: URL, expectedSize: Int) throws(ShipImageError) {
         guard FileManager.default.fileExists(atPath: url.path) else { throw .missing }
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw .undecodable }
 
-        let size = Self.sizePixels
+        let size = expectedSize
         guard image.width == size, image.height == size else {
             throw .wrongSize(width: image.width, height: image.height)
         }
@@ -83,5 +87,11 @@ struct ShipImageBitmap: Sendable {
         self.widthPixels = size
         self.heightPixels = size
         self.bytes = pixels
+    }
+
+    /// Decodes the ship's 80 × 80 image: the parameterized init with the ship's size (007 FR-002–
+    /// FR-004), so 007's call site and tests are untouched (024 research R8).
+    init(contentsOf url: URL) throws(ShipImageError) {
+        try self.init(contentsOf: url, expectedSize: Self.sizePixels)
     }
 }

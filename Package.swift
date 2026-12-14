@@ -9,8 +9,10 @@
 //          ├────────────────────────────────────────────▶
 //          └──▶  SwiftSkyAllocationCounter   (C, Debug-only instrumentation, no dependencies)
 //
-// SwiftSkySimulation declares NO package dependencies. Do not add any. (It bundles one data file,
-// commodities.json, read through Foundation's Bundle.module in Commodity.swift only: 022, SKY-52.)
+// SwiftSkySimulation declares NO package dependencies. Do not add any. (It bundles three data files,
+// commodities.json, star-systems.json and market.json, read through Foundation's Bundle.module in
+// Commodity.swift, StarSystemList.swift and StationMarketData.swift only: 022 SKY-52, 024 SKY-49,
+// 028 SKY-53.)
 
 import PackageDescription
 
@@ -63,11 +65,19 @@ let package = Package(
     ],
     targets: [
         // LOGIC LAYER — declares no dependencies. Pure value types and pure functions (FR-011, FR-012c).
-        // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3), and
-        // Foundation in Commodity.swift alone, for Bundle.module and JSONDecoder (022 research R1, SKY-52).
+        // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3),
+        // and Foundation in Commodity.swift, StarSystemList.swift and StationMarketData.swift, for
+        // Bundle.module and JSONDecoder (022 research R1, SKY-52; 024 research R1, SKY-49; 028
+        // research R2, SKY-53).
         .target(
             name: "SwiftSkySimulation",
-            resources: [.copy("Resources/commodities.json")],
+            resources: [
+                .copy("Resources/commodities.json"),
+                // The station market's price tables (028, SKY-53), beside the commodity list it
+                // is validated against — `.copy`, byte-identical shipping, the siblings' rule.
+                .copy("Resources/market.json"),
+                .copy("Resources/star-systems.json"),
+            ],
             swiftSettings: layerSettings
         ),
 
@@ -75,11 +85,17 @@ let package = Package(
         .target(
             name: "SwiftSkyRendering",
             dependencies: ["SwiftSkySimulation"],
-            // The ship image (007 FR-002, research R1): a byte-identical copy of design/sprites/ship.png,
-            // which stays the source of truth — Scripts/verify.sh fails if the two ever differ.
-            // `.copy`, not `.process`: processing may re-encode a PNG, and the shipped bytes would then
-            // stop matching the design file.
-            resources: [.copy("Resources/ship.png")],
+            // The ship image (007 FR-002, research R1) and the three body sprites (024 FR-011, research
+            // R9): byte-identical copies of design/sprites/{ship,star,planet,station}.png, which stay
+            // the source of truth — Scripts/verify.sh fails if any copy ever differs. `.copy`, not
+            // `.process`: processing may re-encode a PNG, and the shipped bytes would then stop
+            // matching the design file.
+            resources: [
+                .copy("Resources/ship.png"),
+                .copy("Resources/star.png"),
+                .copy("Resources/planet.png"),
+                .copy("Resources/station.png"),
+            ],
             swiftSettings: layerSettings
         ),
 

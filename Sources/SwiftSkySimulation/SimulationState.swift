@@ -4,10 +4,18 @@
 /// It holds the tick count, the one ship (004 FR-001) and its autopilot — the current move order and
 /// the autopilot's memory between ticks — so that a copy of the state, advanced on its own, flies
 /// exactly the same path as the original (006 FR-003, FR-014), plus that order's planned path (010
-/// FR-001). It carries no presentation concept — the quad's colour belongs to the rendering layer, not
+/// FR-001), since 025 the screen state — whether a management screen is up (025 FR-008) — and since
+/// 026 the docked state — the body the ship is moored at, or none (026 FR-007). It
+/// carries no presentation concept — the quad's colour belongs to the rendering layer, not
 /// here (FR-012b), and the tick count must never affect what is visible. The renderer draws the ship
 /// from its position and heading (007 FR-001) and writes nothing back; it draws nothing from the order
 /// or its path until SKY-30.
+///
+/// `screenOpen` (025) and `docked` (026) are two distinct facts that live beside each other by
+/// design (026 contract C19): docking adds the gameplay fact and changes nothing in 025's code, and
+/// 027's docked screen unifies them at its Leave intent — the drain applies `undock()`, the
+/// operation both facts' clearing maps to, and `docked` is the open fact the channel publishes and
+/// the screen reads (027 FR-005, research R5).
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
@@ -26,6 +34,48 @@ public struct SimulationState: Sendable, Equatable {
     /// `setOrder(to:)`, so no advance can change it (FR-008).
     public private(set) var plannedPath: PlannedPath
 
+    /// Whether a management screen is open — "docked or not" (025 FR-008). The screen state is a
+    /// logic-layer fact: opened only as an initial condition (`init(tickCount:ship:screenOpen:)`,
+    /// 025 C20), closed only by `closeScreen()`. Since 027's composed Leave the screen state the
+    /// product reads *is* the docked state (026 Key Entities): the channel publishes `docked != nil`
+    /// and the drain's leave applies `undock()`, so this field has no product reader — kept with its
+    /// own transitions and the tests that pin them (025's recorded guarantee, 027 plan: reader-less).
+    /// Never held in a frame-loop variable, a SwiftUI property or any second copy; the renderer never
+    /// sees it, and the platform layer's only source is the published snapshot (025 C17).
+    public var screenOpen: Bool
+
+    /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
+    ///
+    /// The logic-layer fact of docking: set only by the docking transition in
+    /// `Simulation.advance`'s loop, cleared only by `undock()` — which every way of giving an order
+    /// calls first (FR-004), and which 027's Leave intent later maps to. `nil` at launch (the launch
+    /// ship keeps flying, 004 FR-002). While non-`nil` the ship is at exact rest with no order, and
+    /// no second copy of the fact exists anywhere — 025's snapshot publishes it (or its
+    /// name-bearing projection) and 027's screen reads it, neither deciding it.
+    public var docked: DockTarget?
+
+    /// The player's wallet, in whole credits (028 spec FR-004, contracts/trade.md C1, research
+    /// R1). 1,000 at launch; changed only by the trade transition, never negative (C2). A plain
+    /// stored value on the state, not the ship — credits are the player's, and a wallet here
+    /// changes no ship rule or lookup. The setter is module-internal — the transitions live in
+    /// `Trade.swift`, beside the state they extend — so nothing in the state's *public* surface
+    /// can write it (C2).
+    public internal(set) var credits: Int
+
+    /// Whether the market screen is up (028 spec FR-012, contracts/trade.md C11, research R5).
+    /// `false` at launch. Opened only by `openMarket(markets:system:)` while docked at a station
+    /// with a loaded table; closed by `closeMarket()` and by `undock()` — the screen state is a
+    /// logic-layer fact, never a loop variable or SwiftUI property (025 FR-008's rule). The
+    /// setter is module-internal, like the wallet's.
+    public internal(set) var marketOpen: Bool
+
+    /// The last applied trade (028 research R6, contracts/trade.md C1): its direction,
+    /// commodity, tons, outcome and — on a rejection — the reason, with a `seq` that advances
+    /// on every applied trade so a repeated rejection still publishes. The zero receipt at
+    /// launch (`seq == 0`, `accepted == false`, no rejection) names no trade and shows nothing.
+    /// The setter is module-internal, like the wallet's.
+    public internal(set) var tradeReceipt: TradeReceipt
+
     /// The state at launch, before any tick has been advanced, with the launch ship (004 FR-002).
     public init() {
         self.init(tickCount: 0)
@@ -39,23 +89,115 @@ public struct SimulationState: Sendable, Equatable {
 
     /// Creates a state with an explicit tick count and ship. Useful for tests that start mid-flight.
     public init(tickCount: UInt64, ship: Ship) {
+        self.init(tickCount: tickCount, ship: ship, screenOpen: false)
+    }
+
+    /// Creates a state with an explicit tick count, ship and screen state — the initial condition,
+    /// the logic layer's only way of opening a screen in this feature (025 C18, C20). The one thing
+    /// that ever passes `screenOpen: true` is the instrumented-builds-only `--debug-docked` (and its
+    /// quiet twin), parsed in the platform layer; in every other build the state starts closed.
+    public init(tickCount: UInt64 = 0, ship: Ship = Ship(), screenOpen: Bool) {
         self.tickCount = tickCount
         self.ship = ship
         self.autopilot = Autopilot()
         self.plannedPath = .empty
+        self.screenOpen = screenOpen
+        // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
+        // wallet, the market closed and the zero receipt — every init path lands here, so every
+        // state the game or a test builds starts with exactly these.
+        self.credits = 1_000
+        self.marketOpen = false
+        self.tradeReceipt = TradeReceipt(
+            seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+        )
     }
 
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
-    /// predicts the order's path from here (010 FR-007). Every way of giving an order — the player's tap
-    /// and click included — comes through here.
+    /// predicts the order's path from here (010 FR-007). Since 026 it also undocks first, so every
+    /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
+    /// a no-op when the ship is not docked, so every pre-existing flight is unchanged.
     ///
     /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite.
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
         guard let order = MoveOrder(destination: destination) else { return false }
+        undock()
         autopilot.setOrder(order, for: ship)
         plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
         return true
+    }
+
+    /// The dock-aware order entry (026 FR-001, FR-004, contracts/docking.md C4): the world point
+    /// is hit-tested against `system`'s dockable bodies through `Docking.dockTarget(under:in:)` —
+    /// a hit gives a **dock order** to that body, with the body's own position as the destination
+    /// (C5); no hit gives a plain move order to the point — either way replacing any current order
+    /// whole (006 FR-002), undocking first if docked (FR-004) and predicting the path as ever
+    /// (010 FR-007). A non-finite point hits nothing and the order is rejected exactly as
+    /// `setOrder(to:)` rejects it (006 FR-001). The platform layer's tap and click come through
+    /// here, handing in the loaded system (C13, C14).
+    ///
+    /// - Parameters:
+    ///   - destination: The world point under the tap or click.
+    ///   - system: The loaded star system. `nil` — no system, or the load failed — means nothing
+    ///     is dockable and every order is a plain move order (the safe degradation, research R6).
+    /// - Returns: The order now flying, or `nil` if the point was rejected — the state unchanged.
+    @discardableResult
+    public mutating func setOrder(to destination: Vector2, system: StarSystem?) -> MoveOrder? {
+        let target = system.flatMap { Docking.dockTarget(under: destination, in: $0) }
+        guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
+            return nil
+        }
+        undock()
+        autopilot.setOrder(order, for: ship)
+        plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
+        return order
+    }
+
+    /// Undocks (026 FR-009, contracts/docking.md C8): the ship is placed on the ray from the
+    /// docked body's centre through its docked position, at `dockingRadius + undockMargin` from
+    /// the centre (`Docking.undockPlacement` — the ship's heading gives the ray when the positions
+    /// coincide), with velocity and rate of turn exactly zero, the heading unchanged, the docked
+    /// state cleared and **no order created**. A no-op when not docked. Called by both order
+    /// entries (FR-004 holds by construction) and by 027's Leave intent: the frame loop's
+    /// `screenLeaveRequested` drain applies it as the composed transition (027 FR-005, contracts
+    /// intents-and-verification.md L2, C19).
+    public mutating func undock() {
+        guard let target = docked else { return }
+        ship.position = Docking.undockPlacement(ship: ship, target: target)
+        ship.velocity = .zero
+        ship.angularVelocity = 0
+        docked = nil
+        // The market closes with the docking it belongs to (028 spec FR-012, contracts/trade.md
+        // C12): the undock transition also clears the market-open flag, so no screen outlives its
+        // docking even when the close intent never came — this feature's one edit inside 026's
+        // landed transition, and the only clear of the flag besides `closeMarket()`.
+        marketOpen = false
+    }
+
+    /// The docking transition (026 FR-007, contracts/docking.md C7): the order, its phase and the
+    /// planned path are cleared, velocity and rate of turn are set to exactly zero, and `docked`
+    /// records the target. Direct state writes, not a control input — a moored ship is not
+    /// flying, and no input could land it at exact rest (plan's Complexity Tracking). Called only
+    /// by `Simulation.advance`'s loop, at the tick boundary where the docked condition holds;
+    /// every invariant of the docked state is established here (`docked != nil` ⇒ no order, no
+    /// path, exact rest).
+    mutating func dock(at target: DockTarget) {
+        autopilot.clearOrder()
+        plannedPath = .empty
+        ship.velocity = .zero
+        ship.angularVelocity = 0
+        docked = target
+    }
+
+    /// Closes the screen: open → closed, closed → no change (idempotent, 025 FR-009, contract C18).
+    /// The state effect of 025's leave intent, living here where the state it changes lives —
+    /// `setOrder(to:)`'s precedent. It touches nothing else: not the ship, its order, its autopilot,
+    /// its hold — the flying game is untouched. Since 027's composed Leave (T015) the frame loop's
+    /// `screenLeaveRequested` drain applies `undock()` instead — the screen state the publish
+    /// carries is the docked state — so this has no product caller; it remains 025's own transition,
+    /// pinned by its tests (ScreenStateTests).
+    public mutating func closeScreen() {
+        screenOpen = false
     }
 
     /// The distance from the ship to the order's destination, in world units; `nil` without an order

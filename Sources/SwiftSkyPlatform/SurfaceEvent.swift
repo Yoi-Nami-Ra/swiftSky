@@ -42,6 +42,56 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// FR-006, research R2).
     case moveOrderRequested(MoveOrderRequest)
 
+    /// The player asked to leave the open management screen (025 FR-010, contract C21): the first
+    /// screen intent. A bare case, no payload — an intent case carries a `Sendable` payload only when
+    /// the intent has data to deliver, and leave has none.
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in queue
+    /// order with every other event (C22, C23); since 027 the drain answers it with the composed
+    /// transition — the same `SimulationState.undock()` a new order triggers (026 FR-004/FR-009,
+    /// 027 FR-005, contracts L2) — so the screen closes only when the state — and then the
+    /// published snapshot — says undocked (C24). Later tickets' intents (trade) arrive as further
+    /// cases the same way.
+    case screenLeaveRequested
+
+    /// The player asked to open the market while docked at a station (027 FR-006, contracts T1–T4,
+    /// research R4): the docked screen's Trade entry, the seam specs/028's market screen answers.
+    /// A bare case, no payload — the docked state already names the station, and an intent case
+    /// carries a `Sendable` payload only when the intent has data to deliver (T3, 025 FR-010's
+    /// rule).
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in
+    /// queue order with every other event (T1). Since specs/028 the drain's answer is the
+    /// market-open transition (trade.md C11): the market opens only while the ship is docked at
+    /// a station whose table is loaded, and the press is the opening handshake (FR-012).
+    case openMarketRequested
+
+    /// The player asked to close the open market (028 spec FR-012, contracts/trade.md): the
+    /// market screen's Back control. A bare case, no payload — closing has no data to deliver
+    /// (025 FR-010's rule).
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in
+    /// queue order with every other event, like every screen intent (trade.md C16's preamble).
+    /// The drain applies `SimulationState.closeMarket()`; the market closes only when the
+    /// published snapshot says so, never at the button (025 FR-011's rule). Closing while
+    /// closed — or the undock transition clearing the flag first — changes nothing (trade.md
+    /// C12).
+    case closeMarketRequested
+
+    /// The player asked to trade at the docked station (028 spec FR-014, contracts/trade.md):
+    /// the market screen's Buy and Sell actions, one event per action, each naming its
+    /// direction, commodity row and whole tons in the `TradeRequest` payload.
+    ///
+    /// Posted from the main thread through this one queue — the payload is built on the posting
+    /// thread, so posting allocates there and never on the loop's (025 FR-010) — and applied at
+    /// a frame boundary, in queue order with every other event (001 FR-031): several trades
+    /// posted together apply first-posted-first, each against the state the previous left, so a
+    /// stale-screen double-tap can neither overdraw the wallet nor overload the hold (trade.md
+    /// C13). The request owns no rule: the drain maps it onto the logic transition and the
+    /// outcome — accepted or the named rejection — reaches the screen through the receipt
+    /// (FR-015).
+    case tradeRequested(TradeRequest)
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate

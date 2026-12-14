@@ -12,6 +12,14 @@ enum OrderOverlayStyle {
     static let markerRadius = 7.0
     static let markerStroke = 2.0
 
+    /// The dock marker's corner brackets (026 FR-011, research R7, contract C18): the same stroke
+    /// and the same colour as the move marker — the shape alone carries the distinction, so the two
+    /// read the same at any colour vision. The brackets' half-extent is the circle's outer edge
+    /// (markerRadius + markerStroke / 2 = 8 pt), so both markers hold the destination at the same
+    /// glance-distance; each arm runs `bracketArmLength` inward from its corner along the box's edge.
+    static let bracketHalfExtent = markerRadius + markerStroke / 2
+    static let bracketArmLength = 5.0
+
     /// The ship highlight, clear of the 40 pt sprite (014 FR-005).
     static let highlightRadius = 28.0
     static let highlightStroke = 1.5
@@ -59,13 +67,19 @@ struct OrderOverlay: Sendable {
     /// Points → pixels for every size.
     let scale: Double
 
+    /// The order carries a dock target (026 FR-011, contract C18): the destination marker draws as
+    /// corner brackets instead of the circle, and the overlay survives `arrived` — the order
+    /// completes by docking, which clears the order and with it the overlay.
+    let isDockOrder: Bool
+
     /// For pixels → clip space in the shader.
     let surfaceWidthPixels: Double
     let surfaceHeightPixels: Double
 
     /// The overlay for this frame, through the frame's `camera`, or `nil` when nothing of it is drawn:
-    /// no order, the order complete (`arrived`), no planned path, or no camera (014 FR-001, FR-015;
-    /// 023 FR-005, contract C15).
+    /// no order, the order complete (`arrived` — unless it is a dock order, whose overlay survives
+    /// arrival until docking clears the order), no planned path, or no camera (014 FR-001, FR-015;
+    /// 023 FR-005, contract C15; 026 FR-011, C18).
     ///
     /// - Parameter shipPose: the drawn pose, the one the sprite is drawn at (013), never `state.ship`
     ///   (014 FR-012).
@@ -78,7 +92,7 @@ struct OrderOverlay: Sendable {
         let path = state.plannedPath
         guard
             let order = autopilot.order,
-            autopilot.phase != .arrived,
+            autopilot.phase != .arrived || order.dockTarget != nil,
             !path.isEmpty,
             let camera,
             let sprite = ShipSpritePlacement(
@@ -114,6 +128,7 @@ struct OrderOverlay: Sendable {
         linePoints = points
         lineCount = count
         highlightCentre = sprite.centrePixels
+        isDockOrder = order.dockTarget != nil
         self.scale = scale
         surfaceWidthPixels = Double(surface.widthPixels)
         surfaceHeightPixels = Double(surface.heightPixels)

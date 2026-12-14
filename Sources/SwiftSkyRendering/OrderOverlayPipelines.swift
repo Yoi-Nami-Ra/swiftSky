@@ -1,13 +1,13 @@
 import Metal
 
-/// The order overlay's two pipeline states, built once and reused for the life of the renderer
-/// (014 FR-013, research R4).
+/// The order overlay's three pipeline states, built once and reused for the life of the renderer
+/// (014 FR-013, research R4; 026 research R7).
 ///
 /// Nothing here depends on the surface or the order: the per-frame input is an `OrderOverlay`, passed
 /// inline with `setVertexBytes`. There is no vertex buffer to create, refill or share with the GPU
 /// (research R6).
 struct OrderOverlayPipelines {
-    /// Each segment and each ring is one quad, drawn as a triangle strip.
+    /// Each segment, each ring and each bracket arm is one quad, drawn as a triangle strip.
     static let vertexCount = 4
 
     /// One instance per segment of the line.
@@ -15,6 +15,11 @@ struct OrderOverlayPipelines {
 
     /// One instance per ring: the marker and the highlight.
     let ring: any MTLRenderPipelineState
+
+    /// One instance per bracket arm — eight — for a dock order's marker (026 FR-011, C18): corner
+    /// brackets sharing the overlay's fragment, drawn instead of the marker ring when the order
+    /// carries a dock target. The highlight still draws through `ring`.
+    let brackets: any MTLRenderPipelineState
 
     /// Every failure mode is here. Afterwards drawing the overlay allocates nothing.
     init(device: any MTLDevice, library: any MTLLibrary, pixelFormat: MTLPixelFormat) throws(RendererError) {
@@ -27,6 +32,11 @@ struct OrderOverlayPipelines {
         ring = try Self.pipeline(
             "swiftSky.orderOverlay.ring",
             vertex: Self.function("swiftsky_overlay_ring_vertex", in: library),
+            fragment: fragment, device: device, pixelFormat: pixelFormat
+        )
+        brackets = try Self.pipeline(
+            "swiftSky.orderOverlay.brackets",
+            vertex: Self.function("swiftsky_overlay_brackets_vertex", in: library),
             fragment: fragment, device: device, pixelFormat: pixelFormat
         )
     }
@@ -81,4 +91,15 @@ struct OrderOverlayRing {
     var centre: SIMD2<Float>
     var radius: Float
     var halfWidth: Float
+}
+
+/// Mirrors `swiftsky::OverlayBrackets` in Shaders.metal — 24 bytes. `unused` fills the shader struct's
+/// tail padding: without it the Swift size is 20, and Metal API validation rejects binding fewer bytes
+/// than the shader's struct.
+struct OrderOverlayBrackets {
+    var centre: SIMD2<Float>
+    var halfExtent: Float
+    var armLength: Float
+    var halfWidth: Float
+    var unused: Float = 0
 }

@@ -7,6 +7,11 @@ import SwiftSkySimulation
 /// Scalars only, so the frame loop can hold a few of these without copying the 4 KB planned path, and
 /// holding one allocates nothing. Compiled in every build, like the other measurement structs, so it is
 /// tested headlessly; only the frame loop holds them, and only in instrumented builds.
+///
+/// Since 026 the outcome a dock order produces — `.ordered(destination:dockTarget:)` — carries the dock
+/// target (or its absence), so the line identifies a dock order and its body: `recordOrder` writes the
+/// target's body index beside the fields it writes today, and nothing about the plain order's line
+/// changes (026 FR-013, contracts/frame-docking.md C15, research R8).
 struct OrderLogLine: Equatable {
     /// What applying the request did.
     let outcome: MoveOrderOutcome

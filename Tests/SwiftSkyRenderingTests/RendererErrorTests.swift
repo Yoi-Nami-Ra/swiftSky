@@ -15,6 +15,15 @@ struct RendererErrorTests {
         #expect(error.diagnosticCode == "ship_image_unavailable")
     }
 
+    @Test(
+        "Every body-image failure has the one stable code (024 FR-012, contract C28)",
+        arguments: ["star.png is missing from the app", "planet.png: its texture could not be created"]
+    )
+    func bodyImageUnavailable(reason: String) {
+        let error = RendererError.bodyImageUnavailable(reason: reason)
+        #expect(error.diagnosticCode == "body_image_unavailable")
+    }
+
     @Test("Every case has its own diagnostic code")
     func codesAreDistinct() {
         let all: [RendererError] = [
@@ -24,6 +33,7 @@ struct RendererErrorTests {
             .pipelineStateCreationFailed(underlying: "u"),
             .geometryBufferCreationFailed,
             .shipImageUnavailable(reason: "r"),
+            .bodyImageUnavailable(reason: "r"),
         ]
         #expect(Set(all.map(\.diagnosticCode)).count == all.count)
     }

@@ -225,26 +225,45 @@ struct Instrumentation {
     /// that applied it, so the allocations of writing the line are not counted as the event's (011 FR-004).
     /// `Logger` defers the formatting and builds no `String` here (FR-011).
     ///
+    /// Since 026 an applied order may be a **dock order** (FR-013, contract C15): the outcome's dock
+    /// target identifies it — the body's index in the system's data order, the identity `DockTarget`
+    /// itself carries (C1, R4) — so the line writes `dock=<index>` beside the fields it writes today.
+    /// A plain move order's line is byte-identical to before 026: no dock target, no dock field.
+    ///
     /// An applied order also reports its planned path (010 FR-014): the predicted end point and tick,
     /// interpolated exactly as `recordArrival` writes the arrival, so the two lines can be compared as
     /// text (010 SC-009); the number of points; and whether the prediction arrives.
     func recordOrder(_ line: OrderLogLine) {
         let viewPoint = line.viewPoint
         switch line.outcome {
-        case .ordered(let destination):
+        case .ordered(let destination, let dockTarget):
             let end = line.predictedEnd ?? destination
             let endTick = line.predictedTicks
             let points = line.points
             let arrives = line.arrives ? "yes" : "no"
-            Self.log.notice(
-                """
-                order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
-                world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
-                predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
-                ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
-                arrives=\(arrives, privacy: .public)
-                """
-            )
+            if let dockTarget {
+                let bodyIndex = dockTarget.bodyIndex
+                Self.log.notice(
+                    """
+                    order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
+                    world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
+                    dock=\(bodyIndex, privacy: .public) \
+                    predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
+                    ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
+                    arrives=\(arrives, privacy: .public)
+                    """
+                )
+            } else {
+                Self.log.notice(
+                    """
+                    order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
+                    world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
+                    predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
+                    ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
+                    arrives=\(arrives, privacy: .public)
+                    """
+                )
+            }
         case .noCamera:
             Self.log.notice(
                 """
@@ -272,6 +291,67 @@ struct Instrumentation {
             ticks=\(tickCount, privacy: .public)
             """
         )
+    }
+
+    /// Logs one docking: the body the ship moored at, and when (026 FR-013, contract C16). Called once
+    /// per dock order, by the frame loop, after the frame's counted stretch has closed — noted at the
+    /// first frame that sees `state.docked != nil`, written beside the arrival line it sits next to,
+    /// exactly as `recordArrival`'s note-then-write discipline (011 FR-004, research R8). The body's
+    /// name is resolved through the loaded system by the frame loop (the platform layer's only holder
+    /// of it, C13), so the line reads as the debug overlay's order line does (C17).
+    func recordDocked(body: String, tickCount: UInt64) {
+        Self.log.notice(
+            """
+            docked body=\(body, privacy: .public) ticks=\(tickCount, privacy: .public)
+            """
+        )
+    }
+
+    /// Logs one applied screen leave intent (025 FR-010, contract C25): `screen leave applied`, the
+    /// line the frame loop's drain notes when a leave closes the screen and writes here after the
+    /// counted stretch — like `recordOrder`, so the allocations of writing it are not counted as the
+    /// event's (011 FR-004, 011 FR-006). A closed-state leave never reaches here (FR-009, check 7).
+    /// The line carries no data (research R8): the message is a constant, so `Logger` builds no
+    /// `String` here.
+    func recordScreenLeaveApplied() {
+        Self.log.notice("screen leave applied")
+    }
+
+    /// Logs one applied open-market intent (028 spec FR-012, contracts/trade.md C16, research
+    /// R8): `market open`, one line per applied intent, noted by the frame loop's drain and
+    /// written here after the counted stretch — the same mechanism and placement as the leave's
+    /// (`recordScreenLeaveApplied`, 025 FR-010's rule for every applied screen intent). The
+    /// line carries no data: the message is a constant, so `Logger` builds no `String` here.
+    func recordMarketOpen() {
+        Self.log.notice("market open")
+    }
+
+    /// Logs one applied close-market intent (028 contracts/trade.md C16, research R8):
+    /// `market close` — `recordMarketOpen`'s exact shape, for the market screen's Back control.
+    func recordMarketClose() {
+        Self.log.notice("market close")
+    }
+
+    /// Logs one applied trade (028 contracts/trade.md C16, research R8): `trade buy water 5
+    /// accepted` / `trade sell ore 3 rejected notEnoughCredits` — direction, the commodity's id
+    /// (resolved by the frame loop through the loaded commodity ids, the docked line's
+    /// name-resolution shape, with the index as the honest fallback), the whole tons, and the
+    /// outcome with its named reason on a rejection. Called after the counted stretch, like
+    /// `recordOrder`, so the allocations of writing the line are not counted as the event's
+    /// (011 FR-004). `Logger` defers the formatting and builds no `String` here (FR-011).
+    func recordTrade(request: TradeRequest, outcome: TradeOutcome, commodity: String) {
+        let direction = request.direction == .buy ? "buy" : "sell"
+        let tons = request.tons
+        switch outcome {
+        case .accepted:
+            Self.log.notice(
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) accepted"
+            )
+        case .rejected(let rejection):
+            Self.log.notice(
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) rejected \(String(describing: rejection), privacy: .public)"
+            )
+        }
     }
 
     #else

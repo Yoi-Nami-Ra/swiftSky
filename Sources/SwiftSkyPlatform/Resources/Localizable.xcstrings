@@ -1,6 +1,102 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "docked.leave" : {
+      "comment" : "Button that leaves the docked screen by posting the leave intent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        }
+      }
+    },
+    "docked.leave.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's Leave button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undock and return to flight"
+          }
+        }
+      }
+    },
+    "docked.title" : {
+      "comment" : "Title of the docked screen. %@ is the docked body's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked at %@"
+          }
+        }
+      }
+    },
+    "docked.title.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's title. %@ is the docked body's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked at %@"
+          }
+        }
+      }
+    },
+    "docked.titleFallback" : {
+      "comment" : "The docked screen's title when the docked body's name is empty or absent: the localized wording alone, never a blank title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked"
+          }
+        }
+      }
+    },
+    "docked.trade" : {
+      "comment" : "Button that posts the open-market intent; offered only while docked at a station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trade"
+          }
+        }
+      }
+    },
+    "docked.trade.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's Trade button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the market"
+          }
+        }
+      }
+    },
+    "failure.bodyImageUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ names the body image and the step that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not load a body image (%@). The installation may be incomplete."
+          }
+        }
+      }
+    },
     "failure.geometryBufferCreationFailed" : {
       "comment" : "Renderer-failure explanation.",
       "extractionState" : "manual",
@@ -56,7 +152,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "swiftSky's shader library is missing the function “%@”. The installation may be incomplete."
+            "value" : "swiftSky's shader library is missing the function \u201c%@\u201d. The installation may be incomplete."
           }
         }
       }
@@ -93,6 +189,234 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "swiftSky cannot start"
+          }
+        }
+      }
+    },
+    "market.amount" : {
+      "comment" : "Label of a market row's whole-ton amount control. %d is the chosen whole tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount: %d tons"
+          }
+        }
+      }
+    },
+    "market.amount.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's amount control. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ amount"
+          }
+        }
+      }
+    },
+    "market.amount.accessibilityValue" : {
+      "comment" : "Accessibility value of a market row's amount control. %d is the chosen whole tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d tons"
+          }
+        }
+      }
+    },
+    "market.back" : {
+      "comment" : "Button that closes the market screen back to the docked screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "market.buy" : {
+      "comment" : "Button that posts one buy of the row's commodity and amount.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy"
+          }
+        }
+      }
+    },
+    "market.buy.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's Buy button. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy %@"
+          }
+        }
+      }
+    },
+    "market.buyPrice" : {
+      "comment" : "The station's buy price — what the player pays per ton. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy price: %d cr"
+          }
+        }
+      }
+    },
+    "market.credits" : {
+      "comment" : "The wallet. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credits: %d"
+          }
+        }
+      }
+    },
+    "market.hold" : {
+      "comment" : "The hold's used, capacity and free tons. %1$d used, %2$d capacity, %3$d free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold: %1$d / %2$d tons, %3$d free"
+          }
+        }
+      }
+    },
+    "market.rejection.generic" : {
+      "comment" : "Rejection message for a reason the controls cannot produce; a safety wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trade rejected."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughCargoHeld" : {
+      "comment" : "Rejection message: a sell of more tons than the hold holds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough cargo held."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughCredits" : {
+      "comment" : "Rejection message: a buy costing more than the wallet holds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough credits."
+          }
+        }
+      }
+    },
+    "market.rejection.notEnoughHoldSpace" : {
+      "comment" : "Rejection message: a buy of more tons than the hold's free space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough hold space."
+          }
+        }
+      }
+    },
+    "market.rejection.notDocked" : {
+      "comment" : "Rejection message: a trade while not docked at a station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not docked at a station."
+          }
+        }
+      }
+    },
+    "market.sell" : {
+      "comment" : "Button that posts one sell of the row's commodity and amount.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell"
+          }
+        }
+      }
+    },
+    "market.sell.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's Sell button. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell %@"
+          }
+        }
+      }
+    },
+    "market.sellPrice" : {
+      "comment" : "The station's sell price — what the station pays per ton. %d is whole credits.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell price: %d cr"
+          }
+        }
+      }
+    },
+    "market.title" : {
+      "comment" : "Title of the market screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market"
+          }
+        }
+      }
+    },
+    "market.tonsHeld" : {
+      "comment" : "Tons held of the row's commodity. %d is whole tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held: %d tons"
           }
         }
       }

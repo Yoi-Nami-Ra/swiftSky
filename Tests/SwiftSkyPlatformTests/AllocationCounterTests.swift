@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 
 @testable import SwiftSkyPlatform
+@testable import SwiftSkySimulation
 
 #if SWIFTSKY_INSTRUMENTATION
 import SwiftSkyAllocationCounter
@@ -196,6 +197,58 @@ struct AllocationCounterTests {
         #expect(sky_alloc_counter_install(nil, 0))  // and can be installed again
         sky_alloc_counter_uninstall()
         #expect(currentMallocLogger() == before)
+    }
+
+    // MARK: - The snapshot's market fields (028 market-screen.md C4, 025 FR-002)
+
+    @Test("Building and comparing a market snapshot allocates nothing")
+    func marketSnapshotBuildAndCompareAllocateNothing() {
+        // 028 contracts/market-screen.md C4 / 025 FR-002: the per-frame change check builds a
+        // candidate and compares it against the last published value on every open frame — the
+        // market's fields (wallet, receipt, 16 price rows, hold facts) must not turn that into an
+        // allocation. Measured here because only this serialized suite may install the
+        // process-wide hook; the field-by-field shape is pinned in ScreenSnapshotMarketTests.
+        let counts = withCounter {
+            onDedicatedThread {
+                // The state, system and market are built outside the stretch: only the snapshot
+                // build and the compare are counted, the frame loop's own per-frame work.
+                var state = SimulationState(tickCount: 3, ship: Ship(), screenOpen: false)
+                state.docked = DockTarget(bodyIndex: 0, centre: Vector2(x: 0, y: 0), dockingRadius: 10)
+                state.marketOpen = true
+                let station = StarSystemBody(
+                    id: "port",
+                    name: "Port",
+                    kind: .station,
+                    size: 6,
+                    placement: .fixed(Vector2(x: 0, y: 0)),
+                    dockingRadius: 10
+                )
+                let system = StarSystem(id: "sys", name: "S", bodies: [station])
+                let list = try! CommodityList(decoding: Data("""
+                { "commodities": [ { "id": "water", "name": "Water", "basePrice": 10 } ] }
+                """.utf8))
+                let market = try! StationMarketData(
+                    decoding: Data("""
+                    { "stations": [ { "id": "port", "prices": [
+                        { "commodity": "water", "buy": 12, "sell": 7 } ] } ] }
+                    """.utf8),
+                    stationIDs: ["port"],
+                    list: list
+                )
+                var last = ScreenSnapshot(state: state, system: system, market: market)
+                // Warm-up: the first build's generic witness setup and the inline-array metadata
+                // belong outside the stretch (the `Cell` warm-up's own precedent).
+                last = ScreenSnapshot(state: state, system: system, market: market)
+                sky_alloc_frame_begin()
+                repeatWithoutAllocating(1_000) {
+                    let candidate = ScreenSnapshot(state: state, system: system, market: market)
+                    if candidate == last { last = candidate }
+                }
+                return sky_alloc_frame_end()
+            }
+        }
+        #expect(counts.app == 0)
+        #expect(counts.graphics == 0)
     }
 }
 #endif
