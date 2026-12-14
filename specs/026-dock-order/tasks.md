@@ -302,19 +302,19 @@ both platforms, before (T001's baseline) and after.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T024 [P] Update `CLAUDE.md`: add spec 026 to the "Built so far" paragraph (tap a dockable
+- [x] T024 [P] Update `CLAUDE.md`: add spec 026 to the "Built so far" paragraph (tap a dockable
   body for a dock order; the docked condition and undock placement; the overlay's dock brackets) and
   add `Docking.swift`, the dock target on `MoveOrder`, `SimulationState.docked`/`undock()` and the
   data file's `dockingRadius` to Key locations; record the boundary note for 027's implementer in
   `specs/026-dock-order/quickstart.md`'s notes — Leave's undock intent maps to
   `SimulationState.undock()`, the docked screen's open fact is `state.docked` (C19)
-- [ ] T025 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
+- [x] T025 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
   (quickstart checks 1, 2): all existing and new tests pass, 10 identical passes, no `warning:`
   lines, the Release-instrumentation check passes; complete the Evidence table in
   `specs/026-dock-order/quickstart.md`; compare the final diff against the spec's acceptance
   criteria and FRs, recording only observed results and naming anything unrun as unverified
   (constitution's workflow gate). Depends on T009–T023
-- [ ] T026 Mark `.tickets/50.yaml` `status: done`. Depends on T025
+- [x] T026 Mark `.tickets/50.yaml` `status: done`. Depends on T025
 
 ---
 

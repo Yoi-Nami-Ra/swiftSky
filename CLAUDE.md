@@ -59,7 +59,11 @@ the counted stretch, change-driven with data publishes at most 1 Hz and open-sta
 a per-field `@MainActor` model; the leave intent as a bare `SurfaceEvent` case; the screen state
 (`screenOpen`, `closeScreen()`) in the simulation state; the surface hidden from VoiceOver while a
 screen is open; the instrumented-only verification screen in `Screens/` behind `--debug-docked` and
-`--debug-docked-quiet`).
+`--debug-docked-quiet`) and
+`specs/026-dock-order` (tap a dockable body for a dock order — the world point hit-tested in the
+logic layer at order time, the docked condition checked at every tick boundary while a dock order is
+active, and the undock placement just outside the zone at rest; the overlay's dock marker is corner
+brackets, distinct by shape, surviving `arrived` and clearing at docking).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -236,6 +240,28 @@ artifacts, keep them consistent with these templates.
   `StarSystemList.swift` is the logic layer's second Foundation file (after `Commodity.swift`),
   launch-time only, and a file breaking any rule fails to load whole with a `StarSystemListError`
   naming the rule — never a partial list. `Package.swift` declares the resource.
+  Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
+  a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
+  dockable; the launch system's station "Cradle" (index 3) carries radius 100.
+- `Sources/SwiftSkySimulation/Docking.swift` (026) — the docking rules: `DockTarget`
+  (`bodyIndex`, `centre`, `dockingRadius` — three value fields, no heap storage) and `Docking`'s
+  constants and pure functions — `dockSpeed = 0.1` u/s, `undockMargin = 1`, `minimumRadius = 2`;
+  `dockTarget(under:in:)`, the order-time hit-test (nearest dockable body whose closed zone contains
+  the point, ties to the earlier body in the data order, never the star or a body without a radius);
+  `isDocked(ship:target:)` (inside the radius and at most `dockSpeed`, both inclusive, checked at
+  every tick boundary only while a dock order is active — in `Simulation.advance(_:ticks:previousPose:)`,
+  never in `tick`, so the prediction never docks); `undockPlacement(ship:target:)` (the docked ray at
+  radius + margin, the heading's ray in the degenerate case). `MoveOrder` (Autopilot.swift) gains
+  `dockTarget: DockTarget?` — non-`nil` is a dock order flown by the untouched `AutopilotLaw` to the
+  body's centre — and `MoveOrderRequest.apply(to:camera:system:)` calls the dock-aware
+  `SimulationState.setOrder(to:system:)`. `SimulationState.docked: DockTarget?` is the docked fact —
+  beside 025's `screenOpen`, a separate fact until 027 unifies them at its Leave intent — and
+  `SimulationState.undock()` is the FR-009 transition (ray placement, velocity and turn exactly zero,
+  heading unchanged, no order); `setOrder` undocks first too, so any order while docked flies. While
+  docked, explicit-input advances step no ship tick (`advance(_:ticks:input:)`). The overlay's dock
+  marker is corner brackets (`OrderOverlayStyle.bracketHalfExtent`/`bracketArmLength`,
+  `swiftsky_overlay_brackets_vertex`) that survive `arrived` and clear at docking; the order log line
+  carries `dock=<bodyIndex>` and `docked body=<name>` once per dock order.
 - `Sources/SwiftSkyRendering/BodySpritePlacement.swift` and `BodySprites.swift` (024) — the bodies'
   drawing: a second pure placement mirroring `ShipSpritePlacement`, axis-aligned with no heading and
   a `size` parameter; no camera, no placement. `BodySprites` builds the three kind textures

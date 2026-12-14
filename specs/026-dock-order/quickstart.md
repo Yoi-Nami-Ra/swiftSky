@@ -75,15 +75,116 @@ are reported as unverified, never as passing).
 
 | Check | Platform / build | Date | Outcome |
 |-------|------------------|------|---------|
+| 1 | Headless (no GPU, no running app), macOS 27.2.1, Apple silicon | 2026-12-14 | **PASS (T025, the after-figure)** — `./Scripts/verify.sh` exits 0, **VERIFICATION PASSED — all stages green**: Metal toolchain preflight, the design-file byte-identity checks (ship, bodies, both app icons), app version single-source, `swift build` (layer boundary enforced), the headless test suite — **502 tests** (215 + 159 + 128 across the three targets, up from the baseline's 447), zero failures — both app targets (`xcodebuild` macOS + iOS), and the Release-instrumentation check (instrumented macOS carries the instrumentation, plain Release carries none, 001 check 27). The ten-pass determinism run (`swift test --build-system swiftbuild` 10×, [Notes → Final verification and audit (T025)](#final-verification-and-the-acceptance-criteria-audit-t025)): 10 identical passes, exit 0 each, zero failures, no `warning:` lines beyond the one SwiftPM build-graph line `verify.sh` itself whitelists |
+| 2 | Headless, `swift test --build-system swiftbuild` (Simulation target) | 2026-12-14 | **PASS (T009, re-verified T025)** — the condition's two inclusive bounds and their outsides are pinned: "Docked at distance exactly the radius and speed exactly dockSpeed — both bounds inclusive", "Just outside either bound does not dock at that tick", plus the mid-brake and keeps-flying-after-arrival cases ("A from-speed flight crossing the zone still braking docks mid-brake", "An order that passes through arrival keeps flying the dock order until the speed decays (FR-007)") and the condition's purity across ten runs (C12); all green in the suite, compared bit for bit through `StateBits` |
+| 3 | Headless, `swift test --build-system swiftbuild` (Simulation target) | 2026-12-14 | **PASS (T009, re-verified T025)** — the hit-test: "A point at the exact radius hits — the bound is inclusive", "A point just outside the radius does not hit", "Overlapping zones resolve to the nearest centre", "An exact tie resolves to the earlier body in the data order, never at random", "The star never matches, and a body without a docking radius never matches", "A non-finite point hits nothing", plus purity across ten runs; the dock-aware order path is pinned from the platform side too (MoveOrderRequestTests: "A tap whose world point is inside a station's zone is a dock order carrying the target", "A tap on the star is a plain move order") |
+| 4 | Headless, `swift test --build-system swiftbuild` (Simulation target) | 2026-12-14 | **PASS (T015, re-verified T025)** — undocking: "Undock places the ship on the docked ray at exactly radius + 1, at exact rest, heading unchanged (FR-009)", "Off the axes the placement still follows the docked ray", "A docked position at the centre undocks along the ship's heading — the degenerate ray", "Undocking a ship that is not docked changes nothing", "A new order while docked — dock or move — undocks first and then flies (FR-004)", "A plain order at rest inside a zone never docks, and nothing re-docks without a dock order (FR-010)", "Dock → undock → re-dock round trips bit-identically" |
+| 5 | Headless, `swift test --build-system swiftbuild` (Simulation target) | 2026-12-14 | **PASS (T010/T016, re-verified T025)** — the frozen ship and the clock: "After docking, further autopilot-flown ticks move the ship not at all while the clock runs (C7)", "Explicit input steps no tick of a docked ship while the tick count advances (C10)", "The ship flies normally again the tick after undocking (C10, FR-009)"; and the law untouched: "A dock order flies bit-identically to the same flight as a plain move order, until it docks" |
+| 6 | Headless, `swift test --build-system swiftbuild` (Simulation target) | 2026-12-14 | **PASS (T009, re-verified T025)** — the data rules: "A docking radius below the 2-unit floor fails the whole load", "A docking radius smaller than the body's drawn square fails the whole load", "A docking radius on a star fails the whole load", "A docking radius on an orbiting body fails the whole load", "A docking radius no double can hold fails the whole load", and "The shipped launch system loads with the station's docking radius 100 (FR-008)" |
 | 12 | macOS 27.2.1, Apple silicon, 120 Hz display, instrumented Release + iPhone 18 Pro simulator (iOS 27.3) instrumented Release, same machine, same build mode, same method (011's check 25) | 2026-12-14 | **PASS (T022–T023)** — before-figures: [Notes → Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures); after-figures: [Notes → Phase 6 (T022–T023)](#phase-6-t022--t023--check-12-the-hot-path-pays-nothing-for-docking). On both platforms the after-run repeated the before-workload's move order at the same view/world point (macOS view (210, 151) → world (−359.5, 200.5); iOS view (252.666667, 202.000000) → world (−184.333333, −1.0)) and added the docking half (a dock order to Cradle flown to docking, one undock-and-fly): every summary but the iOS launch one-off reports `allocs=0 allocframes=0`, the order frames ride at `eventallocs=1` exactly as before, and steady means are not worse than the before-figures (macOS 0.195–0.238 ms vs before 0.24–0.25; iOS 0.199–0.235 ms vs before 0.278–0.361). The dock- and undock-leg summaries sit inside each run's steady mean range with zero allocations — the feature's own cost on the hot path is nothing measurable. Honest caveats: each after-run's worst frame (macOS 8.436 ms vs budget 8.333; iOS 19.049 ms vs budget 16.667) and its one dropped frame both fall in the launch window, before the workload's first order — launch/host-load outliers, not docking (before-runs: worst 4.25/15.96 ms, dropped=0, with launch-window `mainworst` outliers of their own); the macOS before-run's click-frame `allocs=6` (AppKit event path) did not reproduce (`allocs=0` on every after-frame); the after-workload needed positioning hops (plain move orders) to bring the station on screen, recorded in the notes |
 | 8 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T014) — docking completes and is observable; lines, pixels and caveats in [Notes → Phase 3 device run (T014)](#phase-3-device-run-t014--checks-8-and-10). Two runs, both with synthetic `CGEvent` clicks on the app window and `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate, raw log `/tmp/sky26p3/check8-final.log`): the dock order line carries `dock=3` (`order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes`), the arrival line still fires (`arrived world=(399.920754, 0.030794) ticks=9950`), and exactly one `docked body=Cradle ticks=9967` per run — 17 ticks after arrival, the order still active while the speed decayed, then docking (FR-007, C16). The ship stopped dead inside the zone (arrival at (399.92, 0.03), the station's centre); the order overlay (ring, marker, remaining path) is present mid-flight and gone in the docked screenshot — cleared by docking, not arrival. The debug overlay's order line reads `docked` with the station's name: `order   docked Cradle`, glyph-read from the screenshot (the `--no-bodies` run's clean black background), against `order   none` at launch. Caveats: the 17-tick (~0.3 s) arrived-but-not-yet-docked window was not captured frame-by-frame — the log's tick gap and the bracketing screenshots are the evidence the order outlived arrival; the overlay text was read in the `--no-bodies` run because the star's disc sits behind the text block in the bodies-drawn run (the text renders there too, but the glyph reading needed the clean background) |
 | 10 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), same window | 2026-12-14 | PASS (T014) — the star is a plain move order. The click, inside the star's art (view (719.5, 252.5) → world (150, 99), within the star's 600-unit square, outside every zone), logged `order view=(719.500000, 252.500000) world=(150.000000, 99.000000) predicted=(149.931419, 98.953155) ticks=8906 points=203 arrives=yes` — **no `dock=` field**, a plain move order byte-identical in shape to the pre-026 order line (C3, C15); the ship flew it and arrived at (149.93, 98.95), over the star's art, no `docked` line in that leg. The overlay's ring, marker and path were visible mid-flight (13,700 white pixels in the ship's ring annulus in `/tmp/sky26p3/star-flight.png`), and the marker is the plain circle — the dock marker's own shape (corner brackets) is check 7, Phase 5 (T019), so the two markers' side-by-side comparison is recorded there |
 | 9 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T017) — while docked, a click anywhere else undocks first and flies, and a click on the station re-docks. Both undock legs logged a plain order with **no `dock=` field** (world (100.11, 250.00) and (699.82, −250.01)) followed by its `arrived` line — the ship left the docked state and flew (FR-004, C4); the re-dock logged `order … world=(400.000000, 0.000000) dock=3`, then `arrived world=(399.936201, 0.053288) ticks=26819`, then `docked body=Cradle ticks=26836` — 17 ticks after arrival, docking completing the order as in check 8 (FR-007, C16). The undock start position: on the docked ray at 101 units from the station's centre — ~71 units beyond the station's drawn square's edge (half-extent 30); the screenshots bracket it but this session's pixel captures carry a stuck-screenshot-UI artifact, so the exact placement rests on the headless suite (T015 pins it bit-exactly) — lines, pixels and caveats in [Notes → Phase 4 device run (T017)](#phase-4-device-run-t017--check-9) |
 | 7 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T021) — the dock order's marker is corner brackets, the plain move's is the circle, distinct by shape at the same colour; the path runs to the marker and the marker clears at docking. Side by side (the `--no-bodies` run, clean black background): the plain move to world (450, −300) draws a closed **ring** (marker pixels in a circle band r≈12–16 px, cardinal directions covered 4/4, `/tmp/sky26p5/nbA-circle.png`), the dock order at the station draws **four corner Ls opening towards the destination** — an open box with a gap mid-edge on all four sides — with the remaining path ending at its centre (`/tmp/sky26p5/nbB2-brackets.png`, zoom dumps in the raw log dir); the bodies-drawn run shows the same brackets over the station's art (`/tmp/sky26p5/bodies-brackets.png`). Log legs verbatim in [Notes → Phase 5 device run (T021)](#phase-5-device-run-t021--checks-7-and-11): plain orders carry **no `dock=` field**, the station click logs `order … world=(400.000000, 0.000000) dock=3`, then `arrived … ticks=23773` and `docked body=Cradle ticks=23790` — 17 ticks (~0.3 s) apart, the order outliving arrival exactly as headless test "A dock order's overlay survives arrival, until docking clears the order" pins. Caveats (honest): the 0.3-s arrived window was again not caught frame-by-frame (a log-poll-triggered `screencapture` fired ~0.5 s after the `arrived` line, after docking) — the tick gap plus the mid-flight (marker present) and docked (marker gone: the bracket region holds 215 overlay-coloured pixels mid-flight, 0 docked) captures bracket it; and this desktop session still carries the stuck macOS Screenshot UI (see phase 4's caveat) — its process was killed (screencaptureui) but its remnant still composites R/G/B stripes into every screen capture, so sub-pixel marker geometry is not reliably measurable from captures; the shape reading above is from the stripe-filtered bright-pixel pattern, and the geometry's proof is the shader plus the headless suite |
 | 11 | iPhone 18 Pro simulator (iOS 27.3), instrumented Release (`simctl install`/`launch`), tapped through the Device Hub window by synthetic `CGEvent` (tap mapping re-derived this session: the device shows the app in **landscape**, view = (1.2048·(screen.y−216.3), −1.2048·(screen.x−1150.7)) — verified exactly by the logged `view=` of three probe taps) | 2026-12-14 | PASS (T021) — the full flow by tap: launch, a calibration probe, then taps that walk the ship to where the station is on the sim's narrow screen, then the station tap logs `order view=(698.000000, 209.000000) world=(400.000000, 0.000000) dock=3 predicted=(399.930570, -0.003701)`, then `arrived world=(399.930570, -0.003701) ticks=9588` and `docked body=Cradle ticks=9603` — read via `xcrun simctl spawn booted log stream` exactly as the check requires — then a tap elsewhere while docked logs a plain order with **no `dock=` field** (`order view=(252.666667, 202.000000) world=(215.695466, -0.998617)`): the ship undocked and flew (FR-004, C4). The mid-flight simulator capture (`simctl io booted screenshot`, the simulator's own framebuffer — not stripe-contaminated) shows the remaining path drawn; the marker shape is the same one code path as macOS's (one renderer), so check 7's side-by-side is the shape evidence. Raw log `/tmp/sky26p5/check11-ios.log`, captures `/tmp/sky26p5/sim-*.png` |
-| —     | —                | —    | (filled in as checks are run) |
 
 ## Notes
+
+### Final verification and the acceptance-criteria audit (T025)
+
+**Conditions**: 2026-12-14, macOS 27.2.1, Apple silicon; the branch's final state (phase-6 commit
+`c118599` plus this phase's doc edits — `CLAUDE.md`, this file, `tasks.md`; no source change in
+phase 7). Checks actually run this phase: `./Scripts/verify.sh` (once) and
+`swift test --build-system swiftbuild` (ten consecutive runs, logs `/tmp/sky26p7/run-1..10.log`).
+Nothing else was run; everything below names its evidence.
+
+**`verify.sh`**: exit 0, **VERIFICATION PASSED — all stages green** — Metal toolchain preflight;
+ship/body/icon design-file byte identity; app version single-source; `swift build` (layer boundary
+enforced); the headless suite (**502 tests**: 215 + 159 + 128 across the three targets, up from the
+baseline's 447 — [Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures) — zero
+failures); both app targets (`xcodebuild` macOS and iOS); and the Release-instrumentation check —
+the instrumented macOS build carries the instrumentation, plain Release carries none (001 check
+27) — quickstart check 1's after-figure.
+
+**The ten-pass determinism run**: ten consecutive `swift test --build-system swiftbuild` runs, each
+exit 0, each **502 passed / 0 failed** (215 + 159 + 128); the per-run outcome lists (every
+`✔ Test … passed` / `✔ Suite … passed` / `Test run with …` line, durations stripped) are
+**byte-identical across all ten runs** (557 outcome lines per run) — 10 identical passes, the
+suite deterministic (001 FR-033, SC-013 context). Warnings: **zero** `warning:` lines in every run
+except the single SwiftPM build-graph line `warning: missing creator for mutated node: ('….build/…/swiftSky_SwiftSkyRendering.bundle/Contents/MacOS')` — the exact line
+`Scripts/verify.sh` itself whitelists as `KNOWN_BUILD_SYSTEM_WARNING` (a warm-build graph artifact
+of the swiftbuild build system, not a source diagnostic; `verify.sh`'s own warning gate excludes it,
+and its stage passed). No other warning appears in any of the ten logs or in `verify.sh`.
+
+**The final diff against the spec** (SKY-50's commits `890d9c3..c118599` plus this phase's doc
+edits; 27 files + docs, +2,397/−159 in source and tests): the docking rules land in
+`Sources/SwiftSkySimulation/Docking.swift` (new, 150 lines); `star-systems.json` gains the station's
+`dockingRadius: 100`; `StarSystem.swift`/`StarSystemList.swift` gain the field and its five
+load-failing validations; `Autopilot.swift` gains `MoveOrder.dockTarget`; `SimulationState.swift`
+gains `docked`, `setOrder(to:system:)` and `undock()`; `Simulation.swift` gains the tick-boundary
+check and the frozen ship; the platform layer gains the dock-aware `MoveOrderRequest.apply`, the
+`dock=`/`docked` log fields (`OrderLogLine`, `Instrumentation`, `FrameLoop`), and the body-name
+hand-off (`GameSurfaceView`); the rendering layer gains the brackets (`OrderOverlay`,
+`OrderOverlayPipelines`, `Shaders.metal`, `Renderer`, `Debug/DebugOverlay`). Tests:
+`DockingTests.swift` (new, 786 lines), `SimulationTests`, `MoveOrderRequestTests`,
+`OrderLogLineTests`, `DebugOverlayTests`, `OrderOverlayTests`, `ClickPositionTests`, `StateBits`.
+**Untouched, exactly as the plan requires**: `AutopilotLaw.swift` and `PlannedPath.swift` (R2/R3 —
+the law reads only the destination, the prediction never docks), `Scripts/verify.sh`,
+`Scripts/build-instrumented.sh` and `Package.swift`, and all of 025's channel/screen code (C19).
+
+**FR-by-FR** (observed results only):
+
+- **FR-001** (the hit-test, deterministic, nearest zone, tie by data order): verified headlessly
+  (DockingTests' seven hit-test cases incl. purity across ten runs) and on device (rows 8/10's
+  order lines: `dock=3` for the station click, no `dock=` field elsewhere).
+- **FR-002** (dockable iff `dockingRadius`, planet/station only): verified (the star/radius-less
+  tests; the loader's five rejections; the shipped data: Cradle 100, planets and star none).
+- **FR-003** (the dock order names its target, flies under the untouched autopilot): verified
+  (SimulationTests' bit-identical flight; MoveOrderRequestTests' dock-order outcome cases).
+- **FR-004** (any order while docked undocks first): verified (DockingTests' undock-first case;
+  device rows 9 and 11's undock legs).
+- **FR-005** (`dockSpeed = 0.1` u/s, one named constant, inclusive): verified (`Docking.dockSpeed`,
+  the inclusive-bound test).
+- **FR-006** (the condition at every tick boundary, both bounds inclusive, only against the
+  order's target): verified (the exactly-at-bound and just-outside tests; the mid-brake and
+  keeps-flying cases).
+- **FR-007** (docking at the current position; order and path cleared; velocity and turn exactly
+  zero; `tickCount` advances; the frozen ship): verified (SimulationTests' C7/C10 cases through
+  `StateBits`).
+- **FR-008** (the radius data rules fail the whole load loudly): verified (DockingTests' five
+  rejection cases plus the shipped-file load).
+- **FR-009** (the undock ray at radius + 1, exact rest, heading unchanged, degenerate ray, no
+  order): verified (DockingTests' four undock cases); the device pixel measurement is **unverified
+  beyond directional support** (row 9's caveat — the capture-based bracket 101–128 units is
+  consistent with 101 but does not resolve it; the headless suite is the proof).
+- **FR-010** (no re-dock without a dock order): verified (the never-re-docks case).
+- **FR-011** (brackets distinct by shape; the overlay survives `arrived` and clears at docking;
+  plain orders unchanged): verified headlessly (OrderOverlayTests' three dock cases) and on device
+  (rows 7 and 11); the brackets' **sub-pixel geometry is unverified from captures** (row 7's
+  caveat: stripe-contaminated captures; the shape reading is from the bright-pixel pattern, the
+  geometry's proof is the shader plus the headless suite).
+- **FR-012** (the debug overlay's `dock`/`docked` lines with the body name): verified
+  (DebugOverlayTests' seven cases; row 8's glyph-read `order   docked Cradle`).
+- **FR-013** (the order log line identifies the dock order and its body): verified
+  (OrderLogLineTests; every device row's `dock=3` / `docked body=Cradle` lines).
+- **FR-014** (no allocation in the per-tick check, the hit-test or the transitions): verified
+  structurally (T022's read) and by measurement (check 12's row: `allocs=0` on every non-launch
+  summary on both platforms, dock-leg means inside the steady range).
+
+**SC-by-SC**: **SC-001** PASS (rows 8 and 11 — docking completes by tap/click on both platforms);
+**SC-002** PASS (row 1 — the single command, 502 tests, the coverage list above);
+**SC-003** PASS (rows 9 and 11 — undock on both platforms); **SC-004** PASS (row 12 — zero
+allocations per frame, before and after, both platforms); **SC-005** PASS (row 7 — brackets vs
+circle side by side, distinguishable without colour; row 11 for the shared code path on iOS).
+
+**Honestly unverified** (recorded, never counted as passing): the ~0.3-s arrived-but-not-yet-
+docked window was not captured frame-by-frame on any device run (rows 7, 8, 9 — the log tick gaps
+and bracketing captures are the evidence; the survival rule itself is pinned headlessly, T020);
+the undock placement's exact on-device position (row 9) and the marker's sub-pixel geometry
+(row 7) are not resolvable from this session's captures (the stuck Screenshot UI's stripe remnant)
+— both rest on their headless proofs with the captures as directional support. Phase-6 raw logs
+(`mac-after.log`, `ios-after.log` and the summary extracts) live under `/tmp/sky26p6/`, cited by
+path as the phase-6 evidence; phase-7's ten test logs live under `/tmp/sky26p7/`.
 
 ### Phase 6 (T022–T023) — check 12: the hot path pays nothing for docking
 
@@ -396,3 +497,23 @@ Read from 024's and 025's landed code on 2026-12-14, fixing every expectation pl
 | the body list's index order (C1's identity, FR-001's tie-break) | **`StarSystem.bodies: [StarSystemBody]`**, in data order = draw order; `DockTarget.bodyIndex` is the index into this array. The launch system's order: `[0]` star "Ember", `[1]` planet "Thistle" (orbit r=1800), `[2]` planet "Marrow" (orbit r=4800), `[3]` station "Cradle" (fixed (400, 0), size 60) — the system's one dockable body, **index 3** |
 
 025's landed boundary, confirmed distinct from this feature's `docked` (C19): `SimulationState.screenOpen: Bool` + `closeScreen()`, `SurfaceEvent.screenLeaveRequested`, `ScreenSnapshot` (`screenOpen`, `shipSpeed`, `hold`), `ScreenChannel`/`ScreenModel`, the loop's `publishScreenSnapshot()` after the counted stretch, `Screens/VerificationScreen.swift`, `--debug-docked`/`--debug-docked-quiet`, `surfaceHidden(screenOpen:)`. This feature adds `SimulationState.docked: DockTarget?` as a **separate fact beside `screenOpen` and changes nothing in 025's code**; 027's Leave intent later unifies them. One tension recorded for the record: 025's landed `SimulationState` doc comment already anticipates "026 widens `screenOpen` into the body the ship is docked at" — 026's contract C19 and task T006 instead add the separate field and leave 025 untouched; the anticipated widening is 027's unification to note then, not this feature's shape.
+
+### Boundary note for 027's implementer (C19)
+
+Spec 027's Leave intent and its docked screen build on two landed facts of this feature, and
+nothing else in it needs touching:
+
+- **Leave's undock intent maps to `SimulationState.undock()`** — the FR-009 transition, already
+  landed and pinned (T015: the ray placement at `dockingRadius + undockMargin`, velocity and rate
+  of turn exactly zero, heading unchanged, no order, a no-op when not docked). 027 posts it from the
+  screen through the event channel exactly as 025's Leave posts `closeScreen()`; the operation
+  itself needs no new code.
+- **The docked screen's open fact is `state.docked`** — the screen opens when the ship is moored,
+  not when `screenOpen` says so: 025's `screenOpen` and 026's `docked` are two distinct facts that
+  live beside each other by contract (C19), and 027 is the unification point — its screen open
+  condition reads `state.docked`, and its Leave closes the screen by clearing that fact through
+  `undock()`.
+
+Everything else docking-related (the hit-test, the condition, the frozen ship, the log lines, the
+overlay brackets) is internal to this feature and needs no extension for 027.
+
