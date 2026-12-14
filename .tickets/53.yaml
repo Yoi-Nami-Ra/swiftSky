@@ -11,7 +11,7 @@ description: |
   Done when: tests cover buy and sell maths, not enough credits and a full
   hold; a profitable buy-here sell-there run works on iOS and macOS.
 platform: macos
-status: in-review
+status: done
 phase: Phase1
 priority: medium
 parent: 48

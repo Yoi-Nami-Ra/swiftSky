@@ -18,7 +18,7 @@ description: |
   system with a star, two planets and a station is drawn on iOS and macOS;
   011's check 25 still reports zero allocations per frame.
 platform: macos
-status: in-review
+status: done
 phase: Phase1
 priority: medium
 parent: 48
