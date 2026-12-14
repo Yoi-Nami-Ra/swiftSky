@@ -47,7 +47,7 @@ validated on its own.
 
 ## Phase 1: Setup
 
-- [ ] T001 Sequencing guard and baseline: confirm the bundle order has held — 024's star system is
+- [x] T001 Sequencing guard and baseline: confirm the bundle order has held — 024's star system is
   drawn on both platforms (the fixed station at world (400, 0)) and the frame loop holds the loaded
   system, 025's channel has landed; if either has not, stop — this feature's tasks are written for
   the repo state after them (plan's Complexity Tracking, R10). Then run `./Scripts/verify.sh` and
@@ -70,7 +70,7 @@ the product compiles again with tap-to-dock already working headlessly (C1–C16
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete — the story tests name
 these new shapes.
 
-- [ ] T002 [P] Reconciliation against the landed siblings, recorded in this feature's quickstart
+- [x] T002 [P] Reconciliation against the landed siblings, recorded in this feature's quickstart
   notes: read 024's landed star-system code (the body value type and its fields, the data file's
   name and format, the body list's order, the loader and its validation site, where the frame loop
   keeps the loaded system) and confirm each name this plan uses — `Body`, the body list's index
