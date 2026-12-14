@@ -164,7 +164,7 @@ screen, in Phase 5 (checks 15–17).
 
 ### Tests for User Story 1
 
-- [ ] T010 [P] [US1] Create `Tests/SwiftSkySimulationTests/TradeTests.swift` — the buy half
+- [x] T010 [P] [US1] Create `Tests/SwiftSkySimulationTests/TradeTests.swift` — the buy half
   (trade.md C1–C6, C10; quickstart checks 4–7): 5 t at 10 cr/t from a 1,000-credit docked wallet →
   credits 950, hold 5 t, seq advances (C3); a buy costing exactly the wallet → accepted, credits 0
   (C4); one credit short → `notEnoughCredits`, one ton short → `notEnoughHoldSpace`, each leaving
@@ -174,7 +174,7 @@ screen, in Phase 5 (checks 15–17).
   case, research R14); 0 t → accepted, only the receipt changes (C6); a case violating two rules
   pins the check order (C10). Build the docked and market fixtures from the landed siblings'
   shapes (T002)
-- [ ] T011 [P] [US1] Create `Tests/SwiftSkyPlatformTests/TradeRequestTests.swift` — the buy half
+- [x] T011 [P] [US1] Create `Tests/SwiftSkyPlatformTests/TradeRequestTests.swift` — the buy half
   (trade.md C14, C15; the `MoveOrderRequestTests` pattern): `apply` headlessly produces the same
   outcome and state as the logic transition for the same inputs; an unknown commodity index →
   `unknownCommodity`, never a crash (C15); two requests applied in sequence see the state the
