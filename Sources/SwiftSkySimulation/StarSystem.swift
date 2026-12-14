@@ -52,6 +52,31 @@ public struct StarSystemBody: Sendable, Equatable {
     public let size: Double
     /// Fixed or orbiting; validated at load (contracts/star-system.md C11–C14).
     public let placement: BodyPlacement
+    /// The body's docking zone radius, world units, or `nil` when the body is not dockable
+    /// (026 FR-002): a body is dockable iff it carries one. The loader's rule (026 FR-008,
+    /// contracts/docking.md C11) — a radius must be finite, at least
+    /// `max(Docking.minimumRadius, size·√2/2)` (the circumscribed radius of the drawn square), and
+    /// carried only by a fixed planet or station; a star or an orbiting body carrying one fails the
+    /// whole load. Nothing here re-checks: the value arrives validated or absent, and the hit-test
+    /// (`Docking.dockTarget(under:in:)`) reads it as the dockability flag.
+    public let dockingRadius: Double?
+
+    /// Creates a body. `dockingRadius` defaults to `nil` — not dockable, exactly as before 026.
+    public init(
+        id: String,
+        name: String,
+        kind: BodyKind,
+        size: Double,
+        placement: BodyPlacement,
+        dockingRadius: Double? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.size = size
+        self.placement = placement
+        self.dockingRadius = dockingRadius
+    }
 
     /// The body's world position at tick `t` — pure, allocation-free, deterministic
     /// (024 FR-003, FR-004, contracts/star-system.md C1–C8).

@@ -11,8 +11,9 @@ import SwiftSkySimulation
 /// saw — never the geometry of a later frame or a same-drain resize (023 research R6).
 ///
 /// It lives in the platform layer because that is the only layer allowed to name both the rendering
-/// layer's `Camera` and the logic layer's `SimulationState` (001 FR-010). The logic layer sees only a
-/// world point, through `setOrder(to:)` (008 FR-009, research R3).
+/// layer's `Camera` and the logic layer's `SimulationState` (001 FR-010). The logic layer sees only
+/// a world point and the loaded system, through `setOrder(to:system:)` (008 FR-009, research R3;
+/// 026 research R1) — the dock decision is the logic layer's, on its own data.
 ///
 /// Nothing here is iOS-specific, so the macOS click reuses it as it is (008 FR-010). What SKY-11 has
 /// left to do is post `.moveOrderRequested` from the click's location in the view's points, flipped
@@ -27,29 +28,39 @@ public struct MoveOrderRequest: Sendable, Equatable {
         self.viewPoint = viewPoint
     }
 
-    /// Turns the request into the ship's move order, replacing any current order whole (006 FR-002).
+    /// Turns the request into the ship's next order — dock or move — replacing any current order
+    /// whole (006 FR-002).
     ///
     /// The camera is the one the last frame was drawn with (023 FR-008, contract C17–C19): its
     /// half-extents are the drawn frame's surface and its centre the drawn frame's centre, so the
-    /// view position converts against the world the player saw. `nil` — no frame drawn with a camera
-    /// yet, or the drawn frame had none — or a world point that cannot be an order (006 FR-002) drops
-    /// the request and leaves `state` exactly as it was (008 FR-006, FR-007). The outcome is returned
+    /// view position converts against the world the player saw. `system` is the loaded star system
+    /// the frame loop holds (024's shared immutable context, handed in by value exactly as the
+    /// camera is — contract C13, research R1): the conversion is unchanged, and the converted world
+    /// point goes to the dock-aware order entry `setOrder(to:system:)`, which hit-tests it in the
+    /// logic layer — a point inside a dockable body's zone becomes a dock order, any other point a
+    /// plain move order (026 FR-001, C14). `nil` camera — no frame drawn with a camera yet, or the
+    /// drawn frame had none — or a world point that cannot be an order (006 FR-002) drops the
+    /// request and leaves `state` exactly as it was (008 FR-006, FR-007). The outcome is returned
     /// rather than logged, so this stays a pure function the tests can check; the frame loop decides
     /// what to log (research R6).
     ///
     /// Pure and allocation-free: one optional bind, one mapping through the camera value and one
-    /// `setOrder` — no camera is built here (023 research R6, FR-010, contract C19).
-    func apply(to state: inout SimulationState, camera: Camera?) -> MoveOrderOutcome {
+    /// `setOrder` — no camera is built here, and the hit-test walks stored values only (023
+    /// research R6, 026 FR-014, contract C19, C21).
+    func apply(to state: inout SimulationState, camera: Camera?, system: StarSystem?) -> MoveOrderOutcome {
         guard let camera else { return .noCamera }
         let destination = camera.world(fromView: viewPoint)
-        return state.setOrder(to: destination) ? .ordered(destination: destination) : .invalidDestination
+        guard let order = state.setOrder(to: destination, system: system) else { return .invalidDestination }
+        return .ordered(destination: order.destination, dockTarget: order.dockTarget)
     }
 }
 
 /// What applying a `MoveOrderRequest` did (008 data-model).
 enum MoveOrderOutcome: Equatable {
-    /// The ship's order is now to `destination`, in world units.
-    case ordered(destination: Vector2)
+    /// The ship's order is now to `destination`, in world units — the target body's position when
+    /// `dockTarget` is non-`nil` (a dock order), the tapped point otherwise (026 FR-003, C5). The
+    /// dock target (or its absence) rides along for the order log line (FR-013, C14, C15).
+    case ordered(destination: Vector2, dockTarget: DockTarget?)
     /// No frame has been drawn with a camera yet, or the drawn frame had none; the state is unchanged.
     case noCamera
     /// The world point was not finite; the state is unchanged.

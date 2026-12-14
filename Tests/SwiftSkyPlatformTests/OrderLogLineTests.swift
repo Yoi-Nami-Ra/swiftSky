@@ -13,9 +13,9 @@ struct OrderLogLineTests {
         #expect(accepted)
         let path = state.plannedPath
 
-        let line = OrderLogLine(.ordered(destination: destination), viewPoint: Vector2(x: 12, y: 34), path: path)
+        let line = OrderLogLine(.ordered(destination: destination, dockTarget: nil), viewPoint: Vector2(x: 12, y: 34), path: path)
 
-        #expect(line.outcome == .ordered(destination: destination))
+        #expect(line.outcome == .ordered(destination: destination, dockTarget: nil))
         #expect(line.viewPoint == Vector2(x: 12, y: 34))
         #expect(line.predictedEnd == path.last)
         #expect(line.predictedTicks == path.endTick)

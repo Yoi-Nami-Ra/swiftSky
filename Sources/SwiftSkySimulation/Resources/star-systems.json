@@ -30,7 +30,8 @@
           "name": "Cradle",
           "kind": "station",
           "size": 60,
-          "fixed": { "position": [400, 0] }
+          "fixed": { "position": [400, 0] },
+          "dockingRadius": 100
         }
       ]
     }

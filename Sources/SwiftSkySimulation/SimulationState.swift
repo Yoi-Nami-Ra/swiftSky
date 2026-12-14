@@ -4,16 +4,17 @@
 /// It holds the tick count, the one ship (004 FR-001) and its autopilot — the current move order and
 /// the autopilot's memory between ticks — so that a copy of the state, advanced on its own, flies
 /// exactly the same path as the original (006 FR-003, FR-014), plus that order's planned path (010
-/// FR-001), and since 025 the screen state — whether a management screen is up (025 FR-008). It
+/// FR-001), since 025 the screen state — whether a management screen is up (025 FR-008) — and since
+/// 026 the docked state — the body the ship is moored at, or none (026 FR-007). It
 /// carries no presentation concept — the quad's colour belongs to the rendering layer, not
 /// here (FR-012b), and the tick count must never affect what is visible. The renderer draws the ship
 /// from its position and heading (007 FR-001) and writes nothing back; it draws nothing from the order
 /// or its path until SKY-30.
 ///
-/// `screenOpen` is 026's named seam (025 contract C19): dock order (SKY-50) widens this `Bool` into
-/// "the body the ship is docked at, or none" (specs/026-dock-order/spec.md:382), and the snapshot's
-/// open field then publishes its "is docked" — a widening of this field, not a rework of the
-/// transitions that live beside it.
+/// `screenOpen` (025) and `docked` (026) are two distinct facts that live beside each other by
+/// design (026 contract C19): docking adds the gameplay fact and changes nothing in 025's code, and
+/// 027's docked screen later unifies them at its Leave intent — `undock()` is the operation it maps
+/// to, `docked` the open fact it reads.
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
@@ -39,6 +40,16 @@ public struct SimulationState: Sendable, Equatable {
     /// second copy; the renderer never sees it, and the platform layer's only source is the
     /// published snapshot (025 C17).
     public var screenOpen: Bool
+
+    /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
+    ///
+    /// The logic-layer fact of docking: set only by the docking transition in
+    /// `Simulation.advance`'s loop, cleared only by `undock()` — which every way of giving an order
+    /// calls first (FR-004), and which 027's Leave intent later maps to. `nil` at launch (the launch
+    /// ship keeps flying, 004 FR-002). While non-`nil` the ship is at exact rest with no order, and
+    /// no second copy of the fact exists anywhere — 025's snapshot publishes it (or its
+    /// name-bearing projection) and 027's screen reads it, neither deciding it.
+    public var docked: DockTarget?
 
     /// The state at launch, before any tick has been advanced, with the launch ship (004 FR-002).
     public init() {
@@ -69,16 +80,73 @@ public struct SimulationState: Sendable, Equatable {
     }
 
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
-    /// predicts the order's path from here (010 FR-007). Every way of giving an order — the player's tap
-    /// and click included — comes through here.
+    /// predicts the order's path from here (010 FR-007). Since 026 it also undocks first, so every
+    /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
+    /// a no-op when the ship is not docked, so every pre-existing flight is unchanged.
     ///
     /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite.
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
         guard let order = MoveOrder(destination: destination) else { return false }
+        undock()
         autopilot.setOrder(order, for: ship)
         plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
         return true
+    }
+
+    /// The dock-aware order entry (026 FR-001, FR-004, contracts/docking.md C4): the world point
+    /// is hit-tested against `system`'s dockable bodies through `Docking.dockTarget(under:in:)` —
+    /// a hit gives a **dock order** to that body, with the body's own position as the destination
+    /// (C5); no hit gives a plain move order to the point — either way replacing any current order
+    /// whole (006 FR-002), undocking first if docked (FR-004) and predicting the path as ever
+    /// (010 FR-007). A non-finite point hits nothing and the order is rejected exactly as
+    /// `setOrder(to:)` rejects it (006 FR-001). The platform layer's tap and click come through
+    /// here, handing in the loaded system (C13, C14).
+    ///
+    /// - Parameters:
+    ///   - destination: The world point under the tap or click.
+    ///   - system: The loaded star system. `nil` — no system, or the load failed — means nothing
+    ///     is dockable and every order is a plain move order (the safe degradation, research R6).
+    /// - Returns: The order now flying, or `nil` if the point was rejected — the state unchanged.
+    @discardableResult
+    public mutating func setOrder(to destination: Vector2, system: StarSystem?) -> MoveOrder? {
+        let target = system.flatMap { Docking.dockTarget(under: destination, in: $0) }
+        guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
+            return nil
+        }
+        undock()
+        autopilot.setOrder(order, for: ship)
+        plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
+        return order
+    }
+
+    /// Undocks (026 FR-009, contracts/docking.md C8): the ship is placed on the ray from the
+    /// docked body's centre through its docked position, at `dockingRadius + undockMargin` from
+    /// the centre (`Docking.undockPlacement` — the ship's heading gives the ray when the positions
+    /// coincide), with velocity and rate of turn exactly zero, the heading unchanged, the docked
+    /// state cleared and **no order created**. A no-op when not docked. Called by both order
+    /// entries (FR-004 holds by construction) and, later, by 027's Leave intent (C19).
+    public mutating func undock() {
+        guard let target = docked else { return }
+        ship.position = Docking.undockPlacement(ship: ship, target: target)
+        ship.velocity = .zero
+        ship.angularVelocity = 0
+        docked = nil
+    }
+
+    /// The docking transition (026 FR-007, contracts/docking.md C7): the order, its phase and the
+    /// planned path are cleared, velocity and rate of turn are set to exactly zero, and `docked`
+    /// records the target. Direct state writes, not a control input — a moored ship is not
+    /// flying, and no input could land it at exact rest (plan's Complexity Tracking). Called only
+    /// by `Simulation.advance`'s loop, at the tick boundary where the docked condition holds;
+    /// every invariant of the docked state is established here (`docked != nil` ⇒ no order, no
+    /// path, exact rest).
+    mutating func dock(at target: DockTarget) {
+        autopilot.clearOrder()
+        plannedPath = .empty
+        ship.velocity = .zero
+        ship.angularVelocity = 0
+        docked = target
     }
 
     /// Closes the screen: open → closed, closed → no change (idempotent, 025 FR-009, contract C18).

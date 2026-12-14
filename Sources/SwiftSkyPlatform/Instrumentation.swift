@@ -231,7 +231,7 @@ struct Instrumentation {
     func recordOrder(_ line: OrderLogLine) {
         let viewPoint = line.viewPoint
         switch line.outcome {
-        case .ordered(let destination):
+        case .ordered(let destination, _):
             let end = line.predictedEnd ?? destination
             let endTick = line.predictedTicks
             let points = line.points

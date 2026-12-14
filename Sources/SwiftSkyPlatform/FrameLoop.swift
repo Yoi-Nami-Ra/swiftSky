@@ -373,13 +373,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .moveOrderRequested(let request):
                 #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, camera: lastDrawnCamera)
+                let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: launchSystem)
                 // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
                 // written after the counted stretch.
                 pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
                 if case .ordered = outcome { arrivalLogged = false }
                 #else
-                _ = request.apply(to: &state, camera: lastDrawnCamera)
+                _ = request.apply(to: &state, camera: lastDrawnCamera, system: launchSystem)
                 #endif
             case .screenLeaveRequested:
                 // The leave intent's state effect, a logic-layer transition applied at the boundary

@@ -79,7 +79,7 @@ these new shapes.
   confirm the boundary: 025's screen-open state and this feature's `docked` are distinct facts —
   docking adds the gameplay fact, changes nothing in 025's code, and 027 later unifies them at its
   Leave intent (C19)
-- [ ] T003 Create `Sources/SwiftSkySimulation/Docking.swift` (C1–C3, C8, C11, R3–R6): `DockTarget`
+- [x] T003 Create `Sources/SwiftSkySimulation/Docking.swift` (C1–C3, C8, C11, R3–R6): `DockTarget`
   (`bodyIndex: Int`, `centre: Vector2`, `dockingRadius: Double`, no heap storage, FR-014); the
   constants, each the only place its value is written — `dockSpeed = 0.1` u/s (FR-005),
   `undockMargin = 1` unit, `minimumRadius = 2` units; `dockTarget(under:in:)` — the hit-test: the
@@ -90,18 +90,18 @@ these new shapes.
   — on the ray from the centre through the ship's position at `dockingRadius + undockMargin`, the
   ship's heading giving the ray when the positions coincide (FR-009). Pure, deterministic,
   allocation-free; doc comments citing the spec's FRs
-- [ ] T004 In 024's star-system code and data file (names from T002): the body value gains
+- [x] T004 In 024's star-system code and data file (names from T002): the body value gains
   `dockingRadius: Double?`; the loader validates it — finite, at least
   `max(minimumRadius, size·√2/2)` (the circumscribed radius of the drawn square), never on a star,
   never on an orbiting body, each failure failing the whole load with an error naming the rule
   (FR-002, FR-008, C11); the shipped launch system's station gains `dockingRadius: 100` and its
   orbiting planets and star carry none (R6). Depends on T002, T003
-- [ ] T005 In `Sources/SwiftSkySimulation/Autopilot.swift`: `MoveOrder` gains
+- [x] T005 In `Sources/SwiftSkySimulation/Autopilot.swift`: `MoveOrder` gains
   `public let dockTarget: DockTarget?` with `init?(destination:dockTarget: DockTarget? = nil)` —
   `nil` is a plain move order exactly as before; a dock order's destination is the body's position
   (FR-003, C5). `AutopilotLaw` reads only `destination` and is NOT touched (R2). Update the type's
   doc comment
-- [ ] T006 In `Sources/SwiftSkySimulation/SimulationState.swift`: add
+- [x] T006 In `Sources/SwiftSkySimulation/SimulationState.swift`: add
   `public var docked: DockTarget?` (`nil` at launch, 025's and 027's single fact, C19); add
   `setOrder(to:system:)` — the dock-aware entry (FR-001, FR-004, C4): undock first if docked, then
   hit-test the world point through `Docking.dockTarget(under:in:)` — a hit gives a dock order to
@@ -110,7 +110,7 @@ these new shapes.
   position from `Docking.undockPlacement`, velocity and `angularVelocity` exactly zero, heading
   unchanged, `docked = nil`, no order created, a no-op when not docked; make the existing
   `setOrder(to:)` undock first too, so FR-004 holds by construction
-- [ ] T007 In `Sources/SwiftSkySimulation/Simulation.swift`: in
+- [x] T007 In `Sources/SwiftSkySimulation/Simulation.swift`: in
   `advance(_:ticks:previousPose:)`'s per-tick loop, before each `tick`, while the order carries a
   dock target, evaluate `Docking.isDocked` from the ship state at that boundary — the state the
   tick is evaluated from (FR-006, R3) — and on a hold perform the docking transition: order and
@@ -118,7 +118,7 @@ these new shapes.
   (FR-007); the remaining ticks run as no-ops and `tickCount` still advances by all ticks; in
   `advance(_:ticks:input:)`, step no tick of the ship while `docked != nil`, the tick count still
   advancing (FR-007, C10, R9). The check is NOT in `tick` — the prediction never docks (R3)
-- [ ] T008 In `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`: `apply` becomes
+- [x] T008 In `Sources/SwiftSkyPlatform/MoveOrderRequest.swift`: `apply` becomes
   `apply(to:camera:system:)` — the conversion through the last drawn frame's camera is unchanged
   (023 FR-008, C14) and the call becomes the dock-aware `state.setOrder(to:system:)`;
   `MoveOrderOutcome.ordered` carries the dock target (or its absence) for the log line; update the

@@ -33,6 +33,17 @@ public enum Simulation {
     /// `ticks` is 0, so on a frame that advances no tick the drawing keeps blending between the same two
     /// poses; on a multi-tick frame it is the pose one tick before the result, never the one before the
     /// frame.
+    ///
+    /// While the order carries a dock target, the docked condition is evaluated at **every tick
+    /// boundary, before the tick, from the ship state at that boundary** — the state the tick is
+    /// evaluated from (026 FR-006, the 020 precedent, research R3). When it holds, the docking
+    /// transition (FR-007) runs at that state — the order, its phase and the planned path are cleared,
+    /// velocity and rate of turn are set to exactly zero, `docked` records the target — and the
+    /// remaining ticks of the advance are no-ops for the ship, while `tickCount` still advances by all
+    /// requested ticks, so orbiting bodies keep moving (024 FR-003). The check is deliberately **not**
+    /// in `tick`, which the path prediction shares: a predicted path never docks mid-prediction
+    /// (research R3). Without a dock target the flight is bit-identical to before 026 — the check is
+    /// one optional-field read.
     public static func advance(
         _ state: SimulationState,
         ticks: Int,
@@ -40,11 +51,21 @@ public enum Simulation {
     ) -> SimulationState {
         guard ticks > 0 else { return state }
         var next = state
-        for _ in 1..<ticks {
-            tick(&next.ship, &next.autopilot)
+        var docked = false
+        for index in 0..<ticks {
+            if index == ticks - 1 { previousPose = ShipPose(next.ship) }
+            if !docked,
+               let target = next.autopilot.order?.dockTarget,
+               Docking.isDocked(ship: next.ship, target: target) {
+                // The docking transition (026 FR-007, contracts/docking.md C7) — the state
+                // method, where the state it changes lives. `docked` stops the loop: the
+                // remaining ticks are no-ops, the tick count still advances below.
+                next.dock(at: target)
+                docked = true
+            } else if !docked {
+                tick(&next.ship, &next.autopilot)
+            }
         }
-        previousPose = ShipPose(next.ship)
-        tick(&next.ship, &next.autopilot)
         next.tickCount += UInt64(ticks)
         return next
     }
@@ -66,6 +87,11 @@ public enum Simulation {
     /// advancing one tick n times (004 FR-011). The autopilot is bypassed and left untouched: its order
     /// and phase survive, and it resumes from the resulting ship on the next autopilot-driven advance
     /// (006 FR-011, clarifications).
+    ///
+    /// While `state.docked` is non-`nil` the ship is not stepped at all — the frozen-ship rule: no
+    /// input of any kind moves a moored ship (026 FR-007, contracts/docking.md C10, research R9). The
+    /// tick count still advances by all requested ticks, and the ship flies normally again the tick
+    /// after `undock()`.
     ///
     /// - Parameters:
     ///   - state: The current state.
@@ -91,11 +117,18 @@ public enum Simulation {
     ) -> SimulationState {
         guard ticks > 0 else { return state }
         var next = state
-        for _ in 1..<ticks {
+        if next.docked == nil {
+            for _ in 1..<ticks {
+                next.ship.step(input)
+            }
+            previousPose = ShipPose(next.ship)
             next.ship.step(input)
+        } else {
+            // The frozen ship (C10): no tick is stepped, so the docked ship keeps its exact bits;
+            // the tick count still advances below. `previousPose` is the pose it holds — the ship
+            // does not move between ticks while docked.
+            previousPose = ShipPose(next.ship)
         }
-        previousPose = ShipPose(next.ship)
-        next.ship.step(input)
         next.tickCount += UInt64(ticks)
         return next
     }

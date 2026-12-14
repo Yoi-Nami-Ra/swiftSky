@@ -24,15 +24,28 @@ public enum StarSystemListError: Error, Equatable, Sendable {
     case nonPositivePeriod(id: String)
     case phaseOutsideOneTurn(id: String)
     case nonFiniteNumber(id: String)
+    /// A docking radius on a star — the star is never dockable (026 FR-002, contracts/docking.md
+    /// C11).
+    case dockingRadiusOnStar(id: String)
+    /// A docking radius on an orbiting body — a dockable body stays fixed, so its position
+    /// snapshot can never go stale (user decision 2026-12-14; 026 FR-008, C11).
+    case dockingRadiusOnOrbitingBody(id: String)
+    /// A non-finite docking radius (026 FR-008, C11).
+    case dockingRadiusNotFinite(id: String)
+    /// A docking radius below the floor `max(minimumRadius, size·√2/2)` — the circumscribed
+    /// radius of the body's drawn square, so the zone covers the body's art (026 FR-008, C11).
+    case dockingRadiusBelowFloor(id: String)
 }
 
 /// The ordered, validated star system list (1...8 systems, each 1...16 bodies with exactly one
 /// star, unique non-empty ids and non-empty names, positive finite sizes, radii and periods,
-/// phases in `[0, 2π)`, finite centres — 024 FR-005, FR-007).
+/// phases in `[0, 2π)`, finite centres — 024 FR-005, FR-007). Since 026 the same validation covers
+/// each body's optional `dockingRadius`: finite, at least `max(2, size·√2/2)`, and carried only by
+/// a fixed planet or station — never a star, never an orbiting body (026 FR-008,
+/// contracts/docking.md C11) — with the same fail-the-whole-load surface.
 ///
 /// The launch system is `systems.first` — the only one the game draws until jumping exists
-/// (FR-009). This validator is the extension point 026 builds on: its docking-radius rule joins
-/// these checks, with the same failure surface.
+/// (FR-009).
 public struct StarSystemList: Sendable, Equatable {
     /// The most systems a file may hold (FR-005).
     public static let maxSystems = 8
@@ -66,6 +79,7 @@ public struct StarSystemList: Sendable, Equatable {
             let size: Double
             let fixed: FixedPlacement?
             let orbit: OrbitPlacement?
+            let dockingRadius: Double?
         }
         struct System: Decodable {
             let id: String
@@ -161,12 +175,27 @@ public struct StarSystemList: Sendable, Equatable {
                 case .station: kind = .station
                 }
 
+                // The docking radius, present only on a fixed planet or station, never adjusted
+                // silently (026 FR-002, FR-008, contracts/docking.md C11): kind and placement
+                // first, then the value's own rules. The floor is the larger of the constant
+                // minimum and the circumscribed radius of the drawn square (`size·√2/2`, half its
+                // diagonal — 024 FR-010 draws squares of `size`), so the zone covers the body's
+                // art and a station-keeping ship is always inside it.
+                if let dockingRadius = body.dockingRadius {
+                    if body.kind == .star { throw .dockingRadiusOnStar(id: body.id) }
+                    if case .orbit = placement { throw .dockingRadiusOnOrbitingBody(id: body.id) }
+                    if !dockingRadius.isFinite { throw .dockingRadiusNotFinite(id: body.id) }
+                    let floor = max(Docking.minimumRadius, body.size * 2.0.squareRoot() / 2.0)
+                    if dockingRadius < floor { throw .dockingRadiusBelowFloor(id: body.id) }
+                }
+
                 bodies.append(StarSystemBody(
                     id: body.id,
                     name: body.name,
                     kind: kind,
                     size: body.size,
-                    placement: placement
+                    placement: placement,
+                    dockingRadius: body.dockingRadius
                 ))
             }
             list.append(StarSystem(id: system.id, name: system.name, bodies: bodies))
