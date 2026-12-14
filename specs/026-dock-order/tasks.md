@@ -395,3 +395,23 @@ After T018:  T019 (Shaders.metal + pipelines) | T020 (OrderOverlayTests)
 - `Scripts/verify.sh`, `Scripts/build-instrumented.sh` and `Package.swift` do not change; the new
   tests join the existing targets and the existing command.
 - Commit after each phase; stop at any checkpoint to validate a story independently.
+
+---
+
+## Phase 8: Convergence
+
+Appended by the convergence pass (2026-12-14): the codebase was assessed against spec.md,
+plan.md, the contracts (C1–C21), the research decisions (R1–R12) and this task list — every
+FR, success criterion, acceptance scenario and constitution principle is satisfied by the landed
+code and its recorded quickstart evidence (zero missing, zero contradicts, zero unrequested);
+one bookkeeping item remains from the implemented tasks.
+
+- [x] T027 Mark `.tickets/50.yaml` `status: done`, completing T026's checked-off end state: the
+  ticket file still reads `ready` at HEAD `532896a` (the phase-7 commit claiming T024–T026 changed
+  only `CLAUDE.md`, `quickstart.md` and `tasks.md`, never the ticket), and the working tree carries
+  a pre-existing uncommitted `in-progress` edit — set the ticket to `done` once this feature's
+  verification is accepted per tasks.md T026 (partial)
+
+> Orchestrator note (2026-12-14): T027 completed by moving SKY-50 to `in-review`
+> (implemented, not merged — the bundle's shared PR is not pushed yet), matching SKY-49
+> and SKY-92; `done` arrives with the PR's merge.
