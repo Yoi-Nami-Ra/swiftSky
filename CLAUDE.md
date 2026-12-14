@@ -52,7 +52,14 @@ instrumented builds) and
 `specs/024-star-system-model` (the logic layer gains a star system loaded from a bundled data file
 — a star, two planets, a station, fixed or on tick-driven circular orbits — drawn through the
 ship's sprite pipeline above the background and below the ship; `--no-bodies` in instrumented
-builds).
+builds) and
+`specs/025-loop-main-screen-channel` (the loop-to-main snapshot channel: a `Sendable` snapshot of the
+open screen's state and data — open state, ship speed, the hold — published from the frame loop after
+the counted stretch, change-driven with data publishes at most 1 Hz and open-state changes prompt, into
+a per-field `@MainActor` model; the leave intent as a bare `SurfaceEvent` case; the screen state
+(`screenOpen`, `closeScreen()`) in the simulation state; the surface hidden from VoiceOver while a
+screen is open; the instrumented-only verification screen in `Screens/` behind `--debug-docked` and
+`--debug-docked-quiet`).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -261,6 +268,21 @@ artifacts, keep them consistent with these templates.
   (x, h − y) against the view's `bounds.height`; pure and tested. The macOS click recogniser is in
   `MetalSurfaceView.swift`: primary button only, Control-click ignored (a secondary click by convention),
   and `acceptsFirstMouse` returns `false`, so the first click on an inactive window only activates it.
+- `Sources/SwiftSkyPlatform/ScreenSnapshot.swift`, `ScreenChannel.swift` and `ScreenModel.swift` (025) —
+  the loop-to-main snapshot channel: the snapshot (the screen's open state, the ship's speed, the
+  hold — exact equality, no heap), the pure change-and-cadence decision (equal → never; a data
+  change → at most 1.0 s apart; an open-state change → prompt; a suppressed channel → never), and the
+  `@MainActor @Observable` model that applies each published snapshot per field in sequence order,
+  created once in `GameSurfaceView.buildSetup()` — no singleton. `FrameLoop` runs the publish check
+  once per frame after the counted stretch, feeding the frame's step-3 timestamp, and the screen
+  state (`screenOpen`, `closeScreen()`) lives in `SimulationState`; the leave intent is the bare
+  `SurfaceEvent.screenLeaveRequested` case, applied at the frame-boundary drain and logged as
+  `screen leave applied` in instrumented builds. `MetalSurfaceRepresentable`'s pure
+  `surfaceHidden(screenOpen:)` hides the surface from assistive technology while a screen is open.
+- `Sources/SwiftSkyPlatform/Screens/` (025) — the directory 001 FR-007a names for SwiftUI management
+  screens; its first file, `VerificationScreen.swift`, is the instrumented-only proof screen shown
+  over the surface by `--debug-docked` (`--debug-docked-quiet` shows it with the channel suppressed),
+  reading the model only and posting Leave through the event queue.
 - `Sources/SwiftSkyAllocationCounter/` — a C target, Debug and instrumented Release only (its body is under
   `SWIFTSKY_INSTRUMENTATION`): a libmalloc `malloc_logger` hook that counts the frame-loop thread's heap
   allocations inside each frame, and calls one the graphics framework's when a return address between the
@@ -311,7 +333,8 @@ artifacts, keep them consistent with these templates.
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
-  stalls the main thread once (012). `--debug-text` draws the test string with live FPS, and
+  stalls the main thread once (012). `--debug-docked` opens the verification screen at launch and
+  `--debug-docked-quiet` shows it with the channel suppressed (025). `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there

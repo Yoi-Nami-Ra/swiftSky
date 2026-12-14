@@ -361,17 +361,17 @@ with its conditions recorded.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T028 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md`: append the publish step
+- [x] T028 [P] Update `specs/001-metal-app-shell/contracts/frame-loop.md`: append the publish step
   to the normative sequence — once per frame, after the counted stretch (after the pending log
   lines), unconditional on the frame's outcome, feeding the channel the frame's step-3 timestamp —
   beside 024's already-appended step 4d, so 001's contract stays accurate (plan, Project
   Structure). Nothing else in any other spec's contracts changes
-- [ ] T029 [P] Update `CLAUDE.md`: add spec 025 to the "Built so far" paragraph (the loop-to-main
+- [x] T029 [P] Update `CLAUDE.md`: add spec 025 to the "Built so far" paragraph (the loop-to-main
   snapshot channel — change-driven, ≤ 1 Hz data, prompt open/close, per-field model; the leave
   intent as a `SurfaceEvent` case; the screen state in the simulation; the surface hidden from
   VoiceOver while a screen is open; `--debug-docked` and `--debug-docked-quiet` in instrumented
   builds) and add `ScreenSnapshot`/`ScreenChannel`/`ScreenModel` and `Screens/` to Key locations
-- [ ] T030 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
+- [x] T030 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a row
   (quickstart checks 1–2): all existing and new tests pass, 10 identical passes, no `warning:`
   lines, the Release-instrumentation check passes — which also proves check 14: neither argument
   name nor any verification-screen string exists in plain Release (FR-012); complete the evidence

@@ -499,3 +499,119 @@ thread's busy samples, 001 SC-016 as amended).
 - No publish-driven main-thread work is added to the drag: the ship was at rest, so the
   change-driven channel published nothing during it (C4/C5), and the app's 13 busy samples are the
   resize path (`setFrameSize` class), not the channel's.
+
+### Polish — T028–T030, 2026-12-14, 16:35–16:52 CET, checks 1–2 and 14, the evidence table, the audit
+
+Machine: MacBook Pro (Apple M1 Pro, 16 GB), macOS 27.2.1 (26B131), Xcode 27.3 RC — the same
+machine and method as every run above (Principle III). This phase changes no code: its diff is
+`specs/001-metal-app-shell/contracts/frame-loop.md` (step 5a, T028), `CLAUDE.md` (T029), the C32
+amendment in `contracts/verification-screen.md` (phase 5's disclosed deviation, folded in), and this
+file. Logs: `/tmp/sky92-evidence/p7-verify.log`, `/tmp/sky92-evidence/p7-test-1…10.log`.
+
+**Check 1 — `./Scripts/verify.sh`: PASS** (16:40 CET, exit 0, `VERIFICATION PASSED — all stages
+green`): headless suite, both app targets, the instrumented build carries the instrumentation, plain
+Release carries none (001 check 27). **Zero `warning:` lines** in the log (SC-015; the one
+SwiftBuild planner diagnostic this toolchain emits on every build — `missing creator for mutated
+node` for the rendering bundle's `MacOS` directory — is `verify.sh`'s own documented, exempted
+known diagnostic, matched as a whole line and absent otherwise).
+
+**Check 2 — the ten-pass determinism run: PASS** — `swift test --build-system swiftbuild` ten
+times in a row (16:44–16:52 CET), **ten identical passes, 447 tests passing, 0 failed each time**
+(181 + 148 + 118 across the three bundles), no differences between passes. Each pass carries exactly
+the exempted SwiftBuild diagnostic above and no other `warning:` line. The new suites run in it —
+`ScreenSnapshotTests` (7 `@Test` functions), `ScreenChannelTests` (10), `ScreenModelTests` (6),
+`DebugDockedOptionTests` (2, parameterized), `SurfaceAccessibilityTests` (4), `ScreenStateTests` (6) —
+checks 2–4's contract coverage, green in every pass.
+
+**Check 14 — nothing in Release: PASS on the executable, one honest disclosure, one half NOT RUN.**
+Verified directly against the plain-Release app `verify.sh` built (`.build/release-check`):
+`strings -a` on the Release executable finds **none** of `--debug-docked`, `--debug-docked-quiet`,
+`screen leave applied`, or any verification-screen string (0 occurrences each), while the
+instrumented executable finds the argument and the log line — no code path in Release can parse
+either argument or show the screen (the view, its `UserFacingText` members and `DebugDockedOption`
+are all inside `#if SWIFTSKY_INSTRUMENTATION`). *Disclosure*: the shared
+`Localizable.xcstrings` catalog compiles its one `.loctable` for every configuration, so the six
+`verification.*` key/value pairs are present in the Release bundle's `Localizable.strings` as inert
+data — no Release code references those keys (the members are gated), and the spec's FR-012 governs
+the screen, the arguments and the quiet mode, none of which exist in Release. *NOT RUN*: the plain
+Release launch showing neither argument having any effect — not launched this phase; recorded
+unverified, with the structural evidence above (an argument the executable does not contain cannot be
+parsed).
+
+#### Evidence table — every check, its observed result, and where it is recorded
+
+| Check | Result | Recorded |
+|-------|--------|----------|
+| 1 — `verify.sh` | **PASS** — all stages green, zero `warning:` lines | T001 (baseline), T025 (16:05), T030 (16:40, above) |
+| 2 — snapshot and channel | **PASS** — headless suites at the contract's bounds; ten identical passes | T010/T011 (check-2 suites), T030 above |
+| 3 — the model | **PASS** — stale/equal sequence, per-field writes, quiet exception | T012, in check 2's run |
+| 4 — screen state and intents | **PASS** — open/leave/idempotent-leave bits, the mapping | T009/T018/T021/T023, in check 2's run |
+| 5 — screen opens from the logic layer | **PASS** (macOS + iOS simulator; the 0.25 s bound structural, per the caveat) | T019 |
+| 6 — live data at the cadence | **PASS on macOS; the iOS interactive half NOT RUN** (no synthetic taps — the standing caveat) | T019 |
+| 7 — leave reaches the simulation | **PASS on macOS; iOS press NOT RUN** (same caveat; the iOS binary carries the line, `strings`-verified) | T022 |
+| 8 — idempotence and racing | **PASS on macOS; iOS NOT RUN** (state-level idempotence proven headlessly, T021) | T022 |
+| 9 — the allocation counter holds | **PASS on both platforms; the iOS open-while-flying configuration NOT RUN** (no synthetic taps) | T026 |
+| 10 — the main thread holds | **PASS** — open-static matches the baseline, no publish-caused stretch, no 200 ms-class idle stretch, launch burst confined | T026 |
+| 11 — the A/B isolation | **PASS on both platforms** (quiet figures match the closed baseline; the 0 t capacity is the zero-publish proof) | T027 |
+| 12 — VoiceOver and the hidden surface | **PASS end-to-end on macOS** (AX tree, AXPress round trip); **iOS: wiring PASS with caveats** (the AX bridge does not surface `accessibilityElementsHidden`; VoiceOver audio NOT RUN on either platform) | T025 |
+| 13 — live resize with the screen open | **PASS** — the app's own code 0.7 % of busy samples (< 5 %) | T027 |
+| 14 — nothing in Release | **PASS on the executable** (no argument, log line or screen string); catalog-data disclosure and the Release-launch half NOT RUN, above | T030, above |
+
+Standing caveats, not gaps in this feature's evidence: SKY-91's device runs stay open and gate Phase 1
+shipping (spec Assumptions); every figure above is a simulator/host run with its conditions named.
+
+#### The acceptance-criteria diff audit — T030, against the final diff (`2d798c4..98a7a32` + this phase's doc edits)
+
+Scope read: the five implementation commits' full diff (21 files, +1,830/−51 — no rendering-layer
+file touched, as the plan's Structure Decision requires), each FR and SC checked against the landed
+code and the recorded evidence. **Every check below was actually run; anything not run is named.**
+
+- **FR-001/002 (the snapshot)**: `ScreenSnapshot` — three fields, `Sendable`, `Equatable`, the hold
+  embedded as `CargoHold` (`InlineArray<16, Int>`), built from the frame's final state (`init(state:)`,
+  the latest tick, never the drawn pose), exact equality. Verified: code read; `ScreenSnapshotTests`
+  (1-ulp, slot bounds 0/6/16) green in the ten passes.
+- **FR-003/004/005 (the decision)**: `ScreenChannel.decide` — equal → nothing; both closed → one
+  `Bool` guard, no candidate; open-state change → prompt, clockless; data change → ≥ 1.0 s
+  (`publishInterval`, the named constant); every publish bumps `sequence` and re-anchors; suppressed →
+  never. Verified: code read; `ScreenChannelTests` at the bounds (exactly 1.0 s, nil anchor) green.
+- **FR-006 (the hop)**: `publishScreenSnapshot()` sits after `sky_alloc_frame_end()` and
+  `writePendingLogLines()`, before step 6 — outside the counted stretch by construction; the check
+  allocates nothing. Verified: `FrameLoop.swift` read; the instrumented runs' `allocs=0` (check 9).
+- **FR-007/011 (the model)**: `ScreenModel.apply` — sequence guard first, per-field writes, slots
+  compared one by one; `private(set)`; created in `buildSetup()`, no singleton. Verified: code read;
+  `ScreenModelTests` green.
+- **FR-008/009 (screen state)**: `SimulationState.screenOpen` beside `tickCount`/`ship`, opened only
+  by the instrumented init, `closeScreen()` idempotent and touching nothing else; `StateBits`
+  extended. Verified: code read; `ScreenStateTests` (whole-state bit comparisons) green.
+- **FR-010 (the intent)**: bare `SurfaceEvent.screenLeaveRequested`; drain handler `state.closeScreen()`;
+  `screen leave applied` written in `writePendingLogLines()` after the stretch, only for a leave that
+  closed a screen. Verified: code read; T022's log evidence on macOS; the covering frame's
+  `eventallocs=1`.
+- **FR-012/013 (the screen and its arguments)**: `Screens/VerificationScreen.swift`, `DebugDockedOption`
+  and the `UserFacingText` members all inside `#if SWIFTSKY_INSTRUMENTATION`; catalog keys per SKY-15;
+  title/speed/hold/capacity/Leave, fixed-width digits, no tick counter, Dynamic Type and VoiceOver
+  labels; check 14's executable evidence above. Verified: code read, strings run (T030).
+- **FR-014 (accessibility)**: pure `surfaceHidden(screenOpen:)` applied in
+  `updateUIView` (`accessibilityElementsHidden`) and `updateNSView` (`setAccessibilityHidden` — C32
+  amended this phase to the API AppKit actually has). Verified: code read;
+  `SurfaceAccessibilityTests` green; T025's AX-tree evidence (macOS end-to-end; iOS wiring with the
+  recorded bridge caveat).
+- **FR-015 (the evidence)**: checks 9–11 and 13 recorded with machine, build, method and conditions
+  (T001/T026/T027), compared against the same-conditions baseline. Verified: this file.
+- **SC-001/002**: T019 (the 0.25 s bound structural, the caveat recorded) and T022 (the close follows
+  the log line; the round trip proven). **SC-003**: check 9 PASS — **except the iOS
+  open-while-flying configuration, NOT RUN** (no synthetic taps reach the simulator — unverified, the
+  standing caveat). **SC-004**: checks 10–11 PASS. **SC-005**: the ten-pass run above, 447/447.
+  **SC-006**: check 12 — macOS PASS end-to-end; iOS wiring PASS with caveats; VoiceOver's own audio
+  NOT RUN (unverified).
+- **Contracts**: C1–C33 all land as written **except C32**, amended this phase (the API-name
+  deviation disclosed in phase 5, folded in with a one-line amendment note); the spec's FR-014 says
+  "or the platform equivalent", so the spec needed no change. T028 appended step 5a to 001's
+  frame-loop contract (after the counted stretch, unconditional, fed the step-3 timestamp) with the
+  allocation-rule exception stated, so 001 stays accurate; nothing in any other spec's contracts
+  changed. CLAUDE.md now names spec 025, the channel's files, `Screens/` and the two arguments (T029).
+
+**Audit verdict**: the implementation matches the spec's acceptance criteria; every unverified check
+is named above with its reason (no synthetic taps on the iOS simulator, VoiceOver's own audio not
+launchable from here, the plain-Release launch not run), and none of them gates this feature's
+completion (the spec's Assumptions assign the device runs to Phase 1 shipping).

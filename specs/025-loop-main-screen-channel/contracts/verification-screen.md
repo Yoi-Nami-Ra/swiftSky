@@ -40,11 +40,16 @@ two launch arguments, its strings, and the surface's VoiceOver hiding. C27–C33
 ## The surface's VoiceOver hiding
 
 - **C32 — The rule**: while a screen is open, the surface is hidden from assistive technology —
-  `accessibilityElementsHidden = true` on the `UIView` (iOS), `setAccessibilityElementsHidden(true)`
-  on the `NSView` (macOS) — set at the platform representable level, driven by the model's `isOpen`
+  `accessibilityElementsHidden = true` on the `UIView` (iOS), `setAccessibilityHidden(true)` on
+  the `NSView` (macOS) — set at the platform representable level, driven by the model's `isOpen`
   (C16); when the screen closes, the surface's 001 FR-009 accessible description returns unchanged
   (FR-014). The view hidden is `MetalSurfaceView`, today's accessibility element
   (MetalSurfaceView.swift:83–87).
+  *Amendment (SKY-92 phase 7, 2026-12-14): this originally named
+  `setAccessibilityElementsHidden(true)` on the `NSView`, a method AppKit does not have; the landed
+  code applies the same tested mapping through `setAccessibilityHidden`, AppKit's actual
+  accessibility-hidden attribute (surfacing as the `AXHidden` attribute quickstart check 12
+  verified) — phase 5's disclosed deviation, folded in.*
 - **C33 — The pure mapping**: `surfaceHidden(screenOpen:) → Bool` — `true` while open, `false` while
   closed — is a pure platform-layer value, headless-testable; the representable's
   `updateUIView`/`updateNSView` apply it (FR-014). The mapping is the contract; the per-platform

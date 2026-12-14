@@ -57,13 +57,25 @@ Invoked by `CAMetalDisplayLink` on the loop's queue (R5). Ordering is normative.
    count a **skipped frame** and return **without** consuming the accumulator further (FR-027a,
    FR-027b). On `true`, the frame's camera becomes `lastDrawnCamera` (step 1's input-conversion
    rule); a skipped frame leaves the previous frame's camera in place.
+5a. **Publish the screen snapshot** (025) — once per frame, on every build, unconditional on the
+    frame's outcome: after the counted stretch in instrumented builds (after the pending log
+    lines) and after `drawFrame` in plain ones, before step 6. The check feeds the channel the
+    frame's open state, the full candidate snapshot when a screen is open on either side, and the
+    frame's step-3 timestamp (`nil` on a frame that never reached step 3, whose open-state change
+    still publishes, prompt and clockless); on a publish, the snapshot hops to the main-thread
+    screen model carrying the channel's sequence number, so two publishes close together cannot
+    apply out of order. The check itself allocates nothing — one `Bool` compare while the screen is
+    closed on both sides, a heap-free build-and-compare while it is open — and the hop, which may
+    allocate once per publish (at most once a second, only on a change), sits after the counted
+    stretch by construction so the allocation counter never sees it (025 FR-003–FR-006).
 6. **Record instrumentation** — frame duration, draw-path allocation count, skipped-frame and
    dropped-frame counters, kept separate per FR-027c. Compiled only under
    `SWIFTSKY_INSTRUMENTATION` (FR-021e) and allocation-free itself (FR-021f).
 
 **Allocation rule**: steps 1–6 must not allocate on the heap (FR-020, SC-004). The event queue must be
 pre-sized or use a fixed-capacity structure; the instrumentation must accumulate into preallocated
-counters.
+counters. Step 5a's publish hop is the one stated exception: it may allocate once per publish and
+runs after the counted stretch by construction (025 FR-006); the check itself allocates nothing.
 
 ---
 
