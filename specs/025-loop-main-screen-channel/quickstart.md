@@ -187,3 +187,54 @@ anchor adjusted**.
   SKY-26's (`fbcd6b1`, `9dfce15`, `fd4d67d`); T003/T004 land cleanly on them.
 - `specs/001-metal-app-shell/contracts/frame-loop.md`: 024 appended step 4d (lines 49–54) and
   step 5 draws with the bodies from 4d; T028's contract text appends after 4d, as written.
+
+### User story 1 — T019, 2026-12-14, 15:49 CET, checks 5–6
+
+Machine: MacBook Pro (Apple M1 Pro, 16 GB), macOS 27.2.1 (26B131), Xcode 27.3 RC (27.3.0-Release
+Candidate); the same machine, build mode and method as the baseline above (Principle III). Build:
+`./Scripts/build-instrumented.sh both` from this branch after phase 3 (T013–T018), both apps built
+clean. iOS: iPhone 18 Pro simulator `ACE9EC4D-F2A5-463E-B32C-DE2128C93FBF`, iOS 27.3. Evidence
+method: `screencapture` (macOS) / `simctl io screenshot` (iOS), read by OCR (the Vision framework)
+of the captured PNGs — every claim below is text OCR'd out of a real capture, not inspected
+by eye; the captures are kept at `/tmp/sky92-evidence/` for the phase review.
+
+**Check 5 — the screen opens from the logic layer: PASS** (macOS and the iOS simulator; both are
+simulator/host runs, not device hardware — SKY-91's device runs stay open and gate Phase 1
+shipping).
+
+- macOS, `open -n swiftSky.app --args --debug-docked`, capture 2 s after launch: the verification
+  screen is present over the surface, beside the untouched debug overlay — OCR reads the title
+  "Verification screen", the speed row "Speed … 0.0 u/s", all hold rows by name (Water, Food, Ore,
+  Metals, Machinery, Electronics, …) each "0 t", "Hold capacity: 20 t", and "Leave".
+- macOS relaunched without the argument: no screen — OCR finds none of the screen's strings in the
+  capture (the surface and overlay only).
+- iOS simulator, `simctl launch com.swiftsky.app --debug-docked`: the screen shows (OCR reads
+  "Verification screen", "Speed", "0.0 u/s"); relaunched without the argument, OCR finds none of
+  them (C30).
+- Caveat, the 0.25 s bound: `screencapture` cannot resolve it — a capture ~0.8 s after `open` still
+  precedes the OS's app activation and shows no window at all. The bound is structural instead: the
+  open-state change publishes on the first frame (C6), including the launch edge case (first
+  publish from a nil anchor), which quickstart check 2's headless channel tests cover; the screen
+  therefore appears with the app's first drawn frame, and no second frame is needed. Recorded as
+  observed-with-caveat, not as an independent 0.25 s measurement.
+
+**Check 6 — live data at the cadence: PASS on macOS** (the interactive half is NOT RUN on the iOS
+simulator: this Xcode install has no Simulator.app, so no synthetic taps — check 6's evidence is
+the ticket's lead platform, macOS, per the plan).
+
+- With the screen open, one synthetic CGEvent click at the surface's lower-left (the panel takes
+  the top-right, the surface stays clickable around it — the click ordered a flight, proving the
+  surface remains interactive with the screen over it) ordered the ship ~580 world units away.
+  Eleven captures ~0.4 s apart, OCR of the panel's speed row, in order:
+  `0.0 → 3.3 → 3.3 → 203.3 → 213.7 → 213.7 → 141.0 → 11.5 → 11.5 → 0.0` u/s, while the debug
+  overlay's own per-frame speed line changed in every capture (`46.65, 146.64, 213.67, 213.67,
+  191.32, 70.55, 14.42, 0.56, 0.00`). The panel holds each value across at least two ~0.4 s
+  captures — never updating inside 1.0 s of the previous value — and the sequence tracks the
+  flight (acceleration to ~213 u/s, cruise, deceleration, arrival) roughly once per second: the
+  cadence, read visually (FR-004).
+- Updates stop entirely once the ship rests: the last captures after arrival all read `0.0` with
+  no further change. "No publish while unchanged" is not observable from captures — it is
+  structural, the equal-candidate rule (C4) proven headlessly in check 2.
+- The hold rows read "0 t" in every capture; "rows never re-render" is likewise not directly
+  observable from captures — it is check 3's per-field apply test (C13), which proves a
+  speed-only publish writes no hold field.

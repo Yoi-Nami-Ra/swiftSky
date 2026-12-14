@@ -180,7 +180,7 @@ holds on frames without input.
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: store the `@MainActor` screen model
+- [x] T013 [US1] In `Sources/SwiftSkyPlatform/FrameLoop.swift`: store the `@MainActor` screen model
   reference passed at construction (C11, C12 — touched only inside the hop) and a loop-thread
   `ScreenChannel` plus a loop-thread `frameTimestamp: Double?` set at step 3 (`now`, FR-033) and
   left `nil` on frames that never reach step 3; under `#if SWIFTSKY_INSTRUMENTATION`, accept the
@@ -193,7 +193,7 @@ holds on frames without input.
   timestamp and, on a publish, hops
   `Task { @MainActor in model.apply(snapshot, sequence: channel.sequence) }` — the hop's allocation
   is outside the counted stretch by construction, and the per-frame check allocates nothing (FR-006)
-- [ ] T014 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift`: in `buildSetup()` — beside
+- [x] T014 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift`: in `buildSetup()` — beside
   024's `StarSystemList` load — create the `ScreenModel` once and, inside the existing
   `#if SWIFTSKY_INSTRUMENTATION` names block that loads the commodity names for the overlay
   (GameSurfaceView.swift:176–181, R9), lift those names onto `Setup` so the screen can read them by
@@ -203,11 +203,11 @@ holds on frames without input.
   `#if SWIFTSKY_INSTRUMENTATION` (the POC's shape: the type it references exists only there),
   reading `isOpen` only, so data publishes never re-evaluate the surface host (C16, per-field
   granularity). Depends on T013
-- [ ] T015 [P] [US1] In `Sources/SwiftSkyPlatform/UserFacingText.swift` and
+- [x] T015 [P] [US1] In `Sources/SwiftSkyPlatform/UserFacingText.swift` and
   `Sources/SwiftSkyPlatform/Resources/Localizable.xcstrings`: add the verification screen's
   catalog keys and members, no `defaultValue` — the title, the speed row's label and unit, the hold
   capacity's wording, Leave, and the rows' accessibility labels — English only (SKY-15, C29)
-- [ ] T016 [US1] Create `Sources/SwiftSkyPlatform/Screens/VerificationScreen.swift`, entirely under
+- [x] T016 [US1] Create `Sources/SwiftSkyPlatform/Screens/VerificationScreen.swift`, entirely under
   `#if SWIFTSKY_INSTRUMENTATION` (C27–C29, R9): the first file in `Screens/`, per 001 FR-007a — a
   SwiftUI view over the surface, drawing nothing into or under the game world, reading the model
   only; the title, the ship's speed in fixed-width digits (the changing field, FR-013), the hold's
@@ -217,7 +217,7 @@ holds on frames without input.
   the log line and the round-trip validation are US2's T020–T022); no live tick
   counter, no timers, no scheduled text (FR-004); Dynamic Type, VoiceOver labels, contrast not by
   colour alone (Principle IV, FR-013). Depends on T014, T015
-- [ ] T017 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift`, under
+- [x] T017 [US1] In `Sources/SwiftSkyPlatform/GameSurfaceView.swift`, under
   `#if SWIFTSKY_INSTRUMENTATION` (the `DebugWorldGridOption` precedent, R9): add
   `DebugDockedOption` with `static let dockedArgument = "--debug-docked"` and
   `static let quietArgument = "--debug-docked-quiet"`, reading `arguments.contains`; parse both in
@@ -226,11 +226,11 @@ holds on frames without input.
   `suppressed` (C31) and creates the model with `initiallyOpen: true` (C15's exception, R10) — so
   the screen shows with the channel fully off. Nothing exists outside the conditional (FR-012).
   Depends on T013, T014, T016
-- [ ] T018 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugDockedOptionTests.swift` (C30–C31,
+- [x] T018 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugDockedOptionTests.swift` (C30–C31,
   check 4): `docked`/`quiet` true only with their own arguments; each independent of the other and
   of the existing debug arguments when mixed; the argument strings are exactly
   `"--debug-docked"` and `"--debug-docked-quiet"`. Depends on T017
-- [ ] T019 [US1] On device, record quickstart checks 5–6 in
+- [x] T019 [US1] On device, record quickstart checks 5–6 in
   `specs/025-loop-main-screen-channel/quickstart.md`: `./Scripts/build-instrumented.sh both`;
   launch the macOS app with `open -n <app> --args --debug-docked` and the iOS simulator app
   likewise — the screen appears over the surface within 0.25 s of launch (check 5, SC-001, the

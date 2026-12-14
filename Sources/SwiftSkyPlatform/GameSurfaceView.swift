@@ -60,6 +60,26 @@ public struct GameSurfaceView: View {
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
             .ignoresSafeArea()
 
+            // The verification screen over the surface (025 FR-013, contract C16, R9): a management
+            // screen under 001 FR-007a — SwiftUI above the game world, drawing nothing into or under
+            // it, shown and hidden only from the model's `isOpen`, which only a published snapshot
+            // sets. The host reads `isOpen` ONLY, so the `@Observable` per-field granularity keeps
+            // data publishes from re-evaluating this view at all (C13, C16) — only an open or close
+            // does. Instrumented builds only: the screen type itself is compiled away elsewhere
+            // (FR-012), so the reference to it sits inside the conditional too.
+            #if SWIFTSKY_INSTRUMENTATION
+            .overlay(alignment: .topTrailing) {
+                if ready.screenModel.isOpen {
+                    VerificationScreen(
+                        model: ready.screenModel,
+                        commodityNames: ready.commodityNames,
+                        leave: { host.post(.screenLeaveRequested) }
+                    )
+                    .padding()
+                }
+            }
+            #endif
+
         case .failure(let error):
             RendererFailureNotice(error: error) {
                 Self.quit()
@@ -72,12 +92,36 @@ public struct GameSurfaceView: View {
         let device: any MTLDevice
         let renderer: Renderer
 
+        /// The screen model (025 FR-007, contract C11, research R6): the publish channel's
+        /// main-thread landing, created once in `buildSetup()` and carried here to both of its
+        /// consumers — the loop (which hops published snapshots into it) and the screens (which
+        /// read it). One model per surface host; no singleton, no global (001 FR-015). `@MainActor`
+        /// isolation makes the reference `Sendable` (001 FR-030), so `Setup` — already main-thread
+        /// by construction — carries it without ceremony.
+        let screenModel: ScreenModel
+
         /// The launch system (024 FR-008, contract C20): the bundled file's first system, loaded once
         /// by `buildSetup()` in every build — plain Release included, because every build draws
         /// bodies (024 contract C32). `nil` when the load failed: the game runs with none.
         var launchSystem: StarSystem?
 
         #if SWIFTSKY_INSTRUMENTATION
+        /// The commodity names in slot-index order (025 R9, contract C28): loaded once in
+        /// `buildSetup()` for both instrumented consumers — the overlay's cargo lines and the
+        /// verification screen's hold rows, which key into the list by the snapshot's slot index.
+        /// Empty when the list failed to load; the screen's rows show `?` for names, as the
+        /// overlay does.
+        var commodityNames: [String] = []
+
+        /// `--debug-docked` (and its quiet twin) sets the loop's initial screen state (025 C30,
+        /// T013's parameter): the simulation starts with `screenOpen = true`, the launch edge case.
+        var debugScreenInitiallyOpen = false
+
+        /// `--debug-docked-quiet` suppresses the loop's channel entirely (025 C31, research R10):
+        /// the model is created open to match, so the open screen is measurable apart from the
+        /// publishing's cost (SKY-91's A/B method).
+        var debugScreenChannelSuppressed = false
+
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
 
@@ -122,14 +166,28 @@ public struct GameSurfaceView: View {
 
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
+            // The instrumented build's construction carries the initial screen state too (T013's
+            // instrumented-only parameter, 025 C30); the plain build's carries the model alone. The
+            // split is a compile-time fact, not a runtime flag: the plain signature has no trace of
+            // the debug argument (FR-012).
+            #if SWIFTSKY_INSTRUMENTATION
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
-                launchSystem: setup.launchSystem
+                launchSystem: setup.launchSystem,
+                screenModel: setup.screenModel,
+                initiallyOpenScreen: setup.debugScreenInitiallyOpen
             )
-            #if SWIFTSKY_INSTRUMENTATION
             created.debugShipSpin = setup.debugShipSpin
             created.debugNoInterpolation = setup.debugNoInterpolation
+            created.debugScreenChannelSuppressed = setup.debugScreenChannelSuppressed
+            #else
+            let created = FrameLoop(
+                renderer: setup.renderer,
+                layer: layer,
+                launchSystem: setup.launchSystem,
+                screenModel: setup.screenModel
+            )
             #endif
             loop = created
             created.start()
@@ -162,6 +220,10 @@ public struct GameSurfaceView: View {
         }
     }
 
+    /// `@MainActor` because it constructs main-actor-isolated objects (`ScreenModel`, since 025's
+    /// channel) and is only ever called from the main-actor `setup` lazy property — the annotation
+    /// makes that a compiler-checked fact rather than a convention (001 FR-030).
+    @MainActor
     private static func buildSetup() -> Result<Setup, RendererError> {
         guard let device = MTLCreateSystemDefaultDevice() else {
             let error = RendererError.noGraphicsDevice
@@ -184,23 +246,38 @@ public struct GameSurfaceView: View {
                     .error("star system unavailable: \(String(describing: error), privacy: .public)")
             }
 
+            // The screen model (025 FR-007, contract C11, research R6): created once here, beside
+            // every other one-time device-shaped object, and carried on `Setup` to both the loop
+            // (the publish hop's landing) and the screens. Created closed in every build (C15): the
+            // single exception is quiet mode's initially-open creation, which matches the same
+            // initial condition `--debug-docked-quiet` gives the simulation (R10) — instrumented
+            // builds only, like the argument that triggers it (FR-012).
+            #if SWIFTSKY_INSTRUMENTATION
+            let dockedOption = DebugDockedOption(arguments: ProcessInfo.processInfo.arguments)
+            let screenModel = ScreenModel(initiallyOpen: dockedOption.quiet)
+            #else
+            let screenModel = ScreenModel()
+            #endif
+
             #if SWIFTSKY_INSTRUMENTATION
             let arguments = ProcessInfo.processInfo.arguments
             let debugMode = DebugTextMode(arguments: arguments)
             renderer.debugTextPattern = debugMode.pattern
             renderer.debugOverlay = debugMode.overlay
+            // The commodity names, loaded once for both instrumented consumers (025 R9, contract
+            // C28): the overlay's cargo lines and the verification screen's hold rows, keyed by
+            // slot index. A missing or bad commodities.json is logged once, here, and both show `?`
+            // for names; a missing resource bundle stops the process in `Bundle.module` (022
+            // research R5).
+            var commodityNames: [String] = []
+            do {
+                commodityNames = try CommodityList.load().commodities.map(\.name)
+            } catch {
+                Logger(subsystem: "com.swiftsky.app", category: "frame")
+                    .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
+            }
             if debugMode == .overlay {
-                // The commodity names for the overlay's cargo lines. A missing or bad commodities.json is
-                // logged once, here, and the overlay shows `?` for names; a missing resource bundle stops
-                // the process in `Bundle.module` (022 research R5).
-                var names: [String] = []
-                do {
-                    names = try CommodityList.load().commodities.map(\.name)
-                } catch {
-                    Logger(subsystem: "com.swiftsky.app", category: "frame")
-                        .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
-                }
-                let overlay = DebugOverlay(commodityNames: names)
+                let overlay = DebugOverlay(commodityNames: commodityNames)
                 overlay.showsCargo = DebugCargoOption(arguments: arguments).showsCargo
                 renderer.debugOverlay = overlay
             }
@@ -208,8 +285,14 @@ public struct GameSurfaceView: View {
             renderer.drawsShip = !shipOptions.hidesShip
             renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
-            var setup = Setup(device: device, renderer: renderer)
+            var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
+            setup.commodityNames = commodityNames
+            // `--debug-docked` opens the screen at launch; its quiet twin sets the same initial
+            // condition and, besides it, the channel's suppression and the open-model creation
+            // above (025 C30–C31, research R10).
+            setup.debugScreenInitiallyOpen = dockedOption.docked || dockedOption.quiet
+            setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -217,7 +300,7 @@ public struct GameSurfaceView: View {
             }
             return .success(setup)
             #else
-            var setup = Setup(device: device, renderer: renderer)
+            var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
             return .success(setup)
             #endif
@@ -383,6 +466,33 @@ struct DebugWorldGridOption: Equatable {
 
     init(arguments: [String]) {
         draws = arguments.contains(Self.argument)
+    }
+}
+
+/// `--debug-docked` / `--debug-docked-quiet` (025 FR-012, contracts C30–C31, research R9, R10): the
+/// verification screen's two launch arguments. `--debug-docked` makes the simulation start with the
+/// screen open (the C20 initial condition — the launch edge case, proven by quickstart check 5);
+/// `--debug-docked-quiet` sets the same initial condition and, besides it, suppresses the loop's
+/// publish channel and creates the model open (C15's exception), so the open screen's cost is
+/// measurable apart from the publishing's (SKY-91's A/B method).
+///
+/// Debug and instrumented Release builds only, following `--debug-world-grid`'s rules exactly: in
+/// plain Release this type, its parsing and both strings do not exist, so neither argument has any
+/// effect there (FR-012, 001 check 27). Each is independent of the other — both together is the
+/// quiet mode plus an initial condition it already sets — and of every other debug argument.
+struct DebugDockedOption: Equatable {
+    static let dockedArgument = "--debug-docked"
+    static let quietArgument = "--debug-docked-quiet"
+
+    /// `--debug-docked`: the simulation starts with `screenOpen = true` (C30).
+    var docked: Bool
+
+    /// `--debug-docked-quiet`: the same, plus the channel fully suppressed (C31).
+    var quiet: Bool
+
+    init(arguments: [String]) {
+        docked = arguments.contains(Self.dockedArgument)
+        quiet = arguments.contains(Self.quietArgument)
     }
 }
 

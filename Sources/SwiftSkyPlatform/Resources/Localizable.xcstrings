@@ -132,6 +132,78 @@
           }
         }
       }
+    },
+    "verification.hold.capacity" : {
+      "comment" : "The verification screen's cargo-hold total capacity. %d is the capacity in tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold capacity: %d t"
+          }
+        }
+      }
+    },
+    "verification.hold.row.accessibilityLabel" : {
+      "comment" : "Accessibility label of one verification-screen cargo row. %1$@ is the commodity's name, %2$d the tons held.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$d t"
+          }
+        }
+      }
+    },
+    "verification.leave" : {
+      "comment" : "Button that closes the verification screen by posting the leave intent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        }
+      }
+    },
+    "verification.speed.label" : {
+      "comment" : "Label of the verification screen's ship-speed row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed"
+          }
+        }
+      }
+    },
+    "verification.speed.unit" : {
+      "comment" : "Unit shown after the verification screen's speed value: world units per second.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "u/s"
+          }
+        }
+      }
+    },
+    "verification.title" : {
+      "comment" : "Title of the debug verification screen shown over the game surface.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verification screen"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

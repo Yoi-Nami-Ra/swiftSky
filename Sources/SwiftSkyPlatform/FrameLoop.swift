@@ -66,6 +66,23 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// empty `DrawnBodies` every frame, and nothing draws. Loop thread only, like `renderer`.
     private let launchSystem: StarSystem?
 
+    /// The main-thread screen model (025 FR-007, contract C11, research R6): created once in
+    /// `GameSurfaceView.buildSetup()`, handed here at construction. `@MainActor` isolation makes the
+    /// reference `Sendable` (001 FR-030); the loop holds it and touches it **only inside the hop**
+    /// — never a property read or write from the loop thread (C12). Loop-thread confinement does
+    /// not apply to it by design: it is the one reach the publish crosses through.
+    private let screenModel: ScreenModel
+
+    /// The publish decision (025 FR-003, contracts C4–C9, data-model §2): a pure value fed once
+    /// per frame, after the counted stretch (C10). Loop thread only.
+    private var screenChannel = ScreenChannel()
+
+    /// The frame's step-3 clock value (025 FR-033 with the cadence, contract C7): read once at
+    /// step 3, fed to the publish check, and left `nil` on frames that never reached step 3 (a
+    /// notRenderable frame) — such a frame can still prompt-publish an open-state change (C6),
+    /// which needs no clock, but cannot fire a cadence tick. Loop thread only.
+    private var frameTimestamp: Double?
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -80,6 +97,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// `--no-interpolation` (013 FR-008): draw the ship at its latest tick's pose. Set and published like
     /// `debugShipSpin`.
     public var debugNoInterpolation = false
+
+    /// `--debug-docked-quiet` (025 FR-012, contract C31, research R10): the channel never publishes —
+    /// prompt or cadenced — so the open screen's cost can be measured apart from the publishing's
+    /// (SKY-91's A/B method; the model is created open to match, C15's exception). Set once on the
+    /// main thread before `start()`, published to the loop thread like `debugShipSpin`, and applied to
+    /// the channel on the loop thread before the display link delivers a frame. Instrumented builds
+    /// only — nothing sets it anywhere else, so every other build's channel is always live.
+    public var debugScreenChannelSuppressed = false
 
     /// The spin's input: built once, not per frame.
     private static let spinInput = ControlInput(thrust: 0, turn: 1)
@@ -125,10 +150,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private static let log = Logger(subsystem: "com.swiftsky.app", category: "frame")
     #endif
 
-    public init(renderer: Renderer, layer: CAMetalLayer, launchSystem: StarSystem?) {
+    /// Internal: only `GameSurfaceView`'s `LoopHost` constructs the loop, and the parameters carry
+    /// the internal `ScreenModel` (C11), which a public initialiser cannot name.
+    init(renderer: Renderer, layer: CAMetalLayer, launchSystem: StarSystem?, screenModel: ScreenModel) {
         self.renderer = renderer
         self.layer = layer
         self.launchSystem = launchSystem
+        self.screenModel = screenModel
         // Assume 60 Hz until the display tells us otherwise.
         #if SWIFTSKY_INSTRUMENTATION
         self.instrumentation = Instrumentation(budgetSeconds: 1.0 / 60.0, stallProbe: stallProbe)
@@ -137,6 +165,29 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         #endif
         super.init()
     }
+
+    #if SWIFTSKY_INSTRUMENTATION
+    /// The instrumented-builds-only construction (025 FR-012, contract C20): the same loop, plus the
+    /// initial screen state — the `--debug-docked` (and quiet twin) launch condition, the only thing
+    /// that ever passes `true`. Every other build constructs through the plain initialiser above and
+    /// its state starts closed, the declaration default. A convenience initialiser rather than a
+    /// conditional parameter: `#if` cannot appear in a parameter list, and this way the plain
+    /// signature carries no trace of the debug argument at all (FR-012).
+    ///
+    /// The state is replaced whole rather than built here once: the designated initialiser has
+    /// already run, and `screenOpen` cannot be set on the existing value without an entry point the
+    /// logic layer deliberately does not offer (opened only as an initial condition, C18).
+    convenience init(
+        renderer: Renderer,
+        layer: CAMetalLayer,
+        launchSystem: StarSystem?,
+        screenModel: ScreenModel,
+        initiallyOpenScreen: Bool
+    ) {
+        self.init(renderer: renderer, layer: layer, launchSystem: launchSystem, screenModel: screenModel)
+        state = SimulationState(screenOpen: initiallyOpenScreen)
+    }
+    #endif
 
     // MARK: - Main-thread API
 
@@ -206,6 +257,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private func runLoopMain() {
         #if SWIFTSKY_INSTRUMENTATION
         installAllocationCounter()
+        // The quiet measurement mode's channel suppression (025 C31, research R10), applied here on
+        // the loop thread before the display link can deliver a frame — the `debugShipSpin`
+        // hand-off shape: set on the main thread before `start()`, read here once.
+        screenChannel.suppressed = debugScreenChannelSuppressed
         #endif
 
         let link = CAMetalDisplayLink(metalLayer: layer)
@@ -347,6 +402,29 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
     #endif
 
+    /// The loop → main publish check, one frame's transition of the channel (025 FR-003–FR-005,
+    /// contracts C4–C10, data-model §2): feeds the channel the state's open flag, a candidate builder
+    /// and the frame's timestamp, then hops any publish across as **one** unstructured
+    /// `Task { @MainActor }` carrying the channel's monotonic sequence (C9) — the model drops any
+    /// sequence it has already met or passed, so two publishes close together cannot apply out of
+    /// order. Data publishes are cadenced at ≥ 1.0 s and open-state changes prompt (C6, C7); an
+    /// equal candidate never publishes, so the whole call costs one `Bool` compare in steady state
+    /// (C4, C5). The hop's allocation is outside the counted stretch by construction — the only
+    /// place this is called from (C10, FR-006). Loop thread only; the model reference is touched
+    /// only inside the hop (C12).
+    private func publishScreenSnapshot() {
+        guard let snapshot = screenChannel.decide(
+            stateOpen: state.screenOpen,
+            candidate: { ScreenSnapshot(state: state) },
+            timestamp: frameTimestamp
+        ) else { return }
+        let sequence = screenChannel.sequence
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(snapshot, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -392,6 +470,17 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         let (outcome, _) = drawFrame(update)
         #endif
 
+        // The loop → main publish check (025 FR-003–FR-006, contract C10, research R1): after the
+        // counted stretch in instrumented builds, after `drawFrame` in plain ones, and before step 6
+        // — on every build and every frame, whatever the frame's outcome. Unconditional because
+        // events apply at step 1, *before* the step-2 renderability guard, so a leave applied on a
+        // notRenderable frame still publishes its closed state (FR-005), and the launch edge case —
+        // a screen opened at launch, on a first frame that may be skipped — holds too (C6). The
+        // check itself allocates nothing: one `Bool` compare while the screen is closed on both
+        // sides, a heap-free build-and-compare while it is open (C3, C5); the hop allocates, and it
+        // sits here precisely so the counter never sees it (FR-006, SC-003).
+        publishScreenSnapshot()
+
         // 6. Instrumentation. Debug/profiling only, log only, allocation-free (FR-021d–f).
         switch outcome {
         case .notRenderable:
@@ -412,6 +501,12 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
 
     /// Steps 1–5 of one frame: the part the allocation counter counts (011 research R6).
     private func drawFrame(_ update: CAMetalDisplayLink.Update) -> (outcome: FrameOutcome, appliedEvent: Bool) {
+        // The publish check's clock value for this frame (025 contract C7): `nil` until step 3 reads
+        // it, so a frame that never reaches step 3 cannot fire a cadence tick — but its open-state
+        // change still publishes, prompt and clockless (C6). Cleared here, set at step 3, read after
+        // the counted stretch.
+        frameTimestamp = nil
+
         // 1. Events, at the frame boundary and nowhere else. A move order applied here is flown by this
         //    frame's step-4 advance (008 FR-005, SC-005).
         let appliedEvent = applyPendingEvents()
@@ -424,6 +519,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // 3. Read the clock exactly once per frame (FR-033). Every downstream decision uses this one
         //    value, which is what keeps the simulation deterministic regardless of scheduling.
         let now = update.targetTimestamp
+        frameTimestamp = now  // The publish check's clock value for this frame (025 contract C7).
         let elapsed: Double
         if let previous = lastTimestamp {
             elapsed = now - previous
