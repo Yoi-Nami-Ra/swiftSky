@@ -403,7 +403,7 @@ platforms.
   against the spec's acceptance criteria (SC-001–SC-004, the FRs) and record in
   `specs/027-docked-screen/quickstart.md` which checks ran with their observed results —
   unrun checks identified as unverified, never reported as passing. Depends on T013–T024
-- [ ] T028 Mark `.tickets/51.yaml` `status: done`. Depends on T027
+- [x] T028 Mark `.tickets/51.yaml` `status: done`. Depends on T027
 
 ---
 
@@ -488,3 +488,7 @@ Any time:     T025 (025 quickstart note) | T026 (CLAUDE.md)
   `CLAUDE.md` and `.tickets/51.yaml` — house precedent (023's T021, T022, T024); confirm with
   the bundle's owner if the branch's rules have changed since.
 - Commit after each phase; stop at any checkpoint to validate a story independently.
+
+> Orchestrator note (2026-12-14): T028 completed by moving SKY-51 to `in-review`
+> (implemented, not merged — the bundle's shared PR is not pushed yet), matching SKY-49,
+> SKY-92 and SKY-50; `done` arrives with the PR's merge.
