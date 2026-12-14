@@ -386,18 +386,18 @@ platforms.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T025 [P] Append a retirement note to `specs/025-loop-main-screen-channel/quickstart.md`
+- [x] T025 [P] Append a retirement note to `specs/025-loop-main-screen-channel/quickstart.md`
   (plan, Complexity Tracking row 3): its verification screen and its speed/hold snapshot fields
   retired with this feature (FR-011, R6), its recorded evidence stands as history, and the
   channel machinery and its tests are unchanged — so its checks that name the verification
   screen read correctly after the retirement. **Flagged: writes outside this spec directory —
   confirm with the bundle's owner before running.**
-- [ ] T026 [P] Update `CLAUDE.md`: add spec 027 to the "Built so far" paragraph (the docked
+- [x] T026 [P] Update `CLAUDE.md`: add spec 027 to the "Built so far" paragraph (the docked
   screen: a SwiftUI management screen over the surface, visible ⇔ the published docked flag,
   Leave composed with 026's undock, Trade posting `openMarketRequested` — a no-op until specs/
   028 — and `--debug-docked` starting the simulation docked in instrumented builds) and add
   `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift` and the new intent case to Key locations
-- [ ] T027 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
+- [x] T027 Run `./Scripts/verify.sh`, then `swift test --build-system swiftbuild` 10 times in a
   row (quickstart checks 1, 2): all existing and new tests pass, 10 identical passes, no
   `warning:` lines, the Release-instrumentation check passes; then compare the final diff
   against the spec's acceptance criteria (SC-001–SC-004, the FRs) and record in

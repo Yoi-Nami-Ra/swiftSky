@@ -59,11 +59,17 @@ the counted stretch, change-driven with data publishes at most 1 Hz and open-sta
 a per-field `@MainActor` model; the leave intent as a bare `SurfaceEvent` case; the screen state
 (`screenOpen`, `closeScreen()`) in the simulation state; the surface hidden from VoiceOver while a
 screen is open; the instrumented-only verification screen in `Screens/` behind `--debug-docked` and
-`--debug-docked-quiet`) and
+`--debug-docked-quiet` — retired by 027's docked screen) and
 `specs/026-dock-order` (tap a dockable body for a dock order — the world point hit-tested in the
 logic layer at order time, the docked condition checked at every tick boundary while a dock order is
 active, and the undock placement just outside the zone at rest; the overlay's dock marker is corner
-brackets, distinct by shape, surviving `arrived` and clearing at docking).
+brackets, distinct by shape, surviving `arrived` and clearing at docking) and
+`specs/027-docked-screen` (the docked screen: a SwiftUI management screen over the surface, visible
+exactly when the published docked flag says docked — no button closes it directly, only a published
+snapshot does; Leave composed with 026's undock (Escape activates it on macOS), Trade — offered only
+at a station — posting `openMarketRequested`, a no-op apply until specs/028; and `--debug-docked`
+starting the simulation docked at the nearest dockable body in instrumented builds, re-pointed from
+025's retired verification screen).
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -305,10 +311,16 @@ artifacts, keep them consistent with these templates.
   `SurfaceEvent.screenLeaveRequested` case, applied at the frame-boundary drain and logged as
   `screen leave applied` in instrumented builds. `MetalSurfaceRepresentable`'s pure
   `surfaceHidden(screenOpen:)` hides the surface from assistive technology while a screen is open.
-- `Sources/SwiftSkyPlatform/Screens/` (025) — the directory 001 FR-007a names for SwiftUI management
-  screens; its first file, `VerificationScreen.swift`, is the instrumented-only proof screen shown
-  over the surface by `--debug-docked` (`--debug-docked-quiet` shows it with the channel suppressed),
-  reading the model only and posting Leave through the event queue.
+- `Sources/SwiftSkyPlatform/Screens/` (025, 027) — the directory 001 FR-007a names for SwiftUI
+  management screens. Its first file was 025's instrumented-only proof screen, retired with the
+  snapshot's speed/hold fields by 027; the directory now holds `DockedScreen.swift` (027) — the
+  docked screen, shown by the host's single conditional exactly while the model's published docked
+  flag is true. It reads the model only and posts its intents through the event queue: Leave posts
+  `SurfaceEvent.screenLeaveRequested` (its apply composed with 026's `undock()`), Trade — offered
+  only at a station, derived from the snapshot's body kind — posts `SurfaceEvent.openMarketRequested`
+  (a logged no-op apply until specs/028). Escape activates Leave on macOS, assistive focus moves to
+  the title on appearance, and the layer's own hit-testing is the whole input isolation — the
+  surface's recognizers receive nothing while it exists.
 - `Sources/SwiftSkyAllocationCounter/` — a C target, Debug and instrumented Release only (its body is under
   `SWIFTSKY_INSTRUMENTATION`): a libmalloc `malloc_logger` hook that counts the frame-loop thread's heap
   allocations inside each frame, and calls one the graphics framework's when a return address between the
@@ -359,8 +371,10 @@ artifacts, keep them consistent with these templates.
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
-  stalls the main thread once (012). `--debug-docked` opens the verification screen at launch and
-  `--debug-docked-quiet` shows it with the channel suppressed (025). `--debug-text` draws the test string with live FPS, and
+  stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
+  body nearest the ship, opening the docked screen at launch, and `--debug-docked-quiet` the same
+  with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
+  docked screen). `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there

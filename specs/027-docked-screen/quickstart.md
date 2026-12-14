@@ -87,8 +87,8 @@ Record results below as checks are run.
 
 | # | Result | Notes |
 |---|--------|-------|
-| 1 | PASS at the phase-3 gate (T013, 2026-12-14) re-run **PASS at the phase-4 gate** (after T014–T016, 2026-12-14), and re-run **PASS at the phase-5 gate** (after T018–T020, 2026-12-14), and re-run **PASS at the phase-6 gate** (after T021–T022, 2026-12-14) — full-suite re-run pending for the final record (T028) | `./Scripts/verify.sh` after T009–T013: **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary `swift build`, the headless `swift test` with its metal-device guard — 215 + 159 + 133 tests across the three targets, including the new `DockedScreen` and `DebugDockedOption` suites — both app targets, the instrumented/plain Release split), **zero `warning:` lines**. Re-run after phase 4's code (the composed leave→undock, the Leave button): **VERIFICATION PASSED** again, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 133** tests (the simulation target +6: T014's `LeaveUndockTransitionTests`). Raw run logs: `/tmp/sky51-p3/verify.log`, the phase-4 gate's console, `/tmp/sky51-p5/verify.log` — the phase-5 re-run: **VERIFICATION PASSED**, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 140** tests (the platform target +7: T018's `TradeEntryTests`). The phase-6 re-run (after T021's accessibility mechanics): **VERIFICATION PASSED**, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 142** tests (the platform target +4: T021's `titleAccessibilityLabel` derivation cases in `DockedScreenTests`). Raw run log: `/tmp/sky51-p6/verify.log` |
-| 2 | *pending* | |
+| 1 | PASS at the phase-3 gate (T013, 2026-12-14), re-run **PASS at the phase-4 gate** (after T014–T016, 2026-12-14), re-run **PASS at the phase-5 gate** (after T018–T020, 2026-12-14), re-run **PASS at the phase-6 gate** (after T021–T022, 2026-12-14), and re-run **PASS at the final phase-8 gate** (T027, 2026-12-14, after all the screen's code and this phase's doc edits) | `./Scripts/verify.sh` after T009–T013: **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary `swift build`, the headless `swift test` with its metal-device guard — 215 + 159 + 133 tests across the three targets, including the new `DockedScreen` and `DebugDockedOption` suites — both app targets, the instrumented/plain Release split), **zero `warning:` lines**. Re-run after phase 4's code (the composed leave→undock, the Leave button): **VERIFICATION PASSED** again, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 133** tests (the simulation target +6: T014's `LeaveUndockTransitionTests`). Raw run logs: `/tmp/sky51-p3/verify.log`, the phase-4 gate's console, `/tmp/sky51-p5/verify.log` — the phase-5 re-run: **VERIFICATION PASSED**, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 140** tests (the platform target +7: T018's `TradeEntryTests`). The phase-6 re-run (after T021's accessibility mechanics): **VERIFICATION PASSED**, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 142** tests (the platform target +4: T021's `titleAccessibilityLabel` derivation cases in `DockedScreenTests`). Raw run log: `/tmp/sky51-p6/verify.log`. The final phase-8 re-run (T027): **VERIFICATION PASSED** — every stage green (the identity checks, the layer-boundary build, the headless suite at 221 + 159 + 142, both app targets, the Release-instrumentation split: the instrumented macOS build carries the frame summaries, plain Release carries none), **zero `warning:` lines**. Raw run log: `/tmp/sky51-p8/verify.log` |
+| 2 | **PASS — ten identical passes** (T027, 2026-12-14) | `swift test --build-system swiftbuild` run **10 times in a row** on the final tree (after all the screen's code): every run exits 0 with the **identical** result — **221 + 159 + 142 = 522 tests** in 16 + 15 + 24 suites, **all passed, zero failures, zero skipped**, the same per-suite results every time. The one `warning:` line in each raw log is the build system's own `missing creator for mutated node` line — the known exclusion `verify.sh` itself documents and filters (Scripts/verify.sh line 49; not a compiler warning, and absent from `verify.sh`'s own zero-warning log above). Raw logs: `/tmp/sky51-p8/test-1.log` … `test-10.log`, the loop's ten exit codes in `/tmp/sky51-p8/ten-runs.txt` |
 | 3, 5, 6 | PASS (T009, T010, T018 — 2026-12-14) | The derivation suite (`DockedScreenTests`: visible ⇔ the latest snapshot's flag, title "Docked at %@" / "Docked" fallback for the empty and absent name, per-field application) and the argument suite (`DebugDockedOptionTests`: parsing, exact strings, the origin launch position, planet-at-origin and nearer-station crafted systems, no-dockable-body degradation) pass headless — 10 tests in `swift test --build-system swiftbuild`; the whole suite green (see the note below). Check 5's suite landed with US3 (T018's `TradeEntryTests`, 7 tests): Trade offered ⇔ kind == station (station/planet/star cases, the kindless snapshot), the visibility tracking an applied kind change with the flag untouched (C6, M2), the bare case's equality and distinctness from the leave (T3), one market event through the queue path in order beside the leave (T1, T4), and the interim apply leaving each of four unlike states bit-for-bit unchanged — the no-op until specs/028 fills the apply (T2) |
 | 4 | PASS (T014 — 2026-12-14) | The composed transition suite (`LeaveUndockTransitionTests`, beside 026's undock tests): the ray placement at exactly radius + 1 (four axial cases, bit-exact), the off-axis 3-4-5 case at the rule's own error bound, the docked-at-centre degenerate heading ray (both headings), the not-docked no-op bit-for-bit (three unlike states), the double press (first applies, second bit-identical inert) and the closed-screen state (`docked == nil` — what the publish reads) — 6 tests, green in the phase-4 gate's `swift test` run |
 | 7a–7d | PASS (T023, 2026-12-14 — structural reads and greps on the landed phase-6 code) | **7a**: `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift` is the screen's only source file (nothing else under `Screens/` mentions it); its only data sources are `let model: ScreenModel` and `let poster: (SurfaceEvent) -> Void` — no `Timer`, clock, tick counter, or simulation/loop/renderer reference (grep for `Timer\|DispatchSource\|clock\|tick\|CADisplayLink` matches only the doc comment that states their absence), no `.animation`/`.transition`/`withAnimation` anywhere, and Leave carries `.keyboardShortcut(.escape, modifiers: [])` under `#if os(macOS)`. **7b**: `grep -rn "isDocked\|dockedBody" Sources/SwiftSkyPlatform/ --include="*.swift"` gives 24 hits, every **writer** of a docked model property inside `ScreenModel` — `init(initiallyDocked:)` (C15's quiet exception, instrumented-only callers) and `apply(_:sequence:)`'s per-field writes (`ScreenModel.swift:60–62`); `ScreenSnapshot` builds the fields from the simulation state (`ScreenSnapshot.swift:58–68`); the readers are `DockedScreen`'s title/label/Trade derivations (this view alone), `ScreenChannel.decide` (025's publish machinery reading its own published snapshots — no stored copy), the host's single conditional (`GameSurfaceView.swift:74`) and `MetalSurfaceRepresentable`'s `screenOpen:` parameter (025's existing flag) — no second copy of docked state anywhere outside the logic layer. **7c**: all seven screen strings are catalog members — `docked.title`, `docked.titleFallback`, `docked.leave`, `docked.trade`, `docked.title.accessibilityLabel`, `docked.leave.accessibilityLabel`, `docked.trade.accessibilityLabel` — read through `UserFacingText` members (`dockedTitle(_:)`, `dockedTitleAccessibilityLabel(_:)`, the rest computed properties), and `Localizable.xcstrings` carries **no `defaultValue` on any key in the whole catalog** (grep count 0, JSON-checked per key). **7d**: `grep -rn "debug-docked" Sources/` gives 19 hits; every hit that is **executable code** is inside `#if SWIFTSKY_INSTRUMENTATION` — `DebugDockedOption` and both argument strings (`GameSurfaceView.swift:502–503`, inside the conditional spanning 356–533), the parsing and docked model creation (258–263), the `Setup` hand-off and use (107–133, 265–320), and `FrameLoop`'s quiet property and docked convenience initialiser (91–161, 198+). The 4 hits outside any conditional are **doc comments only** (`SimulationState.swift:75`, `Docking.swift:107`, `ScreenModel.swift:41`, `GameSurfaceView.swift:256`) — comments compile to nothing, exactly 023 check 10b's precedent (its one non-conditional hit, the metal fragment, dead code without its pipeline); the exclusion itself is proven behaviourally by check 17's plain-Release launch (argument inert) and verify's instrumented/plain Release split |
@@ -182,6 +182,110 @@ any of this feature's tasks.
    re-dock's re-open landed in a summary reading `allocs=0 eventallocs=0 mainworst=7.277
    mainover=0` — no burst repeat. This session's actions sessions close the screen but do not
    re-open it, so the re-open evidence is that log's.
+
+### Phase 8 final verification and the acceptance-criteria diff audit (T025–T027), 2026-12-14
+
+**Checks 1 and 2 (the gates)**: `./Scripts/verify.sh` on the final tree — **VERIFICATION PASSED**,
+every stage green, zero `warning:` lines, the Release-instrumentation split passing (row 1); then
+`swift test --build-system swiftbuild` **ten times in a row** — ten identical passes, 221 + 159 +
+142 = 522 tests, all green, zero failures (row 2). Raw logs: `/tmp/sky51-p8/`.
+
+#### The acceptance-criteria diff audit — against the final diff (`3cbc818..5e5235b` + this phase's doc edits)
+
+Scope read: the seven implementation commits' full diff (42 files, +1,980/−648 — **no rendering-layer
+file touched**, and `Scripts/verify.sh`, `Scripts/build-instrumented.sh` and `Package.swift`
+unchanged, exactly as the plan requires), each FR and SC checked against the landed code and the
+recorded evidence above. **Every check below was actually run; anything not run is named.**
+
+- **FR-001 (a management screen under 001 FR-007a, opaque full-scene)**: `DockedScreen.swift` is the
+  only new source file, under `Screens/` alone; the host's `.overlay` conditional is the whole
+  presentation — never a modal; the `Color(white: 0.12).ignoresSafeArea()` cover is full-scene and
+  opaque (check 9's framebuffer: 98–99 % cover-gray, the world not visible behind it). Verified:
+  code read (7a), device captures (checks 8–9), the real-dock opens of checks 10/17 — a shipping
+  feature, not an instrumented one.
+- **FR-002 (visibility ⇔ the published docked flag)**: `GameSurfaceView` reads
+  `ready.screenModel.isDocked` in one conditional and nothing else shows, hides or dismisses the
+  screen; the model's docked properties are `private(set)`, written only by `apply(_:)`; the
+  channel publishes a docked-flag change under 025's rules (check 3's last-change-wins tests).
+  Verified: code read (7a/7b), the headless derivation suite, the device open/close cycles of
+  checks 8–11 — including the real re-dock of check 8 re-opening the screen through the publish
+  alone.
+- **FR-003 (the surface unreachable, input isolated)**: the opaque layer's own hit-testing; the
+  surface's `AXHidden=true` while open, `false` after (macOS end-to-end, check 12); taps on the
+  open screen produce zero `order` lines on both platforms (checks 8–9), and a probe click after
+  Leave reaches the game. Verified on device; the iOS bridge caveat is recorded (its AX bridge does
+  not surface the hidden flag — the mapping macOS proves carries it).
+- **FR-004 (the title names the body, "Docked" fallback)**: `dockedBodyName` from the snapshot,
+  the `docked.title`/`docked.titleFallback` catalog members; verified headlessly (the empty and
+  absent-name cases) and on device (Cradle, Thistle — checks 8, 10–11).
+- **FR-005 (Leave = the composed undock)**: the button posts `screenLeaveRequested`; the drain
+  applies `undock()` (026 FR-009); headless: the ray placement at radius + 1 bit-exact, the
+  double press bit-identical inert, the not-docked no-op (check 4); device: one `screen leave
+  applied` per press, the placement measured at radius + 1 on both platforms (check 8), Escape
+  closing it on macOS, and no Leave reachable while undocked (the host's conditional is the only
+  path to it).
+- **FR-006 (Trade at stations, the interim no-op)**: `openMarketRequested` — a bare case, logged
+  no-op apply, state bit-for-bit unchanged (check 5); Trade offered ⇔ kind == station headlessly
+  (checks 3, 5); on device: the station case shows Trade enabled and its press logs `market open
+  requested` changing nothing (check 10), the planet case shows Leave alone, no Trade anywhere
+  (check 11 — against a crafted system, the shipped data having no dockable planet, the caveat
+  recorded in that row).
+- **FR-007 (everything from the channel, nothing scheduled)**: the screen's only data sources are
+  `model` and `poster`; no `Timer`, clock, tick counter, simulation/loop/renderer reference, no
+  `.animation`/`withAnimation` anywhere (7a); no second copy of docked state outside the logic
+  layer (7b); per-field application so a flag-only publish re-renders nothing (check 3).
+- **FR-008 (no steady cost)**: check 16 PASS — steady `mainworst=0.000000` and
+  `allocs=0 eventallocs=0` on every input-free frame in all six idle runs on both platforms,
+  indistinguishable from the closed baseline (T001, same machine and build mode); publishing
+  outside the counted stretch (025's existing hop, `FrameLoop` read); frame times within budget,
+  the press frames included; the Dynamic Type relayout transient allowance exercised and confined
+  to the size-change bursts (check 13).
+- **FR-009 (the simulation keeps running)**: the frame summaries tick throughout every docked
+  idle run (check 16, macOS `ticks=65 → 2285` over the 40 s; every iOS docked summary advancing);
+  no paused flag, no loop special case — `FrameLoop`'s diff touches only the drain's composed
+  apply and the debug launch construction.
+- **FR-010 (accessibility)**: every element carries its catalog accessibility label in the
+  layout's order, assistive focus set to the title in `onAppear` (check 12, both platforms);
+  Dynamic Type AX5 wraps without truncation, Leave usable (check 13, iOS; macOS structural — no
+  harness-settable text size exists, the caveat recorded); Reduce Motion identical by construction
+  (check 15, iOS run; macOS structural — the domain is write-protected, no animation exists);
+  keyboard Leave on macOS (Escape, check 8); **iPad Split View at one-third width: attempted,
+  NOT VERIFIED** — check 14's row records the three failed harness attempts and the legs that do
+  carry the fit-and-stay-usable rule (the macOS live-resize and the iPad rotation). It is recorded
+  as unverified, never as passing.
+- **FR-011 (`--debug-docked`, instrumented only)**: re-pointed at the real screen, never a second
+  one — `DebugDockedOption` (025's case, both arguments kept) now makes the simulation **start
+  docked** at the nearest dockable body (`Docking.nearestDockTarget`, pure, the same eligibility
+  and tie rules as the hit-test); the quiet twin suppresses the channel and creates the model
+  docked (C15's exception). Verified: the argument suite headlessly (parsing, the crafted systems,
+  the no-instrumentation guard — check 6), the device launches (checks 8–9: the screen appears at
+  launch naming Cradle), and the plain-Release launch where the argument is inert (check 17, both
+  platforms; 7d's grep — every executable hit inside `#if SWIFTSKY_INSTRUMENTATION`).
+- **SC-001**: opens exactly on docking (checks 10–11's real docks), closes exactly on undocking
+  (check 8's Leave cycle through the publish; the launch-docked state of checks 8–9 shows the same
+  rule from the other side), across window sizes (macOS live-resize) and scene sizes (iPad
+  rotation) — **except the iPad Split View ⅓ leg, unverified** (above). **SC-002**: labels, order,
+  focus and the unreachable surface verified with the recorded caveats; VoiceOver's own audio was
+  NOT RUN on any platform (the standing caveat — it cannot be launched from this harness); the
+  evidence is the AX tree VoiceOver and the Accessibility Inspector both read. **SC-003**: check
+  16 PASS, before/after on the same machine and build mode (Principle III), conditions and
+  uncertainty recorded in that row and the phase-7 note. **SC-004**: checks 1–6 PASS — the
+  visibility rule, the intents and their idempotence, the per-field skipping and the argument's
+  parsing and placement rule all covered headlessly, the whole suite green in `verify.sh` and ten
+  identical passes.
+- **Sibling reconciliation (the plan's Complexity rows)**: 025's verification screen deleted
+  (`Screens/VerificationScreen.swift`, −110) and its speed/hold snapshot fields retired with it —
+  the retirement note appended to 025's quickstart (T025, pre-authorized by the orchestrator: its
+  recorded evidence stands as history; the channel machinery and its tests unchanged); `leave`'s
+  apply composed with 026's `undock()` (one transition, no order created); the `openMarketRequested`
+  no-op seam as recorded. `CLAUDE.md` names spec 027, `DockedScreen.swift` and the new intent case
+  (T026, edited on top of the branch's pre-existing uncommitted constitution-sync hunks, which are
+  untouched).
+
+**Audit verdict**: the implementation matches the spec's acceptance criteria; the checks that
+could not be run are named above with their reasons (the iPad Split View ⅓ leg, VoiceOver's own
+audio, the macOS Dynamic Type and Reduce Motion settings, the shipped-data planet case), recorded
+as unverified wherever they stand, and none of the rest is reported as passing on their behalf.
 
 ### Phase 4 device run (T017 — check 8 in full), 2026-12-14, 18:43–18:48 CET
 

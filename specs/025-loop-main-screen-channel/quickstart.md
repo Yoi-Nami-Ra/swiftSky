@@ -615,3 +615,12 @@ code and the recorded evidence. **Every check below was actually run; anything n
 is named above with its reason (no synthetic taps on the iOS simulator, VoiceOver's own audio not
 launchable from here, the plain-Release launch not run), and none of them gates this feature's
 completion (the spec's Assumptions assign the device runs to Phase 1 shipping).
+
+### Retirement note — SKY-51, 2026-12-14
+
+The verification screen (`Screens/VerificationScreen.swift`) and its `--debug-docked` screen were
+replaced by `specs/027-docked-screen`'s `DockedScreen` on 2026-12-14, and the snapshot's speed/hold
+fields — whose only reader it was — were retired with it (027 plan, Complexity Tracking row 3). The
+channel machinery, its headless tests and every rule this feature's FRs pin are unchanged; the
+recorded evidence above stands as history of the machinery as it was, and the checks that name the
+verification screen read against the code as it stood when they ran.
