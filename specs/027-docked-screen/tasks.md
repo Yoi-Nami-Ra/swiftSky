@@ -326,14 +326,14 @@ reduce (C3, C10–C13, R7).
 
 ### Implementation for User Story 4
 
-- [ ] T021 [US4] Accessibility mechanics in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
+- [x] T021 [US4] Accessibility mechanics in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
   (C3, C11, R7): VoiceOver labels for every element from the catalog members (T008), in the
   visual order the layout gives — this spec fixes no element sequence; assistive focus moved to
   the title when the layer appears (the focus state set as the layer enters, landing on the
   title) so the open is announced rather than silent; platform-default text styles for Dynamic
   Type (no fixed sizes); sufficient contrast from platform-standard controls, nothing conveyed
   by colour alone. Depends on T011, T016, T019
-- [ ] T022 [US4] Run quickstart checks 12–15 on both platforms and record the evidence in
+- [x] T022 [US4] Run quickstart checks 12–15 on both platforms and record the evidence in
   `specs/027-docked-screen/quickstart.md` (SC-002): VoiceOver / Accessibility Inspector — focus
   moves to the title on open, every element labelled in reading order, the surface unreachable
   while open and its 001 FR-009 label back after Leave (check 12); Dynamic Type at the largest

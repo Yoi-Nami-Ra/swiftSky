@@ -18,13 +18,25 @@ import SwiftUI
 ///
 /// The actions land with their stories (Principle V — nothing is pre-built here): Leave with US2
 /// (T016, landed), the Trade entry — offered only at a station — with US3 (T019, landed), and the
-/// focus-to-title accessibility mechanics with US4 (T021). They post through `poster`, the host's
-/// main-thread event path (the same queue and drain the surface's move orders ride, 025 FR-010);
-/// no action will ever close the screen itself (C7, FR-002). The opaque full-scene cover was
-/// decided by the user (2026-12-14, FR-001): the world is not visible behind it and nothing shows
-/// through. The layer is the input isolation (C9, R8): taps and clicks land on it and the
+/// focus-to-title accessibility mechanics with US4 (T021, landed). They post through `poster`, the
+/// host's main-thread event path (the same queue and drain the surface's move orders ride, 025
+/// FR-010); no action will ever close the screen itself (C7, FR-002). The opaque full-scene cover
+/// was decided by the user (2026-12-14, FR-001): the world is not visible behind it and nothing
+/// shows through. The layer is the input isolation (C9, R8): taps and clicks land on it and the
 /// surface's recognizers receive nothing while it exists — the layer's own hit-testing is the
 /// whole of the mechanism, no filtering code.
+///
+/// Accessibility (FR-010, contracts C3/C11, research R7, US4): every element carries its catalog
+/// accessibility label — the title announces where the ship is, the actions announce what they
+/// do, richer than their visible words. The reading order is the visual order the layout gives
+/// (top to bottom in the stack); this spec fixes no element sequence and none is imposed. When
+/// the layer appears, assistive focus moves to the title (C3): the `@AccessibilityFocusState`
+/// below is set in the layer's `onAppear`, so the open is announced rather than silent — a UI-focus mechanic
+/// named by research R7, not a copy of the snapshot's data (C14 governs data and scheduling:
+/// nothing here is scheduled, published or read off the model on any cadence). The text styles are
+/// the platform's own (no fixed sizes), so Dynamic Type scales through the largest accessibility
+/// size (C11); contrast comes from the platform-standard controls and nothing is conveyed by
+/// colour alone (there is no colour state to convey).
 struct DockedScreen: View {
     /// The channel's main-thread landing (025 FR-007, 027 contracts/snapshot-and-model.md
     /// M1–M3). The screen's only data source: read-only, `private(set)` on the model — only a
@@ -37,6 +49,17 @@ struct DockedScreen: View {
     /// change when the actions land (US2's Leave reads it; US3's Trade joins it); no action
     /// closes the screen through it — only a published snapshot does.
     let poster: (SurfaceEvent) -> Void
+
+    /// The assistive-focus landing on the title (FR-010, contracts C3, research R7): set in the
+    /// layer's `onAppear` — the layer exists exactly while the model's docked flag is true, so
+    /// setting it there is "the focus state set as the layer enters". This is the accessibility
+    /// focus state (`@AccessibilityFocusState`, VoiceOver's own focus), not the keyboard's: the
+    /// contract asks where assistive focus lands, and the two move independently on macOS — a
+    /// keyboard `@FocusState` was measured leaving the AX focus on the window/container, never
+    /// on the title. UI focus mechanics, not a copy of the snapshot's data: nothing schedules
+    /// it, publishes it or reads it back on any cadence (C14), and it resets with the view when
+    /// the layer leaves the hierarchy.
+    @AccessibilityFocusState private var titleFocused: Bool
 
     var body: some View {
         ZStack {
@@ -58,6 +81,17 @@ struct DockedScreen: View {
                 Text(Self.title(name: model.dockedBodyName))
                     .font(.title2)
                     .multilineTextAlignment(.center)
+                    // The title's accessibility label (FR-010, R7): the format member with the
+                    // snapshot's name — the focused element announces where the ship is. The
+                    // fallback case names no body and so announces the fallback wording alone,
+                    // exactly as the visible title does (C4's rule, never a blank or dangling
+                    // "Docked at").
+                    .accessibilityLabel(Self.titleAccessibilityLabel(name: model.dockedBodyName))
+                    // The focus target (C3): the accessibility focus state set in the layer's
+                    // `onAppear` below, so assistive focus lands here the moment the layer
+                    // appears. The title is already an accessibility element (text); nothing else
+                    // about it changes.
+                    .accessibilityFocused($titleFocused)
 
                 // The actions, in reading order: Trade — where a market exists — then Leave, the
                 // way out. Both post through the poster and do **nothing else**: no optimistic
@@ -78,6 +112,10 @@ struct DockedScreen: View {
                     Button(UserFacingText.dockedTrade) {
                         poster(.openMarketRequested)
                     }
+                    // The Trade entry's accessibility label (FR-010, R7): announces what the
+                    // action does — opening the market — richer than its visible word, in the
+                    // reading order the layout gives (before Leave, its visual neighbour).
+                    .accessibilityLabel(UserFacingText.dockedTradeAccessibilityLabel)
                 }
 
                 // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
@@ -92,11 +130,20 @@ struct DockedScreen: View {
                 Button(UserFacingText.dockedLeave) {
                     poster(.screenLeaveRequested)
                 }
+                // The Leave control's accessibility label (FR-010, R7): announces what the
+                // action does — undocking and returning to flight — richer than its visible
+                // word; the last element in the layout's reading order.
+                .accessibilityLabel(UserFacingText.dockedLeaveAccessibilityLabel)
                 #if os(macOS)
                     .keyboardShortcut(.escape, modifiers: [])
                 #endif
             }
             .padding(24)
+            // The focus move (C3, R7): the layer enters the hierarchy exactly when the model's
+            // docked flag turns true, and this is the "onAppear-equivalent of the layer" research
+            // R7 names — the state set as it enters, landing on the title above, so VoiceOver
+            // announces the open rather than the screen appearing silently over a hidden surface.
+            .onAppear { titleFocused = true }
         }
         .colorScheme(.dark)
     }
@@ -109,6 +156,19 @@ struct DockedScreen: View {
     static func title(name: String?) -> String {
         if let name, !name.isEmpty {
             UserFacingText.dockedTitle(name)
+        } else {
+            UserFacingText.dockedTitleFallback
+        }
+    }
+
+    /// The title's accessibility label (C3, FR-010, research R7): the localized label format
+    /// with the snapshot's name — the element that receives assistive focus on open announces
+    /// where the ship is. The fallback mirrors the visible title's (C4): a nameless docked body
+    /// still announces the localized "Docked" wording alone, never a dangling format. Pure, so
+    /// the derivation is headless-testable, and this view is its only caller.
+    static func titleAccessibilityLabel(name: String?) -> String {
+        if let name, !name.isEmpty {
+            UserFacingText.dockedTitleAccessibilityLabel(name)
         } else {
             UserFacingText.dockedTitleFallback
         }

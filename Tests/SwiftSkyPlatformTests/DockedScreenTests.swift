@@ -80,6 +80,30 @@ struct DockedScreenTests {
         #expect(!title.isEmpty)
     }
 
+    // MARK: - The title's accessibility label (C3, FR-010, US4/T021)
+
+    @Test(
+        "The accessibility label formats the snapshot's name, and falls back like the title",
+        arguments: [
+            ("Cradle", "Docked at Cradle"),
+            ("Thistle", "Docked at Thistle"),
+        ]
+    )
+    func titleAccessibilityLabelFormatsTheName(name: String, expected: String) {
+        #expect(DockedScreen.titleAccessibilityLabel(name: name) == expected)
+    }
+
+    @Test(
+        "An empty or absent name falls back to the localized wording alone — never a dangling format",
+        arguments: [Optional(""), Optional(nil)]
+    )
+    func titleAccessibilityLabelFallsBack(name: String?) {
+        let label = DockedScreen.titleAccessibilityLabel(name: name)
+        #expect(label == UserFacingText.dockedTitleFallback)
+        #expect(label == "Docked")
+        #expect(!label.isEmpty)
+    }
+
     // MARK: - Per-field application while the screen is open (M2)
 
     @Test("A data publish while open writes only its own field — the layer's existence is untouched")
