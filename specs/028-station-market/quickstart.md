@@ -237,3 +237,103 @@ and Leave, the surface stays `AXHidden=true` (the ship still docked), and the ma
 Trade afterwards. iOS: Back's press logs `market close` (21:01:11.090) with the bridge listing
 `Docked at Cradle` again — no `screen leave applied`. Raw: `mac-escape-closed-ax.txt` (the bug),
 `mac3-escape-ax.txt` (the fix), `mac2-*` (the intermediate pre-fix re-run).
+
+### Phase 6 headless suites (T020–T021 — checks 2, 3, 9), 2026-12-14
+
+**Checks 2 and 3 (StationMarketDataTests — the loader against the shipped data and every crafted
+broken file) — PASS, 15 tests.** `Tests/SwiftSkySimulationTests/StationMarketDataTests.swift` (new,
+the `CommodityListTests` pattern): the shipped `market.json` loads against the shipped
+`commodities.json` and the launch system's station ids (resolved from `StarSystemList.load()` the
+way the launch setup resolves them — Cradle `"station"`, Forge `"station-b"`), every covered
+station has a table pricing every commodity of the shipped list with positive whole credits and
+`buy > sell` strictly (C1); the shipped data makes a profitable two-station route (C4, FR-003,
+SC-003 — ore: buy 34 at Cradle, sell 45 at Forge) while a crafted well-formed two-station market
+with **no** route loads fine (C4's second half — shape, never balance); the crafted broken files —
+missing station, orphan table, missing price, duplicated price,
+zero/negative price, `sell ≥ buy`, an unknown-commodity row, malformed JSON, >128 tables, a bundle
+without `market.json` (`load(from:)` against the runner's own bundle) — each throws the matching
+`MarketDataError` case with no value the caller could hold (C2, the `CommodityListTests`
+catch-site pattern); planet and star ids price nothing (C5); the empty market prices nothing and
+every trade against it reports `notDockedAtStation` (C3's headless half). **One finding, honestly
+recorded**: the duplicate-station-table case is **not pinned** — a probe test written for it found
+that in the landed loader
+(seam: `StationMarketData.init(decoding:)`) the covered set consumes a station's id when its first
+table is built, so a second table for the same id fails `covered.contains` before the
+`duplicateStation` guard can fire; the file is still rejected whole with no partial data (C2
+holds), but the `duplicateStation` error case is unreachable as landed. The probe test was
+dropped (a duplicated table is beyond T020's named case list, and pinning the reached
+`unknownStation` name would freeze the wart); the case-naming wart is left to the orchestrator
+(a one-line reorder in the
+loader would make `duplicateStation` reachable — a phase-2 file, not this phase's to touch).
+
+**Check 9 (TradeTests price semantics against the shipped data) — PASS, 2 new tests, 23 in the
+suite.** `sameStationRoundTripLosesStrictly`: every commodity of the shipped list bought and sold
+back at Cradle loses exactly `buy − sell` credits — strictly below the 1,000-credit launch wallet
+per commodity (US3-3, FR-002). `shippedRouteGainsStrictly`: the first profitable Cradle→Forge
+commodity of the shipped data (ore, 34/45) bought at Cradle out of the 1,000-credit wallet, the
+docked fact moved to Forge's body (the suite's crafted-dock precedent), sold at Forge's bid — the
+wallet lands at exactly `1,000 − buy + sell` credits, strictly above the wallet before the
+purchase (US3-4, FR-003, SC-004's headless half). Raw run: the session's `swift test
+--build-system swiftbuild` output (all 15 + 23 tests passed).
+
+### Phase 6 device run (T022 — check 18), 2026-12-14, 21:17–21:37 CET
+
+**Conditions**: Apple M1 Pro, macOS 27.2.1; instrumented Release rebuilt from the phase-6 checkout
+via `./Scripts/build-instrumented.sh both` (this phase changed test files only, so the macOS app
+binary is byte-for-byte phase 5's post-fix build; the iOS app was rebuilt fresh); macOS launched
+`open -n … --args --debug-docked`, 1139×703-pt window, synthetic `CGEvent` clicks and AX presses
+(`AXUIElementPerformAction`) on the app window; iOS on the iPhone 18 Pro simulator `ACE9EC4D`
+(iOS 27.3, `simctl install`/`launch --debug-docked`), evidence through the DeviceHub AX bridge,
+`simctl io screenshot` pixel analysis and `simctl spawn … log show`. Raw captures and AX dumps:
+`/tmp/sky53-p6/` (`mac-*-ax.txt`, `mac-run-logshow.txt`, `ios-*-ax.txt`, `ios-run-logshow.txt`,
+the `*.png` screenshots).
+
+**Check 18 (the profitable run: Back → Leave → order to Forge → dock → Trade → sell) — PASS on
+macOS; NOT RUN on iOS (harness limitation, honestly recorded — below).** macOS, the full run in
+one session: the market opened at Cradle (`market open`, wallet 1,000 — `mac-open-ax.txt`:
+`Credits: 1000`, `Hold: 0 / 20 tons, 20 free`); **buy** — the ore row's amount control driven to
+5 t (the stepper's + arrow at its rendered position; the amount landed at 5 through the harness's
+probe taps, recorded as-run), `trade buy ore 5 accepted` (21:21:02), the tree publishing
+`Credits: 830` (−170 = 5 × 34) and ore `Held: 5 tons` (`mac-after-buy-ax.txt`); **Back** —
+`market close` (21:21:16); **Leave** — `screen leave applied` (21:21:19), the ship undocked just
+west of Cradle (the first order line's view/world pair re-derived the tap map per session: camera
+centre = ship at (299, 1)); **fly** — three move orders hopping ~535 units east
+(`order view=(1105, 351) world=(834.5, 0.5)` → `arrived`, `world=(1370, 1)` → `arrived`,
+`world=(1905.5, 1.5)` → `arrived`), then a fourth order onto Forge's on-screen position —
+`order view=(864, 353) world=(2200, 0) dock=4` (a dock order, body index 4) — and the autopilot
+moored it: `docked body=Forge` (21:22:04); **sell** — Trade reopened the market at Forge
+(`market open` 21:22:17, `Credits: 830`, ore `Held: 5 tons`), the ore amount driven to 5 and sold:
+`trade sell ore 5 accepted` (21:22:27), the tree publishing **`Credits: 1055`** (+225 = 5 × 45)
+and `Hold: 0 / 20 tons` (`mac-after-sell-ax.txt`). **The wallet after the sale strictly exceeds
+the wallet before the purchase: 1,055 > 1,000** (SC-004's run, FR-003). The persisted log
+(`mac-run-logshow.txt`, `log show --last 5m`) reads the applied intents in trade.md C16's order:
+`market open` → `trade buy ore 5 accepted` → `market close` → `docked` (beside the flight's order
+and arrival lines, with `screen leave applied` before them) → `market open` → `trade sell ore 5
+accepted`. One probe pair of `market open`/`market close` (21:17:34/21:18:40) precedes the run in
+the log — the harness's own tap-map warm-up before the run proper, recorded here rather than
+trimmed. Harness caveat: `screencapture` does not capture the market's SwiftUI overlay on this
+setup (the AX tree and the log are the evidence; the docked screens do capture —
+`mac-forge-docked-ax.txt`/`mac-forge-docked.png` show `Docked at Forge` after the run).
+
+**iOS — NOT RUN, never "passing".** The same harness limitation phase 5 recorded for check 16's
+ore leg now blocks the whole run, honestly recorded: every profitable commodity of the shipped
+data (ore, metals, machinery, electronics) sits below the fold of the landscape market
+(the reachable rows, water and food, lose credits on both routes — the shipped data has no
+profitable route through them, as the headless check-9 tests pin), and the DeviceHub window's
+synthetic-tap injection proved unreliable end to end — in five fresh sessions (including three
+full simulator reboots and one DeviceHub restart) it accepted at most a handful of taps
+(once: a scroll-drag, five button taps and one stepper increment; once: exactly one stepper
+increment) before every further tap stopped reaching the app — taps verified dead by the log
+(no `order`/`trade` lines) while the bridge's AX presses kept working. The pieces that did run
+and are evidenced (`ios-run-logshow.txt`): the market opened on iOS five times
+(`market open` 21:23:12, 21:25:57, 21:31:52, 21:34:55, 21:36:20), the amount stepper's + arrow
+was driven once by a probe-verified tap (the display read 1), and the trade intent path itself is
+proven on iOS by six `trade buy ore 0 accepted` lines (21:26:59–21:35:09, five tap-driven and one
+bridge-`AXPress`-driven — legal 0-t no-ops, FR-008) plus the bridge's Trade and Back presses.
+What was NOT run: the nonzero buy, the undock, the flight's world orders, the docking at Forge
+and the sale — the world orders need the tap injection that dies, and no headless or bridge path
+can order the ship. The tap map for the small-Dynamic-Type layout was re-derived per session
+from pixel-measured control positions and probe-verified where a tap landed. The simulator's
+content size was set to `small` for one attempt (making ore visible without scrolling — that
+attempt's taps died too) and restored to `extra-extra-large` after; the app was terminated and
+the simulator left booted, as this phase found it.

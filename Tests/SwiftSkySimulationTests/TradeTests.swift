@@ -678,4 +678,86 @@ struct TradeTests {
         #expect(rejectedTrades > 0)
         #expect(state.tradeReceipt.seq == 1_000)
     }
+
+    // MARK: - The price semantics against the shipped data (quickstart check 9, US3)
+
+    /// The shipped market (028 T021), loaded the way the launch path loads it: the shipped
+    /// `market.json` against the shipped commodity list and the launch system's station ids —
+    /// Cradle (`"station"`) and Forge (`"station-b"`), so these tests pin the data as shipped,
+    /// not a crafted fixture (SC-003: the route guarantee is test-enforced against the file).
+    private func shippedMarket() throws -> StationMarketData {
+        let system = try launchSystem()
+        return try StationMarketData.load(
+            stationIDs: system.bodies.filter { $0.kind == .station }.map(\.id)
+        )
+    }
+
+    /// Forge's dock target in the shipped system: body index 4, fixed at (2200, 0), radius 100.
+    private let forge = DockTarget(bodyIndex: 4, centre: Vector2(x: 2200, y: 0), dockingRadius: 100)
+
+    @Test("Buy 1 t and sell it back at the same station: credits strictly decrease (US3-3, FR-002)")
+    func sameStationRoundTripLosesStrictly() throws {
+        let market = try shippedMarket()
+        let system = try launchSystem()
+
+        // Every commodity of the shipped list, bought and sold back at Cradle: the load rule's
+        // `buy > sell` means each round trip loses exactly `buy − sell` credits — pinned per
+        // commodity against the shipped prices, strictly below the launch wallet every time.
+        let list = try CommodityList.load()
+        var index = 0
+        while index < list.count {
+            var state = dockedState()
+            let start = state.credits
+            let both = market.prices(ofStation: "station")![index]
+            #expect(state.trade(.buy, commodity: index, tons: 1, market: market, system: system) == .accepted)
+            #expect(state.credits == start - both.buy)
+            #expect(state.trade(.sell, commodity: index, tons: 1, market: market, system: system) == .accepted)
+            #expect(state.credits == start - both.buy + both.sell)
+            #expect(state.credits < start)
+            #expect(state.ship.hold.used == 0)
+            index += 1
+        }
+    }
+
+    @Test("The shipped route: buy at Cradle, fly the docked state to Forge, sell — credits strictly increase (US3-4, FR-003)")
+    func shippedRouteGainsStrictly() throws {
+        let market = try shippedMarket()
+        let system = try launchSystem()
+        let list = try CommodityList.load()
+
+        // FR-003, asserted against the data as shipped: at least one commodity whose sell at
+        // Forge strictly exceeds its buy at Cradle — the route the quickstart's profitable run
+        // flies. The first such commodity in list order is the run; headlessly the flight is
+        // the docked fact moved between the two stations (the crafted-dock precedent the whole
+        // suite rests on).
+        var route: Int?
+        for index in 0..<list.count where route == nil {
+            let buy = market.prices(ofStation: "station")![index].buy
+            let sell = market.prices(ofStation: "station-b")![index].sell
+            if sell > buy { route = index }
+        }
+        #expect(route != nil)
+        let commodity = route!
+
+        // The run: 1 t bought at Cradle's asking price out of the 1,000-credit launch wallet…
+        var state = dockedState()
+        let before = state.credits
+        let buy = market.prices(ofStation: "station")![commodity].buy
+        #expect(state.trade(.buy, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
+        #expect(state.credits == before - buy)
+        #expect(state.ship.hold.tons(of: commodity) == 1)
+
+        // …the ship flies to Forge — headlessly, the docked fact names Forge's body now —…
+        state.docked = forge
+        // …and the sale at Forge's bid price strictly exceeds the purchase: the wallet after
+        // the sale is strictly above the wallet before it (US3-4, SC-004's headless half).
+        let sell = market.prices(ofStation: "station-b")![commodity].sell
+        #expect(sell > buy)
+        #expect(state.trade(.sell, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
+        #expect(state.credits == before - buy + sell)
+        #expect(state.credits > before)
+        #expect(state.ship.hold.used == 0)
+        #expect(state.tradeReceipt.seq == 2)
+        #expect(state.tradeReceipt.accepted == true)
+    }
 }

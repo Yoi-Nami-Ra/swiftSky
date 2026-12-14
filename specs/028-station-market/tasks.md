@@ -292,7 +292,7 @@ check 18.
 
 ### Tests for User Story 3
 
-- [ ] T020 [P] [US3] Create `Tests/SwiftSkySimulationTests/StationMarketDataTests.swift`
+- [x] T020 [P] [US3] Create `Tests/SwiftSkySimulationTests/StationMarketDataTests.swift`
   (market-data.md C1–C6; quickstart checks 2, 3; the `CommodityListTests` pattern): the shipped
   `market.json` loads against the shipped commodity list and the launch system's station
   ids — every station covered, every commodity priced once, positive, `buy > sell` (C1); at least
@@ -300,14 +300,14 @@ check 18.
   crafted bad files — a missing station, an orphan table, a missing or duplicated price, a
   zero/negative price, `sell ≥ buy`, malformed, > 128 tables, a missing bundle resource — throw
   the matching `MarketDataError` with no partial data (C2)
-- [ ] T021 [P] [US3] Extend `Tests/SwiftSkySimulationTests/TradeTests.swift` with the price
+- [x] T021 [P] [US3] Extend `Tests/SwiftSkySimulationTests/TradeTests.swift` with the price
   semantics against the shipped data (quickstart check 9): buy 1 t and sell it back at the same
   station → credits strictly decrease (FR-002, US3-3); buy at one station, sell at the other
   (headlessly, moving the docked state between them) → credits strictly increase (US3-4)
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] On device, on both platforms, run quickstart check 18 and record the evidence:
+- [x] T022 [US3] On device, on both platforms, run quickstart check 18 and record the evidence:
   Back → Leave (undock), order the ship to the second station, dock, open Trade, sell — the
   wallet after the sale strictly exceeds the wallet before the purchase; read the applied intents
   back with `/usr/bin/log show --predicate 'subsystem == "com.swiftsky.app" AND category ==
