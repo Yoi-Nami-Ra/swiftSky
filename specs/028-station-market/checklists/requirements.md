@@ -40,7 +40,9 @@
 - The 2026-12-14 clarify-auto pass re-validated every item against the updated spec: no checkbox
   changed state (16/16 → 16/16). It auto-resolved five further questions as documented assumptions
   (no market at planets, no overlay lines for the market, no-profitable-route data is not a
-  load error, the snapshot publishes only while the screen is open, intents apply in posted order)
+  load error, the snapshot's data fields publish only while the screen is open — with the
+  open/close transitions publishing their flag on the applying frame, per 025 FR-005 —
+  and intents apply in posted order)
   and put none to the user; the FR-003 and FR-017 wording and the Edge Cases were updated to match.
   The planning pass (2026-12-14) corrected one of the five against evidence: applied market intents
   do log one line each (025 FR-010's rule for every applied screen intent) — only the "no overlay

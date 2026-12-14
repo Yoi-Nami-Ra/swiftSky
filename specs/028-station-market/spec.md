@@ -127,9 +127,13 @@ station buys and sells without limit at its fixed prices; scarcity is SKY-69's).
   route, still load. _(assumed — 022 FR-008's pattern validates shape, never game balance; the
   stories' crafted price tables could not exist otherwise, and the balance is this ticket's data, not
   a loader rule)_
-- Q: Is the market snapshot published while the market screen is closed? → A: No — the snapshot exists
-  only while the market screen is open; closed means nothing is published for it. _(assumed — SKY-92's
-  channel publishes "what an open screen shows"; a snapshot with no consumer is work for nothing)_
+- Q: Is the market snapshot published while the market screen is closed? → A: Not in the steady
+  closed state — the market's data fields are built and published only while the market screen is
+  open, and once closed nothing is published for it. The open and close transitions themselves
+  publish their flag change on the applying frame, exactly as 025 FR-005 settles for every
+  open-state change — that closing publish is how the screen disappears. _(assumed — SKY-92's
+  channel publishes "what an open screen shows"; a snapshot with no consumer is work for nothing,
+  and 025 FR-005 is the settled contract for the transition frames)_
 - Q: When several trade intents arrive together, in what order do they apply? → A: In the order posted
   through the one event queue — first posted, first applied, each against the state the previous trade
   left. _(assumed — 025's intents ride the frame loop's single event queue, the same one-way pipe as
@@ -410,9 +414,11 @@ per-frame work, and the spec must keep it that way rather than assume it.
 **Flow and performance**
 
 - **FR-017**: Market data MUST reach the screen only through 025's channel — a snapshot of the
-  wallet, the hold and the docked station's prices, published from the loop at 025's low rate, and
-  only while the market screen is open — and buy/sell intents MUST travel back only as screen
-  intents through the same event queue. Data MUST flow one way (Principle I): the screen MUST
+  wallet, the hold and the docked station's prices, published from the loop at 025's low rate: the
+  market's data fields only while the market screen is open, and its open and close transitions
+  published on the frame that applies them (025 FR-005 — the closing publish is what removes the
+  screen; in the steady closed state nothing is published for the market) — and buy/sell intents
+  MUST travel back only as screen intents through the same event queue. Data MUST flow one way (Principle I): the screen MUST
   never mutate the wallet, the hold or any simulation state directly.
 - **FR-018**: Trade logic MUST run when an intent is applied, never per tick: the simulation tick
   MUST NOT touch the market, and the market MUST NOT touch the ship's motion, the autopilot or the
@@ -428,8 +434,9 @@ per-frame work, and the spec must keep it that way rather than assume it.
   trades.
 - **Trade**: one commodity, one direction (buy or sell), a whole-ton amount; applied atomically
   against the wallet, the hold and the docked station, or rejected with a reason.
-- **Trade rejection**: the reason a trade changed nothing — not docked, negative amount, unknown
-  commodity, not enough credits, not enough hold space, not enough cargo held — carried as a value
+- **Trade rejection**: the reason a trade changed nothing — not docked at a station, negative
+  amount, unknown commodity, not enough credits, not enough hold space, not enough cargo held,
+  and arithmetic that would overflow, rejected rather than wrapped (FR-009) — carried as a value
   across the layer boundary and worded only in the screen.
 - **Market snapshot**: the published view of the wallet, the hold and the docked station's prices
   (025's snapshot for this screen).

@@ -56,8 +56,9 @@ lands first and both stories stay independently testable (US3's headless part do
   — and record the before-figures for quickstart check 22 (011's check 25 with the 025-era build,
   market not existing yet) so the after-measurement has its comparable baseline (SC-005,
   Principle III's same-conditions rule)
-- [ ] T002 Reconcile the landed siblings' concrete shapes and record them in a short working
-  note under `specs/028-station-market/` (append to research.md's R-ends or a `seams.md`):
+- [ ] T002 Reconcile the landed siblings' concrete shapes and record them in
+  `specs/028-station-market/seams.md` (new — this feature's implementation-time working note,
+  one short section per seam, (a)–(e)):
   read the landed code of specs/024–027 and pin — (a) 024's systems data file path, its file
   format and the launch system's station body ids (the market loader's `stationIDs` input, and
   where the second station row goes); (b) 025's snapshot and screen-model type names and files
@@ -131,8 +132,9 @@ R1–R9).
   posting thread, never the loop's (025 FR-010). Depends on T007
 - [ ] T009 In `Sources/SwiftSkyPlatform/FrameLoop.swift` (research R8) and
   `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (research R2): on the launch path, load
-  `market.json` once beside the systems data (T002(e)), passing the loaded systems' station ids
-  (market-data.md C1); a failure logs once and the game runs without a market (C3) — the loaded
+  `market.json` once beside the systems data (T002(e)), passing the launch — drawn — system's
+  station ids (market-data.md C1; other systems' stations need no market until jumping exists);
+  a failure logs once and the game runs without a market (C3) — the loaded
   value is handed to the frame's context like the commodity list. In the drain's
   `applyPendingEvents`, apply the three new cases in queue order: `openMarketRequested` /
   `closeMarketRequested` call the state's transitions with the loaded market data;
@@ -225,9 +227,10 @@ VoiceOver and platform behaviour, recorded in quickstart.md.
   publishes on the applying frame, 025 FR-005), `credits`, `tradeReceipt` and
   `marketPrices` (`InlineArray<16, {buy, sell}>`, data fields under the 1 Hz cadence, 025 FR-004),
   built only while `marketOpen` and zeroed while closed; the model holds the loaded
-  `CommodityList` once for row names — no strings in the snapshot. Extend (or create, per what
-  025 shipped) `Tests/SwiftSkyPlatformTests/` snapshot-field tests: the cadence classification of
-  each new field (quickstart check 12); a repeated identical rejection still publishes — the seq
+  `CommodityList` once for row names — no strings in the snapshot. Create
+  `Tests/SwiftSkyPlatformTests/ScreenSnapshot+MarketTests.swift` (the file plan.md's source tree
+  names, or the suite 025 shipped instead — whichever T002(b) found): the cadence classification
+  of each new field (quickstart check 12); a repeated identical rejection still publishes — the seq
   rule (market-screen.md C3); rows built only while open (C4); building and comparing the
   snapshot allocates nothing (025 FR-002)
 - [ ] T015 [P] [US4] Create `Tests/SwiftSkySimulationTests/MarketStateTests.swift` (trade.md
@@ -291,7 +294,7 @@ check 18.
 
 - [ ] T020 [P] [US3] Create `Tests/SwiftSkySimulationTests/StationMarketDataTests.swift`
   (market-data.md C1–C6; quickstart checks 2, 3; the `CommodityListTests` pattern): the shipped
-  `market.json` loads against the shipped commodity list and the shipped systems data's station
+  `market.json` loads against the shipped commodity list and the launch system's station
   ids — every station covered, every commodity priced once, positive, `buy > sell` (C1); at least
   one profitable two-station route exists (C4, FR-003 — asserted against the file as shipped);
   crafted bad files — a missing station, an orphan table, a missing or duplicated price, a

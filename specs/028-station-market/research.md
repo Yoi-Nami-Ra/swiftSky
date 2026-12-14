@@ -33,7 +33,9 @@ in `Package.swift` beside `commodities.json` (which today is the logic target's 
 `Package.swift:70`), loaded once on the launch path into a `StationMarketData` value: a table per
 station keyed by the station's stable body id (024 FR-001's ids), each table two price arrays
 indexed by commodity index (buy and sell, whole credits). Loading validates against the shipped
-commodity list **and** the station ids of the loaded systems data, and fails whole with an error
+commodity list **and** the station ids of the launch system — the one system the game draws until
+jumping exists (024's Clarifications), so other systems' stations need no market yet — and fails
+whole with an error
 naming the broken rule (`MarketDataError`, the `CommodityListError` pattern at
 `Sources/SwiftSkySimulation/Commodity.swift:36–48`, whose loader already shows the shape:
 `init(decoding:)` testable, `load(from:)` for `fileMissing`, `String(describing:)` for malformed).
@@ -45,7 +47,7 @@ validation precedent at `Commodity.swift:60–86` — decode, then validate per 
 reason, never return partial data). Passing the station ids in (rather than reading the systems
 file inside the market loader) keeps the validation headless and testable with crafted id lists,
 and lets the launch setup wire whatever loader 024 ships: the boundary is "the setup hands the
-market loader the loaded systems' station ids", not a dependency on 024's loader type.
+market loader the launch (drawn) system's station ids", not a dependency on 024's loader type.
 
 **Alternatives considered**: Price columns inside 024's systems file — rejected: 024 is final
 without them, and editing a final sibling's file format for this feature would widen the seam.
@@ -286,7 +288,7 @@ only while open, which is integer copies; caching them adds state and invalidati
 
 **Decision**: `Tests/SwiftSkySimulationTests/StationMarketDataTests.swift` (loading and every
 FR-002 rejection against crafted data; the shipped file loads against the shipped commodity list
-and the shipped systems data's station ids; `load(from:)` for `fileMissing` — the
+and the launch system's station ids; `load(from:)` for `fileMissing` — the
 `CommodityListTests` precedent, `Tests/SwiftSkySimulationTests/CommodityListTests.swift`),
 `TradeTests.swift` (the maths, the boundary cases, every rejection including planet-docked and
 overflow, zero-ton trades, invariants over generated sequences, the receipt, the same-station

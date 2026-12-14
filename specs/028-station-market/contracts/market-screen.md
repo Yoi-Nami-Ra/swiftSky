@@ -25,7 +25,7 @@ marketPrices: InlineArray<16, MarketPriceRow> // data field; built only while ma
 | C1 | an open- or close-market intent applied on a frame | the `marketOpen` change is published on that frame — the screen appears and disappears without waiting for the cadence (025 FR-005; spec FR-012) |
 | C2 | an accepted or rejected trade applied while the market is open | the changed `credits`/rows/receipt publish within the 1.0 s data cadence plus the hop — visible within 1.5 s, inside 025 SC-001 (spec FR-015) |
 | C3 | a rejection identical to the previous one (the same reason, commodity and tons) | it still publishes: the receipt's `seq` differs, so the change-driven rule never swallows a repeated rejection (research R6) |
-| C4 | the market closed | no market rows are built, no publish happens for the market, and the per-frame change check allocates nothing it did not allocate before this feature (025 FR-002/FR-003; research R9, R12) |
+| C4 | the market closed, in the steady closed state (the closing transition's own publish is C1's, and is what removes the screen) | no market rows are built, no publish happens for the market, and the per-frame change check allocates nothing it did not allocate before this feature (025 FR-002/FR-003; research R9, R12) |
 | C5 | a publish | it runs outside the frame's counted stretch; frames without input still read `allocs=0` on both platforms (025 FR-006; SC-005) |
 
 ## The screen model (025 FR-007's per-field rule, extended)

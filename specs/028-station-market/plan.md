@@ -136,6 +136,8 @@ specs/028-station-market/
 ├── research.md          # Phase 0 output: decision record R1–R14
 ├── data-model.md        # Phase 1 output: the market data, wallet, trades, snapshot, screen
 ├── quickstart.md        # Phase 1 output: validation guide, checks 1–22
+├── seams.md             # Implementation-time working note: the reconciled sibling seams
+│                        #   (created by tasks.md's T002 — names what 024–027 landed)
 ├── contracts/
 │   ├── market-data.md   # StationMarketData, MarketPrices, loading and validation C1–C6
 │   ├── trade.md         # SimulationState extensions, TradeRequest, events, log lines C1–C17
@@ -175,7 +177,8 @@ Sources/
     └── Screens/
         └── MarketScreen.swift       # NEW: the market management screen (001 FR-007a)
 
-data/ or 024's systems data file     # CHANGED (one additive row): the launch system's second
+024's systems data file         # CHANGED (one additive row; the path comes from tasks.md's
+                                    #   T002(a) reconciliation): the launch system's second
                                     #   fixed dockable station (research R3 — 024's settled
                                     #   format, its contracts untouched)
 

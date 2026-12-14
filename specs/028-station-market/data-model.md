@@ -16,8 +16,10 @@ A price table for every station the shipped data covers, keyed by the station's 
 - `prices(ofStation id: String) -> MarketPrices?` — the table, or `nil` for a body that is not a
   station in the data (a planet, an id typo — which cannot happen post-validation).
 - `load()` / `load(from: Bundle)` / `init(decoding: Data, stationIDs: [String], list: CommodityList)`
-  — the 022 loader pattern. `stationIDs` are the station body ids of the loaded systems data,
-  passed by the launch setup; validation:
+  — the 022 loader pattern. `stationIDs` are the station body ids of the **launch system** — the
+  one system the game draws until jumping exists (024's Clarifications) — passed by the launch
+  setup; other systems' stations need no market yet (jumping is SKY-55, and SKY-69's era can widen
+  the coverage set then). Validation:
   - every `stationIDs` entry has exactly one table, and every table's id is one of them (no
     orphans, no missing stations — spec edge case: a station without prices is a data error);
   - every table prices every commodity of the list exactly once (no missing, no duplicates);

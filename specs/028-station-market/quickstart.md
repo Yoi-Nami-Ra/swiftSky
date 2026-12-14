@@ -64,7 +64,7 @@ lines in order (trade.md C16).
 | # | Check | Expected | Covers |
 |---|-------|----------|--------|
 | 1 | `./Scripts/verify.sh` | Exits 0; every existing and new test passes; no `warning:` lines; the Release-instrumentation check still passes | SC-001 |
-| 2 | `StationMarketDataTests`: the shipped `market.json` loaded against the shipped commodity list and station ids | Loads; every station covered, every commodity priced, `buy > sell` everywhere; a profitable route exists between the two stations | SC-003, FR-001–FR-003 |
+| 2 | `StationMarketDataTests`: the shipped `market.json` loaded against the shipped commodity list and the launch system's station ids | Loads; every launch-system station covered, every commodity priced, `buy > sell` everywhere; a profitable route exists between the two stations | SC-003, FR-001–FR-003 |
 | 3 | `StationMarketDataTests`: crafted bad files — a missing station, an orphan table, a missing or duplicated commodity price, a zero/negative price, `sell ≥ buy`, malformed, >128 tables, a missing bundle resource | The matching `MarketDataError` each time; no partial data (contracts/market-data.md C2) | SC-001, FR-002 |
 | 4 | `TradeTests` buy maths: 5 t at 10 cr/t from a 1,000-credit wallet | Credits 950, hold 5 t; the receipt's seq advances | SC-001, FR-006, US1-1 |
 | 5 | `TradeTests` boundaries: a buy costing exactly the wallet (leaves 0); a buy of exactly the free tons (fills the hold); a sell of exactly the tons held (leaves 0) | Each accepted, exact amounts | SC-001, US1-2, US2-3 |
