@@ -302,7 +302,7 @@ measured before and after under the same conditions (Principle III, FR-017, SC-0
 **Independent Test**: quickstart checks 11a and 17 — the structural read and 011's check-25
 measurement on both platforms, on `main` and on this branch.
 
-- [ ] T022 [P] [US4] Structural evidence (quickstart check 11a, R12), recorded in
+- [x] T022 [P] [US4] Structural evidence (quickstart check 11a, R12), recorded in
   `specs/024-star-system-model/quickstart.md`: read `Sources/SwiftSkySimulation/StarSystem.swift`,
   `StarSystemList.swift`, `Sources/SwiftSkyPlatform/FrameLoop.swift` and
   `Sources/SwiftSkyRendering/Renderer.swift` — the model is structs of `Double`s and small enums;
@@ -314,7 +314,7 @@ measurement on both platforms, on `main` and on this branch.
   packaging bug); the bodies' textures, pipeline and placement are created at setup and the
   per-frame cost is placement arithmetic and encoder calls — no new pipeline state or shader
   function exists anywhere (FR-017, C29). Can run after T013
-- [ ] T023 [US4] Run 011's check 25 by "the method" in
+- [x] T023 [US4] Run 011's check 25 by "the method" in
   `specs/011-draw-allocation-counter/quickstart.md` (quickstart check 17, R12): 60-second runs with
   orders, bodies on and `--no-bodies`, on macOS and in the iOS simulator, on a `main` checkout for
   the before-figure and on this branch after — the same platform, build, workload and method
