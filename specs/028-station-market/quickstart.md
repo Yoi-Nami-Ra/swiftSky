@@ -104,3 +104,45 @@ Record the results of checks 15–22 here as they are run, with the platform, bu
 the before/after allocation figures for check 22 (Principle III: same platform, build mode,
 workload and method, uncertainty named). The quickstart is the record: an unrun check is
 "unverified", never "passing".
+
+### Baseline (T001 — green branch and check 22's before-figures)
+
+**Check 1's baseline** — `./Scripts/verify.sh` run on the branch before any change (HEAD `0c88012`,
+2026-12-14): **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary
+`swift build`, the headless `swift test` with its metal-device guard, both app targets, the
+instrumented/plain Release split), **zero `warning:` lines**, and the Release-instrumentation check
+passed (the instrumented macOS build carries the frame summaries, plain Release carries none — 001
+check 27). The headless suite: **522 tests passed, 0 failed** (221 + 159 + 142 across the three test
+targets), including the siblings' 024–027 suites. Raw run log: the session's verify output (all
+stages PASS, summary "VERIFICATION PASSED — all stages green").
+
+**Check 22's before-figures** — 011's check 25, "the method of SKY-3", run on the same branch before
+any change (market not existing yet, so this is the market-closed side of the after-measurement's
+comparison; the market-open side has no before-counterpart and is compared against this same
+baseline's closed figures, the only comparable condition that exists). Same machine and build mode
+as T024's after-figures must be: Apple M1 Pro, macOS 27.2.1, instrumented Release built from HEAD
+`0c88012` via `./Scripts/build-instrumented.sh both`; iPhone 18 Pro simulator `ACE9EC4D`
+(iOS 27.3), booted. Idle 60-second runs, no arguments, no input, `log stream` with 008's predicate
+reading the summaries live (raw logs: `/tmp/sky53-t001-mac.log`, `/tmp/sky53-t001-ios.log`).
+
+- **macOS**: `allocation counter ready` appears; 58 summaries over the 60 s — **every summary,
+  first and steady alike, reads `allocs=0 allocframes=0 eventallocs=0`** and steady
+  `mainworst=0.000000ms mainover=0`; `gfxallocs=1080` steady (9 per frame at the 120 Hz budget
+  8.333 ms). Frame times: cumulative `mean=0.219 ms` at the run's end (steady per-summary means
+  0.058–0.06 ms early), `worst=29.373 ms` once with `dropped=9` in total — both mid-run (~30 s in),
+  host-load blips from this session's own concurrent file activity, not app work: their own
+  summaries still read `allocs=0` and `mainworst=0.000000` (027's baseline recorded `dropped=0`;
+  the caveat is named here rather than hidden). The PASS rule's `allocs=0 allocframes=0` holds on
+  every summary of the run.
+- **iOS (simulator)**: `allocation counter ready` appears; 19 summaries (~2.7 s apart at the
+  60 Hz budget 16.667 ms) — the launch burst in the **first summary alone** (`allocs=32
+  allocframes=4 eventallocs=4470 mainworst=144.364 mainover=7`, `worst=22.092 ms`,
+  `gfxallocs=3609`), then **every later summary reads `allocs=0 allocframes=0 eventallocs=0`**,
+  one sub-ms `mainworst=0.203` blip in the second summary, then `mainworst=0.000000` steady;
+  cumulative `mean` settles at 0.225 ms, `dropped=1` (the launch frame, first summary only),
+  `gfxallocs=3360` steady (56 per frame). The PASS rule holds on every summary but the first.
+
+Uncertainty: single runs per platform; the macOS mid-run `dropped=9`/`worst=29.373 ms` and the iOS
+launch burst are host/sim load, not app allocations (027's and 011's standing caveats — the iOS
+launch bursts vary widely run to run), so the comparison rests on the steady `allocs=0` state,
+which held on all 58 + 18 summaries.

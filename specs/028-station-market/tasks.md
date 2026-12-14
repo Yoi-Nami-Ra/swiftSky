@@ -51,12 +51,12 @@ lands first and both stories stay independently testable (US3's headless part do
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `./Scripts/verify.sh` on the bundle's branch before any change and note the
+- [x] T001 Run `./Scripts/verify.sh` on the bundle's branch before any change and note the
   baseline: the full suite passes, no `warning:` lines, the Release-instrumentation check passes
   — and record the before-figures for quickstart check 22 (011's check 25 with the 025-era build,
   market not existing yet) so the after-measurement has its comparable baseline (SC-005,
   Principle III's same-conditions rule)
-- [ ] T002 Reconcile the landed siblings' concrete shapes and record them in
+- [x] T002 Reconcile the landed siblings' concrete shapes and record them in
   `specs/028-station-market/seams.md` (new — this feature's implementation-time working note,
   one short section per seam, (a)–(e)):
   read the landed code of specs/024–027 and pin — (a) 024's systems data file path, its file
