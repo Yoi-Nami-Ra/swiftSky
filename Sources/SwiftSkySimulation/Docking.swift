@@ -102,6 +102,42 @@ public enum Docking {
         return target
     }
 
+    /// The nearest dockable body (027 FR-011, contracts/intents-and-verification.md D1): the
+    /// dockable body whose centre is nearest `position`, regardless of the docking condition — the
+    /// placement `--debug-docked` docks the simulation at, so the argument's effect is independent
+    /// of where 024's bundled system puts its bodies.
+    ///
+    /// The same eligibility and the same tie rule as the hit-test above: a body without a docking
+    /// radius, a star, an orbiting body and a non-finite position never match (FR-002, 006
+    /// FR-001), and at exactly equal distance the earlier body in the data order wins (FR-001). A
+    /// non-finite position answers no body, matching `dockTarget(under:in:)`'s defence.
+    ///
+    /// Pure and allocation-free: a walk of the system's bodies (at most 16, 024 FR-005) with two
+    /// subtractions, a square root and a comparison each (FR-014).
+    public static func nearestDockTarget(to position: Vector2, in system: StarSystem) -> DockTarget? {
+        guard position.x.isFinite, position.y.isFinite else { return nil }
+        var target: DockTarget?
+        var bestDistance = Double.infinity
+        for (index, body) in system.bodies.enumerated() {
+            // The dockability flag is the radius's presence (FR-002); the star and orbiting
+            // bodies are excluded twice over — the loader already rejects a radius on either
+            // (C11), and the defence here keeps a hand-built system honest (FR-014: no match, no
+            // crash). A dockable body is fixed, so its centre is its stored position.
+            guard let radius = body.dockingRadius else { continue }
+            guard body.kind != .star else { continue }
+            guard case .fixed(let centre) = body.placement else { continue }
+            let dx = position.x - centre.x
+            let dy = position.y - centre.y
+            let distance = (dx * dx + dy * dy).squareRoot()
+            // Strict on the best, so a tie keeps the earlier body (FR-001).
+            if distance < bestDistance {
+                target = DockTarget(bodyIndex: index, centre: centre, dockingRadius: radius)
+                bestDistance = distance
+            }
+        }
+        return target
+    }
+
     /// The docked condition (026 FR-006, contracts/docking.md C6): the ship is docked at
     /// `target` when it is inside the closed zone — distance to the target's centre at most its
     /// docking radius — **and** at most `dockSpeed` fast, both bounds inclusive.

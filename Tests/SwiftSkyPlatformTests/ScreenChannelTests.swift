@@ -9,8 +9,12 @@ import SwiftSkySimulation
 /// and the nil anchor (the first publish) at its boundary too.
 @Suite("Screen channel")
 struct ScreenChannelTests {
+    /// The candidate's shape (027 S5): `open` is the docked flag; `speed` only differentiates the
+    /// data field — the docked body's name, the role the verification screen's speed played before
+    /// 027 — so a differing `speed` is a data-only change and an equal one an equal candidate
+    /// (FR-003). A closed candidate carries no data (S2).
     private func snapshot(open: Bool, speed: Double) -> ScreenSnapshot {
-        ScreenSnapshot(screenOpen: open, shipSpeed: speed, hold: CargoHold(capacity: 20, commodityCount: 6))
+        ScreenSnapshot(isDocked: open, dockedBodyName: open ? "body \(speed)" : nil, dockedBodyKind: open ? .planet : nil)
     }
 
     /// A channel with the screen open and the open snapshot published at `timestamp`, so the
@@ -37,7 +41,7 @@ struct ScreenChannelTests {
         var channel = openedChannel(at: 0)
         // The state closed: a prompt close publish (below), then both sides closed again.
         _ = channel.decide(stateOpen: false, candidate: { self.snapshot(open: false, speed: 0) }, timestamp: 0.01)
-        #expect(channel.lastPublished?.screenOpen == false)
+        #expect(channel.lastPublished?.isDocked == false)
         let sequenceBefore = channel.sequence
         var frames = 0
         while frames < 130 {

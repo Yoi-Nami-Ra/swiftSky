@@ -50,7 +50,7 @@ public struct GameSurfaceView: View {
         // and the black macOS window background set in `MetalSurfaceView`.
         switch host.setup {
         case .success(let ready):
-            MetalSurface(device: ready.device, screenOpen: ready.screenModel.isOpen) { layer in
+            MetalSurface(device: ready.device, screenOpen: ready.screenModel.isDocked) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
                 // offscreen surface — a bug indistinguishable from success, since both render black.
@@ -60,25 +60,12 @@ public struct GameSurfaceView: View {
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
             .ignoresSafeArea()
 
-            // The verification screen over the surface (025 FR-013, contract C16, R9): a management
-            // screen under 001 FR-007a — SwiftUI above the game world, drawing nothing into or under
-            // it, shown and hidden only from the model's `isOpen`, which only a published snapshot
-            // sets. The host reads `isOpen` ONLY, so the `@Observable` per-field granularity keeps
-            // data publishes from re-evaluating this view at all (C13, C16) — only an open or close
-            // does. Instrumented builds only: the screen type itself is compiled away elsewhere
-            // (FR-012), so the reference to it sits inside the conditional too.
-            #if SWIFTSKY_INSTRUMENTATION
-            .overlay(alignment: .topTrailing) {
-                if ready.screenModel.isOpen {
-                    VerificationScreen(
-                        model: ready.screenModel,
-                        commodityNames: ready.commodityNames,
-                        leave: { host.post(.screenLeaveRequested) }
-                    )
-                    .padding()
-                }
-            }
-            #endif
+            // 025's verification screen is retired (027 FR-011, research R6): the real docked
+            // screen takes `--debug-docked`'s meaning, never a second screen. The host's open-state
+            // wiring stays — `MetalSurface` reads the model's `isDocked` above (the surface-hidden
+            // flag, 025 FR-014's mechanism) — and 027's US1 presents the docked screen here as a
+            // conditional opaque layer over the surface, shown and hidden only from `isDocked`
+            // (027 C1/C2). Until that layer lands, nothing is shown while docked.
 
         case .failure(let error):
             RendererFailureNotice(error: error) {
@@ -107,19 +94,23 @@ public struct GameSurfaceView: View {
 
         #if SWIFTSKY_INSTRUMENTATION
         /// The commodity names in slot-index order (025 R9, contract C28): loaded once in
-        /// `buildSetup()` for both instrumented consumers — the overlay's cargo lines and the
-        /// verification screen's hold rows, which key into the list by the snapshot's slot index.
-        /// Empty when the list failed to load; the screen's rows show `?` for names, as the
-        /// overlay does.
+        /// `buildSetup()` for the overlay's cargo lines, which key into the list by the snapshot's
+        /// slot index. (025's verification screen — the list's second consumer — is retired with
+        /// 027's docked screen; the hold returns as specs/028's market data.) Empty when the list
+        /// failed to load; the overlay shows `?` for names.
         var commodityNames: [String] = []
 
-        /// `--debug-docked` (and its quiet twin) sets the loop's initial screen state (025 C30,
-        /// T013's parameter): the simulation starts with `screenOpen = true`, the launch edge case.
-        var debugScreenInitiallyOpen = false
+        /// `--debug-docked` (and its quiet twin) makes the simulation **start docked** (027
+        /// FR-011, contract D1): the docked-state transition applied at the dockable body nearest
+        /// the ship's launch position, handed to the loop when it is created — bypassing only
+        /// 026's docking condition, never the channel. After that the screen, its data and its
+        /// intents behave exactly as a real docking's.
+        var debugStartDocked = false
 
         /// `--debug-docked-quiet` suppresses the loop's channel entirely (025 C31, research R10):
-        /// the model is created open to match, so the open screen is measurable apart from the
-        /// publishing's cost (SKY-91's A/B method).
+        /// the model is created docked to match, so the open screen is measurable apart from the
+        /// publishing's cost (SKY-91's A/B method) — unchanged in meaning from 025 FR-012 (027
+        /// D2).
         var debugScreenChannelSuppressed = false
 
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
@@ -166,17 +157,17 @@ public struct GameSurfaceView: View {
 
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
-            // The instrumented build's construction carries the initial screen state too (T013's
-            // instrumented-only parameter, 025 C30); the plain build's carries the model alone. The
-            // split is a compile-time fact, not a runtime flag: the plain signature has no trace of
-            // the debug argument (FR-012).
+            // The instrumented build's construction carries the start-docked launch condition too
+            // (027 FR-011, contract D1); the plain build's carries the model alone. The split is a
+            // compile-time fact, not a runtime flag: the plain signature has no trace of the debug
+            // argument (FR-012).
             #if SWIFTSKY_INSTRUMENTATION
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
                 launchSystem: setup.launchSystem,
                 screenModel: setup.screenModel,
-                initiallyOpenScreen: setup.debugScreenInitiallyOpen
+                startDocked: setup.debugStartDocked
             )
             created.debugShipSpin = setup.debugShipSpin
             created.debugNoInterpolation = setup.debugNoInterpolation
@@ -248,13 +239,13 @@ public struct GameSurfaceView: View {
 
             // The screen model (025 FR-007, contract C11, research R6): created once here, beside
             // every other one-time device-shaped object, and carried on `Setup` to both the loop
-            // (the publish hop's landing) and the screens. Created closed in every build (C15): the
-            // single exception is quiet mode's initially-open creation, which matches the same
+            // (the publish hop's landing) and the screens. Created undocked in every build (C15): the
+            // single exception is quiet mode's initially-docked creation, which matches the same
             // initial condition `--debug-docked-quiet` gives the simulation (R10) — instrumented
             // builds only, like the argument that triggers it (FR-012).
             #if SWIFTSKY_INSTRUMENTATION
             let dockedOption = DebugDockedOption(arguments: ProcessInfo.processInfo.arguments)
-            let screenModel = ScreenModel(initiallyOpen: dockedOption.quiet)
+            let screenModel = ScreenModel(initiallyDocked: dockedOption.quiet)
             #else
             let screenModel = ScreenModel()
             #endif
@@ -264,11 +255,12 @@ public struct GameSurfaceView: View {
             let debugMode = DebugTextMode(arguments: arguments)
             renderer.debugTextPattern = debugMode.pattern
             renderer.debugOverlay = debugMode.overlay
-            // The commodity names, loaded once for both instrumented consumers (025 R9, contract
-            // C28): the overlay's cargo lines and the verification screen's hold rows, keyed by
-            // slot index. A missing or bad commodities.json is logged once, here, and both show `?`
-            // for names; a missing resource bundle stops the process in `Bundle.module` (022
-            // research R5).
+            // The commodity names, loaded once for the instrumented consumers (025 R9, contract
+            // C28): the overlay's cargo lines, keyed by slot index. (025's verification screen —
+            // the list's second consumer — is retired with 027's docked screen, which shows no
+            // hold; the hold returns as specs/028's market data.) A missing or bad
+            // commodities.json is logged once, here, and the overlay shows `?` for names; a
+            // missing resource bundle stops the process in `Bundle.module` (022 research R5).
             var commodityNames: [String] = []
             do {
                 commodityNames = try CommodityList.load().commodities.map(\.name)
@@ -297,10 +289,11 @@ public struct GameSurfaceView: View {
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
             setup.commodityNames = commodityNames
-            // `--debug-docked` opens the screen at launch; its quiet twin sets the same initial
-            // condition and, besides it, the channel's suppression and the open-model creation
-            // above (025 C30–C31, research R10).
-            setup.debugScreenInitiallyOpen = dockedOption.docked || dockedOption.quiet
+            // `--debug-docked` docks the simulation at launch — the dockable body nearest the
+            // ship's launch position (027 FR-011, contract D1); its quiet twin sets the same
+            // initial condition and, besides it, the channel's suppression and the
+            // docked-model creation above (025 C31, research R10; 027 D2).
+            setup.debugStartDocked = dockedOption.docked || dockedOption.quiet
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
@@ -478,12 +471,16 @@ struct DebugWorldGridOption: Equatable {
     }
 }
 
-/// `--debug-docked` / `--debug-docked-quiet` (025 FR-012, contracts C30–C31, research R9, R10): the
-/// verification screen's two launch arguments. `--debug-docked` makes the simulation start with the
-/// screen open (the C20 initial condition — the launch edge case, proven by quickstart check 5);
-/// `--debug-docked-quiet` sets the same initial condition and, besides it, suppresses the loop's
-/// publish channel and creates the model open (C15's exception), so the open screen's cost is
-/// measurable apart from the publishing's (SKY-91's A/B method).
+/// `--debug-docked` / `--debug-docked-quiet` (025 FR-012, contracts C30–C31; 027 FR-011,
+/// contracts D1–D2, research R9/R10, R6): the docked screen's two launch arguments, re-pointed at
+/// the real docked screen when 027 retires 025's verification screen (027 FR-011 — never a second
+/// screen). `--debug-docked` makes the simulation **start docked**: the docked-state transition
+/// applied at the dockable body nearest the ship's launch position, bypassing only 026's docking
+/// condition, never the channel (D1) — after which the screen, its data and its intents behave
+/// exactly as a real docking's; `--debug-docked-quiet` sets the same initial condition and,
+/// besides it, suppresses the loop's publish channel and creates the model docked (C15's
+/// exception), so the open screen's cost is measurable apart from the publishing's (SKY-91's A/B
+/// method).
 ///
 /// Debug and instrumented Release builds only, following `--debug-world-grid`'s rules exactly: in
 /// plain Release this type, its parsing and both strings do not exist, so neither argument has any
@@ -493,10 +490,10 @@ struct DebugDockedOption: Equatable {
     static let dockedArgument = "--debug-docked"
     static let quietArgument = "--debug-docked-quiet"
 
-    /// `--debug-docked`: the simulation starts with `screenOpen = true` (C30).
+    /// `--debug-docked`: the simulation starts docked at the nearest dockable body (D1).
     var docked: Bool
 
-    /// `--debug-docked-quiet`: the same, plus the channel fully suppressed (C31).
+    /// `--debug-docked-quiet`: the same, plus the channel fully suppressed (D2, C31).
     var quiet: Bool
 
     init(arguments: [String]) {

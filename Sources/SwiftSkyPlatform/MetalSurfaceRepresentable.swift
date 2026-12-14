@@ -33,8 +33,8 @@ struct MetalSurface {
 
     /// Whether a management screen is open over the surface (025 FR-014, contracts C32–C33): a plain
     /// input the body re-evaluation carries, so an open or close re-runs `update…View` with the new
-    /// value and nothing else does — data publishes never re-evaluate the host (C16). The model's
-    /// `isOpen` is its only source.
+    /// value and nothing else does — data publishes never re-evaluate the host (C16). The screen
+    /// model's `isDocked` is its only source (027 M1: the docked screen's open state).
     let screenOpen: Bool
 
     /// Called once with the layer the frame loop's display link should attach to. Returns the sink the

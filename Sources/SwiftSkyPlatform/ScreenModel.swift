@@ -12,43 +12,38 @@ import SwiftSkySimulation
 /// POC's `static let shared` is rejected). `@MainActor` isolation makes the reference `Sendable`
 /// (001 FR-030), so the loop can hold it and hop each publish across.
 ///
-/// The properties are `private(set)` (C16's visibility rule): SwiftUI reads them and shows or hides
-/// a screen only from `isOpen`, but nothing on the main thread writes them except `apply` — no
-/// control closes a screen directly, only a published snapshot's open state does. The loop touches
-/// the reference only inside the hop (C12). Compiled in every build — it is the mechanism, not a
-/// debug aid.
+/// The properties are `private(set)` (C16's visibility rule, contract M3): SwiftUI reads them and
+/// shows or hides the docked screen only from `isDocked` (027 M1, FR-002), but nothing on the main
+/// thread writes them except `apply` — no control closes a screen directly, only a published
+/// snapshot's docked flag does. The loop touches the reference only inside the hop (C12). Compiled
+/// in every build — it is the mechanism, not a debug aid.
 @MainActor
 @Observable
 final class ScreenModel {
-    /// Whether the screen is open. SwiftUI's only source for showing or hiding a screen (C16).
-    private(set) var isOpen: Bool
+    /// Whether the ship is docked. SwiftUI's only source for showing or hiding the docked screen
+    /// (027 contracts M1, C1/C2, FR-002).
+    private(set) var isDocked: Bool
 
-    /// The ship's current speed in world units per second — the changing field (FR-013).
-    private(set) var shipSpeed: Double = 0
+    /// The docked body's display name, or `nil` when not docked (027 S1, FR-004) — the title's
+    /// data, applied per field so a flag-only publish re-renders nothing that reads it (M2).
+    private(set) var dockedBodyName: String?
 
-    /// The hold's total capacity, in tons (022) — a static field.
-    private(set) var holdCapacity: Int = 0
-
-    /// How many of `holdTons`' slots are valid rows, `0...16`; slots past the count are not rows
-    /// (FR-002, the omission rule). A static field.
-    private(set) var holdCommodityCount: Int = 0
-
-    /// The hold's per-slot tons, read out of the snapshot's hold for the view: `0..<holdCommodityCount`
-    /// are the rows, the rest are not (FR-002).
-    private(set) var holdTons = InlineArray<16, Int>(repeating: 0)
+    /// The docked body's kind — planet or station — or `nil` when not docked (027 S1, FR-006):
+    /// the fact the Trade entry's visibility derives from.
+    private(set) var dockedBodyKind: BodyKind?
 
     /// The highest publish sequence applied (C14): any snapshot whose sequence is not greater is
     /// dropped, so a late-arriving older publish can never overwrite a newer one (FR-005, research
     /// R5 — unstructured hops give no FIFO, the guard makes the ordering structural).
     private var lastAppliedSequence: UInt64 = 0
 
-    /// Creates the model. Closed with zeroed data fields by default (C15): every change arrives
+    /// Creates the model. Undocked with no body data by default (C15): every change arrives
     /// through `apply`. The single exception is the `--debug-docked-quiet` measurement mode, which
-    /// passes `initiallyOpen: true` to match the same initial condition the argument gives the
-    /// simulation — a suppressed channel cannot carry the opening, so it travels at construction
+    /// passes `initiallyDocked: true` to match the same initial condition the argument gives the
+    /// simulation — a suppressed channel cannot carry the docking, so it travels at construction
     /// (FR-012, research R10). The exception exists only in instrumented builds.
-    init(initiallyOpen: Bool = false) {
-        self.isOpen = initiallyOpen
+    init(initiallyDocked: Bool = false) {
+        self.isDocked = initiallyDocked
     }
 
     /// Applies a published snapshot (C13, C14). First the order guard: a sequence not greater than
@@ -56,23 +51,14 @@ final class ScreenModel {
     /// state the highest sequence carried. Then each field is compared with the model's current
     /// value and only the ones that differ are written: the `@Observable` tracked properties fire
     /// only on actual assignment, so an unchanged field re-renders nothing (FR-007, research R6).
+    /// A dock or undock transition changes the flag, name and kind together, so one publish
+    /// carries all three (027 S5).
     func apply(_ snapshot: ScreenSnapshot, sequence: UInt64) {
         guard sequence > lastAppliedSequence else { return }
         lastAppliedSequence = sequence
 
-        if isOpen != snapshot.screenOpen { isOpen = snapshot.screenOpen }
-        if shipSpeed != snapshot.shipSpeed { shipSpeed = snapshot.shipSpeed }
-        if holdCapacity != snapshot.hold.capacity { holdCapacity = snapshot.hold.capacity }
-        if holdCommodityCount != snapshot.hold.commodityCount {
-            holdCommodityCount = snapshot.hold.commodityCount
-        }
-        // The hold's slots, compared one by one and written one by one: a speed-only change leaves
-        // every slot untouched. Slots past the count are carried as zeros, not rows (FR-002).
-        var index = 0
-        while index < CargoHold.maxCommodities {
-            let tons = index < snapshot.hold.commodityCount ? snapshot.hold.tons(of: index) : 0
-            if holdTons[index] != tons { holdTons[index] = tons }
-            index += 1
-        }
+        if isDocked != snapshot.isDocked { isDocked = snapshot.isDocked }
+        if dockedBodyName != snapshot.dockedBodyName { dockedBodyName = snapshot.dockedBodyName }
+        if dockedBodyKind != snapshot.dockedBodyKind { dockedBodyKind = snapshot.dockedBodyKind }
     }
 }

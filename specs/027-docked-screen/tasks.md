@@ -127,7 +127,7 @@ landed as one stroke that keeps the product compiling (research R2, R4, R6; plan
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete — the story tests name
 these shapes.
 
-- [ ] T003 Extend specs/025's snapshot type (path from T002) with the docked screen's fields
+- [x] T003 Extend specs/025's snapshot type (path from T002) with the docked screen's fields
   (S1–S3, R2): the docked flag (the screen's open state — specs/026's docked state as one bit),
   the docked body's display name (specs/024's validated data, carried as a shared string value so
   build and compare allocate nothing, S3), and the docked body's kind (specs/024's enum). Build
@@ -136,31 +136,31 @@ these shapes.
   "What retires") — updating 025's existing snapshot tests in place so they keep pinning the
   change-and-cadence decision (specs/025 FR-003–FR-005) with the new fields; the publish rules
   themselves change nowhere. Depends on T002
-- [ ] T004 Extend specs/025's screen model (path from T002) with one stored property per new
+- [x] T004 Extend specs/025's screen model (path from T002) with one stored property per new
   field — `isDocked`, `dockedBodyName`, `dockedBodyKind` (M1–M3) — and remove the speed/hold
   properties; applying a published snapshot writes only the changed properties (specs/025
   FR-007's per-field rule); SwiftUI shows and hides the screen only from `isDocked`. Update 025's
   existing model-application tests to the new fields, keeping their per-field guarantees. Depends
   on T003
-- [ ] T005 Retire specs/025's verification screen (delete its file from
+- [x] T005 Retire specs/025's verification screen (delete its file from
   `Sources/SwiftSkyPlatform/Screens/`, path from T002): its readers went with T003/T004, and
   this spec's FR-011 points `--debug-docked` at the real screen "rather than adding a second
   one" (R6, D4). The host's open-state wiring stays; nothing is shown while docked until US1's
   layer lands. Depends on T003, T004
-- [ ] T006 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift` and the drain in
+- [x] T006 In `Sources/SwiftSkyPlatform/SurfaceEvent.swift` and the drain in
   `Sources/SwiftSkyPlatform/FrameLoop.swift`: add the `openMarketRequested` case — bare, no
   payload (T3, R4) — and handle it at the frame-boundary drain as a **logged no-op**: the state
   is bit-for-bit unchanged and the applied-intent log line (specs/025 FR-010's mechanism, path
   from T002) is written for it in Debug and instrumented Release builds, outside the counted
   stretch (T2). specs/028's tasks later replace the no-op with the market-open transition
   (specs/028 FR-012); nothing here pre-builds it (Principle V). Depends on T002
-- [ ] T007 Re-point the `--debug-docked` argument (parsing site from T002, instrumented builds
+- [x] T007 Re-point the `--debug-docked` argument (parsing site from T002, instrumented builds
   only, specs/025 FR-012's exclusion unchanged): the simulation **starts** docked — specs/026's
   docked-state transition applied at the dockable body nearest the ship's launch position,
   bypassing only specs/026's docking condition, never the channel (D1, R6, FR-011). Its tests
   land with US1 (T010); `--debug-docked-quiet` keeps its meaning exactly (publishing suppressed,
   D2). Depends on T002
-- [ ] T008 [P] Add the screen's strings per SKY-15's rule — a catalog key and a member, no
+- [x] T008 [P] Add the screen's strings per SKY-15's rule — a catalog key and a member, no
   `defaultValue` — in `Sources/SwiftSkyPlatform/UserFacingText.swift` and
   `Sources/SwiftSkyPlatform/Resources/Localizable.xcstrings`: `docked.title` ("Docked at %@", the
   format precedent is `failure.shipImageUnavailable`'s `String(format:)` member), a

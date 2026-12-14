@@ -317,6 +317,16 @@ struct Instrumentation {
         Self.log.notice("screen leave applied")
     }
 
+    /// Logs one applied open-market intent (027 FR-006, contract T2): `market open requested`, the
+    /// line the frame loop's drain notes for the Trade entry's intent and writes here after the
+    /// counted stretch — the same mechanism and placement as the leave's (`recordScreenLeaveApplied`,
+    /// 025 FR-010, contract L5/T2). The interim apply is a no-op — the line is the whole effect
+    /// until specs/028's tasks replace it with the market-open transition. The line carries no data
+    /// (research R4): the message is a constant, so `Logger` builds no `String` here.
+    func recordOpenMarketRequested() {
+        Self.log.notice("market open requested")
+    }
+
     #else
 
     // Release: every member is an empty inlinable no-op, so the optimiser leaves nothing behind for

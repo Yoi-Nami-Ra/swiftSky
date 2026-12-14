@@ -6,9 +6,9 @@
 ///
 /// The rules, one transition per frame (after the counted stretch, research R1):
 ///
-/// - **Both closed** — the state says closed and the last published snapshot does not say open: one
-///   `Bool` guard, no candidate built, nothing published. A closed screen has no consumer, so its
-///   data is never watched in detail (C5, FR-003).
+/// - **Both closed** — the state says the ship is not docked and the last published snapshot does
+///   not say docked: one `Bool` guard, no candidate built, nothing published. A closed screen has
+///   no consumer, so its data is never watched in detail (C5, FR-003).
 /// - **Open on either side**: the candidate is built and compared against `lastPublished`.
 ///   An open-state change publishes on the frame that applies it, ahead of the cadence (C6,
 ///   FR-005) — user- or simulation-caused, never idle, and it needs no timestamp, so a leave applied
@@ -48,8 +48,9 @@ struct ScreenChannel {
     /// stretch).
     ///
     /// - Parameters:
-    ///   - stateOpen: whether the simulation state says the screen is open — the candidate's own
-    ///     open state, fed separately so the both-closed guard needs no candidate at all.
+    ///   - stateOpen: whether the simulation state says the screen is open — the docked state
+    ///     (027: the screen's open state **is** 026's docked state), fed separately so the
+    ///     both-closed guard needs no candidate at all.
     ///   - candidate: builds the full snapshot from the frame's final state. Non-escaping, and
     ///     called only while a screen is open on either side (C5), so the closed-screen frame costs
     ///     one `Bool` guard and nothing else.
@@ -65,12 +66,12 @@ struct ScreenChannel {
     ) -> ScreenSnapshot? {
         guard !suppressed else { return nil }
         // Both closed: one guard, no candidate, nothing (C5, FR-003).
-        guard stateOpen || lastPublished?.screenOpen == true else { return nil }
+        guard stateOpen || lastPublished?.isDocked == true else { return nil }
 
         let snapshot = candidate()
         if let last = lastPublished, last == snapshot { return nil }  // C4, FR-003.
 
-        if snapshot.screenOpen != lastPublished?.screenOpen {
+        if snapshot.isDocked != lastPublished?.isDocked {
             return publish(snapshot, timestamp: timestamp)  // C6, FR-005.
         }
         // A data-only change: cadenced (C7, FR-004). No timestamp on this frame — no cadence tick.

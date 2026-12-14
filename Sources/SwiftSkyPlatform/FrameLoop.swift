@@ -150,6 +150,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// already-closed state changes nothing and logs nothing (FR-009, quickstart check 7's second
     /// half). A plain `Bool`, so holding it allocates nothing.
     private var pendingScreenLeave = false
+
+    /// Whether a step-1 drain applied an open-market request (027 FR-006, contract T2): noted in
+    /// the drain, written by `writePendingLogLines()` after the counted stretch, beside the leave
+    /// line — the same shape and for the same reason (`pendingScreenLeave`'s). The interim apply is
+    /// a logged no-op: the state is bit-for-bit unchanged, and the line is the whole effect until
+    /// specs/028's tasks replace it with the market-open transition (contract T2, research R4). A
+    /// plain `Bool`, so holding it allocates nothing.
+    private var pendingMarketOpen = false
     #endif
 
     // MARK: - Cross-thread
@@ -188,25 +196,36 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
 
     #if SWIFTSKY_INSTRUMENTATION
-    /// The instrumented-builds-only construction (025 FR-012, contract C20): the same loop, plus the
-    /// initial screen state — the `--debug-docked` (and quiet twin) launch condition, the only thing
-    /// that ever passes `true`. Every other build constructs through the plain initialiser above and
-    /// its state starts closed, the declaration default. A convenience initialiser rather than a
-    /// conditional parameter: `#if` cannot appear in a parameter list, and this way the plain
-    /// signature carries no trace of the debug argument at all (FR-012).
+    /// The instrumented-builds-only construction (025 FR-012, contract C20; 027 FR-011, contract
+    /// D1): the same loop, plus the `--debug-docked` (and quiet twin) launch condition — the only
+    /// thing that ever starts the simulation docked. Every other build constructs through the
+    /// plain initialiser above and its state starts flying, the declaration default. A convenience
+    /// initialiser rather than a conditional parameter: `#if` cannot appear in a parameter list, and
+    /// this way the plain signature carries no trace of the debug argument at all (FR-012).
     ///
-    /// The state is replaced whole rather than built here once: the designated initialiser has
-    /// already run, and `screenOpen` cannot be set on the existing value without an entry point the
-    /// logic layer deliberately does not offer (opened only as an initial condition, C18).
+    /// The simulation **starts docked** (027 FR-011): the docked-state transition 026 defines,
+    /// applied at the dockable body nearest the ship's launch position — bypassing only 026's
+    /// docking condition, never the channel (contract D1). Recording the target on the fresh state
+    /// is the whole transition here: a launch state has no order, no path and exact rest already,
+    /// so every invariant `dock(at:)` establishes holds by construction, and the ship stays at its
+    /// launch position exactly as a real docking leaves it (which never moves the ship either, 026
+    /// FR-007). No dockable body — no system, or a system with none — starts flying: the safe
+    /// degradation `setOrder(to:system:)` gives too. `dockedLogged` stays `true`, so the launch
+    /// docking logs no `docked` line: it was not a dock order (026 FR-013, one line per dock
+    /// order), and a later real docking still logs its own.
     convenience init(
         renderer: Renderer,
         layer: CAMetalLayer,
         launchSystem: StarSystem?,
         screenModel: ScreenModel,
-        initiallyOpenScreen: Bool
+        startDocked: Bool
     ) {
         self.init(renderer: renderer, layer: layer, launchSystem: launchSystem, screenModel: screenModel)
-        state = SimulationState(screenOpen: initiallyOpenScreen)
+        guard startDocked,
+              let system = launchSystem,
+              let target = Docking.nearestDockTarget(to: state.ship.position, in: system)
+        else { return }
+        state.docked = target
     }
     #endif
 
@@ -405,6 +424,16 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 if state.screenOpen { pendingScreenLeave = true }
                 #endif
                 state.closeScreen()
+            case .openMarketRequested:
+                // The market intent's interim apply (027 FR-006, contract T2): a **logged no-op** —
+                // the state is bit-for-bit unchanged, and the drain's only effect is the applied-intent
+                // log line noted here and written after the counted stretch, like the leave's
+                // (research R4). The press is wired end-to-end and becomes the market's opening
+                // handshake the moment specs/028's tasks fill this apply (FR-006; specs/028 FR-012);
+                // nothing here pre-builds it (Principle V).
+                #if SWIFTSKY_INSTRUMENTATION
+                pendingMarketOpen = true
+                #endif
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
                 break
@@ -414,11 +443,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
 
     #if SWIFTSKY_INSTRUMENTATION
-    /// Writes the order, leave, arrival and docked lines noted inside a counted stretch, after it has
-    /// closed: orders (step 1), then a leave the same drain applied (step 1, its own line — grouped after
-    /// the orders rather than interleaved, since the leave line carries no data to order by), then the
-    /// arrival (step 4a), then the docking (step 4a) beside it. Called once the stretch has closed, and
-    /// after the paused loop's own event drain.
+    /// Writes the order, leave, market, arrival and docked lines noted inside a counted stretch,
+    /// after it has closed: orders (step 1), then the applied intents the same drain applied (step
+    /// 1, their own lines — grouped after the orders rather than interleaved, since an intent line
+    /// carries no data to order by): first the leave, then the open-market request (027 T2), then
+    /// the arrival (step 4a), then the docking (step 4a) beside it. Called once the stretch has
+    /// closed, and after the paused loop's own event drain.
     private func writePendingLogLines() {
         if !pendingOrderLines.isEmpty {
             for line in pendingOrderLines {
@@ -429,6 +459,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         if pendingScreenLeave {
             pendingScreenLeave = false
             instrumentation.recordScreenLeaveApplied()
+        }
+        if pendingMarketOpen {
+            pendingMarketOpen = false
+            instrumentation.recordOpenMarketRequested()
         }
         if let arrival = pendingArrival {
             pendingArrival = nil
@@ -460,8 +494,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// only inside the hop (C12).
     private func publishScreenSnapshot() {
         guard let snapshot = screenChannel.decide(
-            stateOpen: state.screenOpen,
-            candidate: { ScreenSnapshot(state: state) },
+            // The screen's open state is the docked state (027): visible exactly while the state
+            // names a body (contracts/snapshot-and-model.md S1–S2).
+            stateOpen: state.docked != nil,
+            candidate: { ScreenSnapshot(state: state, system: launchSystem) },
             timestamp: frameTimestamp
         ) else { return }
         let sequence = screenChannel.sequence

@@ -49,8 +49,22 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// Posted from the main thread through this one queue and applied at a frame boundary, in queue
     /// order with every other event (C22, C23); the drain answers it with `SimulationState.closeScreen()`,
     /// so the screen closes only when the state — and then the published snapshot — says so (C24).
-    /// Later tickets' intents (`undock`, `openMarket`, trade) arrive as further cases the same way.
+    /// Later tickets' intents (`undock`, trade) arrive as further cases the same way.
     case screenLeaveRequested
+
+    /// The player asked to open the market while docked at a station (027 FR-006, contracts T1–T4,
+    /// research R4): the docked screen's Trade entry, the seam specs/028's market screen answers.
+    /// A bare case, no payload — the docked state already names the station, and an intent case
+    /// carries a `Sendable` payload only when the intent has data to deliver (T3, 025 FR-010's
+    /// rule).
+    ///
+    /// Posted from the main thread through this one queue and applied at a frame boundary, in
+    /// queue order with every other event (T1). Until specs/028's tasks land, the drain's answer
+    /// is a **logged no-op**: the applied-intent log line (025 FR-010's mechanism) and nothing
+    /// else — the state is bit-for-bit unchanged (T2). Later entries (outfitter, mission board)
+    /// arrive as their own cases beside this one, without changing the docked screen's contracts
+    /// (T4).
+    case openMarketRequested
 
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).

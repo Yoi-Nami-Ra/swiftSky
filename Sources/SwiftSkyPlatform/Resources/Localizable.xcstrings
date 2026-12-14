@@ -1,6 +1,90 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "docked.leave" : {
+      "comment" : "Button that leaves the docked screen by posting the leave intent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        }
+      }
+    },
+    "docked.leave.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's Leave button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undock and return to flight"
+          }
+        }
+      }
+    },
+    "docked.title" : {
+      "comment" : "Title of the docked screen. %@ is the docked body's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked at %@"
+          }
+        }
+      }
+    },
+    "docked.title.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's title. %@ is the docked body's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked at %@"
+          }
+        }
+      }
+    },
+    "docked.titleFallback" : {
+      "comment" : "The docked screen's title when the docked body's name is empty or absent: the localized wording alone, never a blank title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docked"
+          }
+        }
+      }
+    },
+    "docked.trade" : {
+      "comment" : "Button that posts the open-market intent; offered only while docked at a station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trade"
+          }
+        }
+      }
+    },
+    "docked.trade.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's Trade button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the market"
+          }
+        }
+      }
+    },
     "failure.bodyImageUnavailable" : {
       "comment" : "Renderer-failure explanation. %@ names the body image and the step that failed.",
       "extractionState" : "manual",
@@ -68,7 +152,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "swiftSky's shader library is missing the function “%@”. The installation may be incomplete."
+            "value" : "swiftSky's shader library is missing the function \u201c%@\u201d. The installation may be incomplete."
           }
         }
       }
@@ -129,78 +213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "swiftSky game surface"
-          }
-        }
-      }
-    },
-    "verification.hold.capacity" : {
-      "comment" : "The verification screen's cargo-hold total capacity. %d is the capacity in tons.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold capacity: %d t"
-          }
-        }
-      }
-    },
-    "verification.hold.row.accessibilityLabel" : {
-      "comment" : "Accessibility label of one verification-screen cargo row. %1$@ is the commodity's name, %2$d the tons held.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: %2$d t"
-          }
-        }
-      }
-    },
-    "verification.leave" : {
-      "comment" : "Button that closes the verification screen by posting the leave intent.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave"
-          }
-        }
-      }
-    },
-    "verification.speed.label" : {
-      "comment" : "Label of the verification screen's ship-speed row.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speed"
-          }
-        }
-      }
-    },
-    "verification.speed.unit" : {
-      "comment" : "Unit shown after the verification screen's speed value: world units per second.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "u/s"
-          }
-        }
-      }
-    },
-    "verification.title" : {
-      "comment" : "Title of the debug verification screen shown over the game surface.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verification screen"
           }
         }
       }
