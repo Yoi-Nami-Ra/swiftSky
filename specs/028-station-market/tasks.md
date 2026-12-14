@@ -193,7 +193,7 @@ invariant sequences cover quickstart checks 5 (sell side), 7, 8.
 
 ### Tests for User Story 2
 
-- [ ] T012 [P] [US2] Extend `Tests/SwiftSkySimulationTests/TradeTests.swift` — the sell half and
+- [x] T012 [P] [US2] Extend `Tests/SwiftSkySimulationTests/TradeTests.swift` — the sell half and
   the invariants (trade.md C7–C9; quickstart checks 5, 8): 2 t at 8 cr/t → +16 credits, −2 t
   (C7); exactly the amount held → accepted, the commodity at 0 (C9); one ton more than held →
   `notEnoughCargoHeld`, unchanged (C8); overflowing proceeds → `amountOverflow`, unchanged (C8);
@@ -201,7 +201,7 @@ invariant sequences cover quickstart checks 5 (sell side), 7, 8.
   rejected trades never leave credits negative, never break the hold's 022 invariants, and every
   rejection leaves wallet and hold bit-equal — loop with `while`, not `for`, inside any counted
   stretch (CLAUDE.md's counter rule)
-- [ ] T013 [P] [US2] Extend `Tests/SwiftSkyPlatformTests/TradeRequestTests.swift` — the sell half:
+- [x] T013 [P] [US2] Extend `Tests/SwiftSkyPlatformTests/TradeRequestTests.swift` — the sell half:
   the request's sell mapping matches the transition; a stale-screen double-tap simulated headlessly
   (two identical buys against a wallet that fits only one) → the second is
   `notEnoughCredits` (trade.md C13; spec's stale-screen edge case)

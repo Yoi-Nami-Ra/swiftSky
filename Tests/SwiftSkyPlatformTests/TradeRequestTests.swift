@@ -10,9 +10,11 @@ import Testing
 /// state as `SimulationState.trade(_:commodity:tons:market:system:)` for the same inputs — an
 /// unknown commodity index is `unknownCommodity`, never a crash (the hold's index-API trust
 /// boundary), and requests applied in sequence each see the state the previous left, the pure
-/// form of the queue-order rule a stale-screen double-tap exercises (C13). The sell half and
-/// the loop-drain half (the queue itself, the log line) are later stories' tasks; this suite
-/// calls `apply` exactly as the frame loop's `tradeRequested` drain will, headlessly — the
+/// form of the queue-order rule a stale-screen double-tap exercises (C13). The sell half is
+/// pinned here too — the same mapping for `.sell` against a loaded hold, and the double-tap
+/// against a wallet that fits only one buy (the spec's stale-screen edge case). The loop-drain
+/// half (the queue itself, the log line) is a later story's task; this suite calls `apply`
+/// exactly as the frame loop's `tradeRequested` drain will, headlessly — the
 /// `MoveOrderRequestTests` precedent.
 ///
 /// The fixtures are the landed siblings' shapes (T002): the shipped launch system
@@ -66,6 +68,26 @@ struct TradeRequestTests {
     /// and the launch hold (20 t free).
     private func dockedState() -> SimulationState {
         var state = SimulationState(tickCount: 7)
+        state.docked = cradle
+        return state
+    }
+
+    /// A crafted loaded hold — `tonsPerCommodity[i]` tons of commodity `i` in a 20-t hold: the
+    /// sell cases' stock, a crafted initial condition exactly like the docked fact itself.
+    private func loadedHold(_ tonsPerCommodity: [Int]) -> CargoHold {
+        var hold = CargoHold(capacity: 20)
+        var index = 0
+        while index < tonsPerCommodity.count {
+            _ = hold.add(tonsPerCommodity[index], of: index)
+            index += 1
+        }
+        return hold
+    }
+
+    /// A state docked at the crafted market's station with the launch wallet and a loaded
+    /// hold — the sell cases' starting point.
+    private func dockedState(hold: CargoHold) -> SimulationState {
+        var state = SimulationState(tickCount: 7, ship: Ship(hold: hold))
         state.docked = cradle
         return state
     }
@@ -160,5 +182,89 @@ struct TradeRequestTests {
         #expect(third.apply(to: &state, market: market, system: system) == .rejected(.notEnoughHoldSpace))
         #expect(state.credits == 800)
         #expect(state.tradeReceipt.seq == 3)
+    }
+
+    // MARK: - C14: the sell's pure mapping
+
+    @Test(
+        "apply sell headlessly is the logic transition: the same outcome and the same state for the same inputs (C14)",
+        arguments: [
+            (0, 2),   // the nominal sell: accepted, credits +10, water down to 3 t
+            (0, 5),   // exactly the water held: accepted, water at 0 (C9)
+            (1, 3),   // exactly the ore held: accepted, ore at 0
+            (0, 6),   // one ton more than held: notEnoughCargoHeld (C8)
+            (0, 0),   // the zero-ton no-op: accepted, only the receipt (C6)
+            (0, -1),  // a negative amount: negativeAmount (C8)
+            (2, 1),   // an unknown commodity index: unknownCommodity, never a crash (C15)
+        ]
+    )
+    func applySellIsTheLogicTransition(commodity: Int, tons: Int) throws {
+        let market = try market()
+        let system = try launchSystem()
+        let request = TradeRequest(direction: .sell, commodityIndex: commodity, tons: tons)
+
+        // The request's path against a hold stocked with 5 t of water and 3 t of ore.
+        var throughRequest = dockedState(hold: loadedHold([5, 3]))
+        let requestOutcome = request.apply(to: &throughRequest, market: market, system: system)
+
+        // The logic transition's path, on a second copy of the same crafted state.
+        var throughTransition = dockedState(hold: loadedHold([5, 3]))
+        let transitionOutcome = throughTransition.trade(
+            .sell, commodity: commodity, tons: tons, market: market, system: system
+        )
+
+        // C14: the same outcome and the same state — the request owns no sell rule of its own.
+        #expect(requestOutcome == transitionOutcome)
+        #expect(throughRequest == throughTransition)
+    }
+
+    // MARK: - C13's pure form: the stale-screen double-tap, money side and stock side
+
+    @Test("Two identical buys against a wallet that fits only one: the second is notEnoughCredits (C13)")
+    func staleScreenDoubleTapCannotOverdraw() throws {
+        let market = try market()
+        let system = try launchSystem()
+        var state = dockedState()
+
+        // 5 t of ore at 200 cr is exactly the 1,000-credit launch wallet: the first tap
+        // applies — credits 0, the hold 5 t of 20 — and the identical second tap, the screen's
+        // stale snapshot still showing the launch wallet, finds 15 free tons but 0 credits.
+        let tap = TradeRequest(direction: .buy, commodityIndex: 1, tons: 5)
+        #expect(tap.apply(to: &state, market: market, system: system) == .accepted)
+        #expect(state.credits == 0)
+        #expect(state.ship.hold.used == 5)
+        #expect(state.tradeReceipt.seq == 1)
+
+        let staleTap = TradeRequest(direction: .buy, commodityIndex: 1, tons: 5)
+        #expect(staleTap.apply(to: &state, market: market, system: system) == .rejected(.notEnoughCredits))
+        // The wallet and hold are exactly what the first tap left; the receipt is the one
+        // change, and it still publishes (seq 2, R6).
+        #expect(state.credits == 0)
+        #expect(state.ship.hold.used == 5)
+        #expect(state.tradeReceipt.seq == 2)
+        #expect(state.tradeReceipt.accepted == false)
+        #expect(state.tradeReceipt.rejection == .notEnoughCredits)
+    }
+
+    @Test("Two identical sells against a hold that fits only one: the second is notEnoughCargoHeld (C13)")
+    func staleScreenDoubleTapCannotOversell() throws {
+        let market = try market()
+        let system = try launchSystem()
+        var state = dockedState(hold: loadedHold([0, 3]))
+
+        // All 3 t of ore, twice: the first empties the row (+360 credits), the identical
+        // second finds nothing left to sell.
+        let tap = TradeRequest(direction: .sell, commodityIndex: 1, tons: 3)
+        #expect(tap.apply(to: &state, market: market, system: system) == .accepted)
+        #expect(state.credits == 1_360)
+        #expect(state.ship.hold.tons(of: 1) == 0)
+        #expect(state.tradeReceipt.seq == 1)
+
+        let staleTap = TradeRequest(direction: .sell, commodityIndex: 1, tons: 3)
+        #expect(staleTap.apply(to: &state, market: market, system: system) == .rejected(.notEnoughCargoHeld))
+        #expect(state.credits == 1_360)
+        #expect(state.ship.hold.tons(of: 1) == 0)
+        #expect(state.tradeReceipt.seq == 2)
+        #expect(state.tradeReceipt.rejection == .notEnoughCargoHeld)
     }
 }
