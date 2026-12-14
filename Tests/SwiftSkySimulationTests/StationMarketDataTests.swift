@@ -221,6 +221,22 @@ struct StationMarketDataTests {
         )
     }
 
+    /// A second table for an id already built is `duplicateStation`, not `unknownStation`
+    /// (C2's taxonomy, whole-file rejection either way): the covered set consumes the id when
+    /// its first table is built, so the loader must test the built-tables map before the
+    /// covered set — this pin guards that guard order.
+    @Test("A second table for a covered id is duplicateStation, never unknownStation (C2)")
+    func duplicateStation() {
+        expectError(
+            market([
+                table("station", [price("water", 10, 8), price("ore", 40, 30)]),
+                table("station", [price("water", 10, 8), price("ore", 40, 30)])
+            ]),
+            stationIDs: ["station", "station-b"],
+            .duplicateStation("station")
+        )
+    }
+
     @Test("A table that skips a commodity of the list is missingPrice (C2)")
     func missingPrice() {
         expectError(

@@ -337,3 +337,117 @@ from pixel-measured control positions and probe-verified where a tap landed. The
 content size was set to `small` for one attempt (making ore visible without scrolling — that
 attempt's taps died too) and restored to `extra-extra-large` after; the app was terminated and
 the simulator left booted, as this phase found it.
+
+### Phase 7 structural checks (T023 — checks 14a–14c), 2026-12-14
+
+**Check 14a (state fields, hold calls, overflow-checked arithmetic) — PASS.** Read
+`Sources/SwiftSkySimulation/SimulationState.swift` and `Trade.swift` (the trade transition lives
+in `Trade.swift`'s `SimulationState` extension, the `setOrder` precedent): `credits` (state line
+63), `marketOpen` (70) and `tradeReceipt` (77) are plain stored `internal(set)` values — the
+launch defaults 1,000 / closed / zero-receipt beside them; the buy calls `CargoHold.add` and the
+sell `remove`, and the rule adds no hold rule of its own (it only reads `hold.free` and
+`tons(of:)`, the hold's own API); the money arithmetic is overflow-checked and never wrapping —
+the cost and proceeds through `multipliedReportingOverflow`, the grown wallet through
+`addingReportingOverflow`, each rejected as `amountOverflow` (FR-009, R14). The one `&+` is the
+receipt's `UInt64` `seq`, documented in the code as the honest failure for a documentably
+unreachable trade count — the sequence counter, not money arithmetic (trade.md's recorded
+reasoning; `record`'s comment). `undock()` (state line 174) clears `marketOpen` beside the
+docked fact, and no other site writes the three fields.
+
+**Check 14b (log lines instrumented, state and events unconditional) — PASS.** The
+`grep -n "marketOpen\|tradeReceipt\|tradeRequested\|market open"` sweep over
+`Sources/SwiftSkyPlatform/` and `Sources/SwiftSkySimulation/` returns three kinds of hit, each
+where the contracts put it: the log lines themselves — `market open`, `market close` and the
+`trade …` line — are written only in `Instrumentation.swift` (compiled only when
+`SWIFTSKY_INSTRUMENTATION` is defined; the file's own header) and `TradeLogLine.swift` is wholly
+`#if`-wrapped; the frame loop's noting of them (`FrameLoop.swift`'s `pendingTradeLines`) sits
+inside `#if SWIFTSKY_INSTRUMENTATION` blocks with an `#else` that applies the transition
+unconditionally, so a plain Release build applies every intent and logs none (trade.md C16,
+C17); and the intents, transitions and snapshot fields — `SurfaceEvent.tradeRequested`, the
+open/close cases, `ScreenSnapshot`'s and `ScreenModel`'s `marketOpen`/`tradeReceipt` fields,
+`Trade.swift`'s transitions, `ScreenChannel`'s per-field publish check — are unconditional in
+every build. No log-line write exists outside the instrumentation condition.
+
+**Check 14c (the screen holds no strings, no logic) — PASS.**
+`grep -n "String(" Sources/SwiftSkyPlatform/Screens/MarketScreen.swift` returns **zero**
+hits: every user-facing string is a `UserFacingText` member (the row names through the loaded
+commodity list, prices and hold facts through the model's published fields), and the screen
+holds no trade logic — it posts exactly one intent per action (`closeMarketRequested`,
+`tradeRequested` with its own direction, row index and amount), renders only model fields, and
+the published receipt is the only thing that says what happened (FR-016, FR-017).
+
+### Phase 7 allocation runs (T024 — check 22, 011's check 25 by "the method of SKY-3"), 2026-12-14, 21:40–21:50 CET
+
+**Conditions (constitution III)**: Apple M1 Pro, macOS 27.2.1; instrumented Release built from
+this branch's checkout via `./Scripts/build-instrumented.sh both` (the same build mode as T001's
+baseline, built after this phase's loader reorder — a data-load-time change that never runs in
+the frame loop); iPhone 18 Pro simulator `ACE9EC4D` (iOS 27.3), booted, the DeviceHub window
+frontmost and the machine otherwise quiet (the baseline's own caveat — host-load blips were
+that session's concurrent activity; none this time). Workload: 60-second runs; **market closed**
+= no arguments, idle, no input — T001's exact workload; **market open** = `--debug-docked`, the
+market opened from the docked screen, one accepted buy, then idle for the rest of the minute
+(macOS: ore 3 t, synthetic `CGEvent` clicks on the app window — the first open-leg attempt
+failed because the bare binary launched behind the harness and the first click only activated
+the app; the recorded run launched through `open -n`, frontmost by construction; the failed
+probe is disclosed here, not trimmed). iOS input rides the DeviceHub AX bridge's `AXPress`
+(the harness limitation phase 6 recorded makes synthetic taps unusable; two probe runs were
+spent discovering the bridge's button naming — `Amount, Increment` and `Description=Buy`, no
+`AXIncrementor` role — before the recorded run; the probes' logs are not the evidence). Method:
+the 011 quickstart's steps 1–5 — macOS read with persisted `log show` after the run, iOS with
+live `log stream` (`log show` inside the simulator returns nothing on this machine, the
+method's own note). Raw logs: `/tmp/sky53-p7-{mac,ios}-{closed,open}.log`; AX dumps
+`/tmp/sky53-p7-ios-{open,after-buy}-ax.txt`.
+
+- **macOS, market closed: PASS** — `allocation counter ready`, 61 summaries, **every one
+  `allocs=0 allocframes=0 eventallocs=0`**, `mainworst=0.000000` in 54 (the rest are the launch
+  window's own main-thread work, all in the first seconds: 36.378 ms once at launch, then
+  6.225/4.148/2.822 ms, sub-ms after), `gfxallocs=1080`
+  (9/frame), `dropped=0`, cumulative `mean=0.156 ms`, `worst=3.90 ms` against the 8.333 ms
+  budget — not worse than T001's baseline (mean 0.219 ms, `worst=29.373`/`dropped=9`, both
+  host-load blips of that session).
+- **macOS, market open (ore 3 t bought): PASS** — 62 summaries; the persisted log reads
+  `market open` (21:43:47.587) then `trade buy ore 3 accepted` (21:43:55.420); **every summary
+  but the harness's own input frame reads `allocs=0 allocframes=0`**; the single
+  `allocs=6 allocframes=1` summary is the click frame (`dropped=1`, `mainworst=18.871`) — 024's
+  harness-click precedent, the OS's click handling, not market work; the two intent-applying
+  summaries (the open and the buy) read `eventallocs=1` — the drain's event-queue copy,
+  reported apart from the frame's own allocations exactly as 011's check 10 recorded. Frame
+  times: cumulative `mean=0.227 ms` (launch and click frames included), steady summaries
+  0.16–0.25 ms, `worst=13.29 ms` — the click frame itself; within budget and not worse than the
+  baseline under the same conditions.
+- **iOS simulator, market closed: PASS** — 21 summaries; the first is the launch burst
+  (`allocs=30 allocframes=4 eventallocs=4583`, T001's shape: 32/4470), **every later summary
+  `allocs=0 allocframes=0 eventallocs=0`**, `mainworst=0.000000` in 19 of the 21 with the two
+  launch-window summaries at 13.627/61.111 ms (the launch burst's own main-thread work, the
+  first seconds of the run), `dropped=0`, final `mean=0.216 ms`, `worst=12.65 ms` against the
+  16.667 ms budget, `gfxallocs=3360` (56/frame).
+- **iOS simulator, market open (water 1 t bought): PASS** — 20 summaries; the first is the
+  launch burst (`allocs=31 allocframes=4 eventallocs=4512`, `dropped=1` — the launch frame, the
+  baseline's exact shape: 32/4470, `worst=22.09` there, `21.22` here), then **every summary but
+  the two intent applications reads `allocs=0 allocframes=0`**; those two (the open and the
+  buy) read `eventallocs=1`, reported apart as on macOS. The persisted stream reads
+  `market open` (21:49:06.014) then `trade buy water 1 accepted` (21:49:11.397), and the bridge
+  published `Credits: 988`, `Hold: 1 / 20 tons, 19 free`. Final `mean=0.221 ms`,
+  `worst=21.22 ms` (the launch frame), within budget and not worse than the baseline.
+
+**SC-005, FR-017, FR-018 hold**: `allocs=0 allocframes=0` on every summary of both closed runs
+and every non-input summary of both open runs — the market's open screen, its rows and its
+change-driven per-field publishing (025's channel, measured open and closed as the task names)
+add no measurable allocation to the frame loop on either platform. **Uncertainty, honestly
+named**: single runs per configuration (the bundle's standing caveat); the open runs'
+cumulative means include launch and input frames, so the closed/open comparison rests on the
+steady summaries — macOS ~0.16 ms closed and ~0.16–0.23 ms open steady, iOS ~0.22 ms both —
+against the baseline's steady state; the iOS input rides the AX bridge rather than the OS
+event path (the alternative is the harness limitation phase 6 recorded), so the macOS
+click-frame's small `allocs=6` has no iOS counterpart to compare — the intent applications
+themselves, `eventallocs=1` on both platforms, are the exercised path.
+
+### Phase 7 ride-along: the loader's `duplicateStation` case pinned (2026-12-14)
+
+Phase 6's recorded finding — the covered set consuming a station's id before the duplicate
+guard, making `duplicateStation` unreachable and a duplicated table misreport
+`unknownStation` (whole-file rejection either way) — was fixed as this phase's ride-along:
+`StationMarketData.init(decoding:)`'s guards reordered (the built-tables map checked before the
+covered set), so a duplicated table now reports `duplicateStation`, and the case pinned in
+`StationMarketDataTests` (one test, `duplicateStation`; the suite is 16 tests). C2's taxonomy
+holds for every crafted broken file now; no behaviour change for any well-formed market.

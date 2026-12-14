@@ -142,10 +142,12 @@ public struct StationMarketData: Sendable, Equatable {
         var tables: [String: MarketPrices] = [:]
         tables.reserveCapacity(file.stations.count)
         for station in file.stations {
-            // A table for an id the covered set does not name is an orphan (C2); a second table
-            // for an id already built is a duplicate.
-            guard covered.contains(station.id) else { throw .unknownStation(station.id) }
+            // A second table for an id already built is a duplicate; a table for an id the
+            // covered set does not name is an orphan (C2). The duplicate check comes first:
+            // the covered set consumes the id when its first table is built, so a duplicated
+            // table would otherwise fail the covered check and misreport `unknownStation`.
             guard tables[station.id] == nil else { throw .duplicateStation(station.id) }
+            guard covered.contains(station.id) else { throw .unknownStation(station.id) }
             covered.remove(station.id)
 
             var buy = InlineArray<16, Int>(repeating: 0)

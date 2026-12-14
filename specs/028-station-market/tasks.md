@@ -328,7 +328,7 @@ allocation measurement (FR-017, FR-018, SC-005; research R12).
 **Independent Test**: quickstart checks 14a–c (structural) and 22 (011's check 25, before and
 after, market open and closed).
 
-- [ ] T023 [P] [US5] Structural evidence (quickstart checks 14a–14c), recorded in
+- [x] T023 [P] [US5] Structural evidence (quickstart checks 14a–14c), recorded in
   `specs/028-station-market/quickstart.md`: read `Sources/SwiftSkySimulation/Trade.swift` and
   `SimulationState.swift` — credits, `marketOpen` and the receipt are plain stored values, the
   buy calls `CargoHold.add` and the sell `remove`, the arithmetic is overflow-checked, never
@@ -337,7 +337,7 @@ after, market open and closed).
   snapshot fields unconditional (trade.md C16, C17); `grep -n "String("
   Sources/SwiftSkyPlatform/Screens/MarketScreen.swift` — every user-facing string routes through
   `UserFacingText`, the screen holds no trade logic (FR-016, FR-017). Can run after Phase 5
-- [ ] T024 [US5] Run 011's check 25 by "the method" in
+- [x] T024 [US5] Run 011's check 25 by "the method" in
   `specs/011-draw-allocation-counter/quickstart.md` (quickstart check 22; Principle III's
   comparable conditions): 60-second runs on macOS and the iOS simulator with the market closed and
   with it open (buying and idle), on the bundle's branch after this feature, against T001's
