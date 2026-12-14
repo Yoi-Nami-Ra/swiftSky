@@ -285,7 +285,7 @@ real dock at a planet shows no Trade at all (checks 10, 11).
 
 ### Tests for User Story 3
 
-- [ ] T018 [P] [US3] Create `Tests/SwiftSkyPlatformTests/TradeEntryTests.swift` (checks 3 and 5,
+- [x] T018 [P] [US3] Create `Tests/SwiftSkyPlatformTests/TradeEntryTests.swift` (checks 3 and 5,
   C5, C6, T1–T2): the entry is offered ⇔ the published kind is station — a planet kind offers nothing,
   a station kind offers it, and the visibility follows an applied snapshot change with no local
   decision (C6, M2); applying `openMarketRequested` changes no state (bit-for-bit) — the interim
@@ -293,13 +293,13 @@ real dock at a planet shows no Trade at all (checks 10, 11).
 
 ### Implementation for User Story 3
 
-- [ ] T019 [US3] The Trade entry in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
+- [x] T019 [US3] The Trade entry in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
   (C5, C6, T1, R3): shown iff the model's `dockedBodyKind` is station — the derivation, never a
   local choice; a button labelled with the `docked.trade` member that posts
   `openMarketRequested` through the poster and does nothing else; the entry appears and
   disappears only because the snapshot says so (the user's 2026-12-14 present-and-enabled
   decision holds wherever a market exists). Depends on T011, T018
-- [ ] T020 [US3] On device, both platforms, run quickstart checks 10, 11 and 17 and record the
+- [x] T020 [US3] On device, both platforms, run quickstart checks 10, 11 and 17 and record the
   evidence: dock for real at a **station** (tap it; specs/026) — the screen names the station,
   Trade is present and enabled, pressing it logs the applied intent (a no-op until specs/028,
   T2) and changes nothing on screen, Leave then closes and the ship is outside the zone; dock

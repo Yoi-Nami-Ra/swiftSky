@@ -1,3 +1,4 @@
+import SwiftSkySimulation
 import SwiftUI
 
 /// The docked screen (027 FR-001–FR-004, FR-007, contracts/docked-screen.md C1–C4, C9, C13–C14,
@@ -16,7 +17,7 @@ import SwiftUI
 /// file is their only reader among views.
 ///
 /// The actions land with their stories (Principle V — nothing is pre-built here): Leave with US2
-/// (T016, landed), the Trade entry — offered only at a station — with US3 (T019), and the
+/// (T016, landed), the Trade entry — offered only at a station — with US3 (T019, landed), and the
 /// focus-to-title accessibility mechanics with US4 (T021). They post through `poster`, the host's
 /// main-thread event path (the same queue and drain the surface's move orders ride, 025 FR-010);
 /// no action will ever close the screen itself (C7, FR-002). The opaque full-scene cover was
@@ -58,6 +59,27 @@ struct DockedScreen: View {
                     .font(.title2)
                     .multilineTextAlignment(.center)
 
+                // The actions, in reading order: Trade — where a market exists — then Leave, the
+                // way out. Both post through the poster and do **nothing else**: no optimistic
+                // hide, no local state (C7) — the screen closes only when a published snapshot
+                // says undocked, the drain's apply being the composed undock (027 FR-005).
+
+                // The Trade entry (FR-006, contracts C5–C6, research R3): shown exactly while the
+                // model's `dockedBodyKind` is station — the pure derivation below, never a local
+                // choice; the entry appears and disappears only because a published snapshot's
+                // kind says so. The 2026-12-14 user decision: wherever a market exists the entry
+                // is present **and enabled** — no disabled state, no conditional action, and the
+                // planet case (C6) shows no entry at all rather than a greyed one. Its press posts
+                // the `openMarketRequested` intent — the seam specs/028 answers — and does nothing
+                // else: until that feature lands the drain's apply is a logged no-op (T2), so the
+                // press visibly changes nothing and the market opens only through the state
+                // transition specs/028 defines, never by direct presentation (T1).
+                if Self.offersTrade(kind: model.dockedBodyKind) {
+                    Button(UserFacingText.dockedTrade) {
+                        poster(.openMarketRequested)
+                    }
+                }
+
                 // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
                 // the poster, the host's main-thread event path, and does **nothing else**: no
                 // optimistic hide, no local state (C7) — the screen closes only when a published
@@ -66,7 +88,7 @@ struct DockedScreen: View {
                 // posts again and the drain's second apply is 026 FR-009's not-docked no-op (C8) —
                 // one undock per docking, decided by the state. On macOS, Escape activates Leave
                 // as the button's keyboard shortcut — the platform's expected dismissal key — and
-                // the screen has no other shortcut (C10). The Trade entry (C5, C6) lands with US3.
+                // the screen has no other shortcut (C10).
                 Button(UserFacingText.dockedLeave) {
                     poster(.screenLeaveRequested)
                 }
@@ -90,5 +112,16 @@ struct DockedScreen: View {
         } else {
             UserFacingText.dockedTitleFallback
         }
+    }
+
+    /// The Trade-entry derivation (C5, C6, FR-006, research R3): the entry is offered exactly
+    /// while the published kind is station — a planet, a star, or no docked kind at all offers
+    /// nothing, and the entry is never shown disabled: the non-station case has no entry (C6),
+    /// the station case's is present and enabled (the user's 2026-12-14 decision). Pure, so the
+    /// derivation is headless-testable (quickstart checks 3 and 5, `TradeEntryTests`) and this
+    /// view is its only caller: the entry appears and disappears only because a published
+    /// snapshot's kind says so — never a local choice.
+    static func offersTrade(kind: BodyKind?) -> Bool {
+        kind == .station
     }
 }
