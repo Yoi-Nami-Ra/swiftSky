@@ -2,6 +2,23 @@ import Testing
 
 @testable import SwiftSkySimulation
 
+/// The launch system's shape for the docking flights: the star at the origin and one dockable
+/// station, Cradle, fixed at (400, 0) with a docking radius of 100 (026).
+private let dockSystem = StarSystem(id: "haven", name: "Haven", bodies: [
+    StarSystemBody(id: "star", name: "Ember", kind: .star, size: 600, placement: .fixed(.zero)),
+    StarSystemBody(
+        id: "station",
+        name: "Cradle",
+        kind: .station,
+        size: 60,
+        placement: .fixed(Vector2(x: 400, y: 0)),
+        dockingRadius: 100
+    ),
+])
+
+/// The station's dock target in `dockSystem` (026).
+private let cradle = DockTarget(bodyIndex: 1, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
+
 /// `Simulation.advance` is a pure function, so these tests need no setup, no teardown, no clock, and
 /// no GPU. That is the property SC-013 and SC-007 both depend on.
 @Suite("Simulation")
@@ -161,5 +178,96 @@ struct SimulationTests {
                 #expect(bits(ShipPose(Simulation.advance(before, ticks: ticks).ship)) == bits(ShipPose(state.ship)))
             }
         }
+    }
+
+    // MARK: - Dock orders fly under the untouched law (026, R2, C5)
+
+    /// The flight's own bits — the ship, its planned path, the tick count and the phase and
+    /// destination the law reads — everything the autopilot and the prediction touch, with the
+    /// order's dock target and the docked state left out: those are the two halves a plain move
+    /// order does not carry, and their difference is exactly what this section compares apart.
+    private func flightBits(_ state: SimulationState) -> [UInt64] {
+        let destination = state.autopilot.order?.destination
+        let phaseCode: UInt64 = switch state.autopilot.phase {
+        case nil: 0
+        case .aligning: 1
+        case .burning: 2
+        case .flipping: 3
+        case .braking: 4
+        case .arrived: 5
+        }
+        return [state.tickCount, destination == nil ? 0 : 1,
+                destination?.x.bitPattern ?? 0, destination?.y.bitPattern ?? 0, phaseCode]
+            + bits(state.ship) + bits(state.plannedPath)
+    }
+
+    @Test("A dock order flies bit-identically to the same flight as a plain move order, until it docks")
+    func dockOrderFliesLikeAMoveOrder() {
+        // The same ship, the same destination — one order dock-aware, one plain. The law reads
+        // only the destination (R2), so up to the docking tick the two flights are bit-identical:
+        // ship, path, phase and all.
+        let ship = Ship(
+            position: Vector2(x: -1_500, y: 200),
+            velocity: Vector2(x: 160, y: -20),
+            heading: 0,
+            angularVelocity: 0
+        )
+        var dockFlight = SimulationState(tickCount: 9, ship: ship)
+        let dockOrder = dockFlight.setOrder(to: cradle.centre, system: dockSystem)
+        var moveFlight = SimulationState(tickCount: 9, ship: ship)
+        let moveAccepted = moveFlight.setOrder(to: cradle.centre)
+        #expect(moveAccepted)
+        #expect(dockOrder?.dockTarget == cradle)
+        #expect(moveFlight.autopilot.order?.dockTarget == nil)
+        #expect(dockOrder?.destination == moveFlight.autopilot.order?.destination)
+
+        var docked = false
+        for _ in 0..<20_000 {
+            dockFlight = Simulation.advance(dockFlight, ticks: 1)
+            moveFlight = Simulation.advance(moveFlight, ticks: 1)
+            if dockFlight.docked != nil {
+                docked = true
+                break
+            }
+            // Identical flights, boundary by boundary, until the dock order docks.
+            #expect(flightBits(dockFlight) == flightBits(moveFlight))
+        }
+        // The dock order did complete — by docking (FR-007), never by arrival alone.
+        #expect(docked)
+        #expect(dockFlight.docked == cradle)
+        #expect(dockFlight.autopilot.order == nil)
+        // The plain order is still flying its identical flight, order and all.
+        #expect(moveFlight.autopilot.order != nil)
+        #expect(moveFlight.docked == nil)
+    }
+
+    @Test("After docking, further autopilot-flown ticks move the ship not at all while the clock runs (C7)")
+    func dockedShipDoesNotMove() {
+        // Fly to a docked state: a ship already inside the zone at rest docks at the first boundary.
+        let ship = Ship(position: Vector2(x: 470, y: -30), velocity: .zero, heading: 1, angularVelocity: 0)
+        var state = SimulationState(tickCount: 41, ship: ship)
+        let order = state.setOrder(to: Vector2(x: 460, y: -10), system: dockSystem)
+        #expect(order?.dockTarget == cradle)
+        let docked = Simulation.advance(state, ticks: 1)
+        #expect(docked.docked == cradle)
+
+        // Further autopilot-flown advances are no-ops for the ship — velocity exactly zero,
+        // neutral input, the bits unchanged — while `tickCount` advances by all requested ticks.
+        let atRest = docked.ship
+        let stillDocked = Simulation.advance(docked, ticks: 600)
+        #expect(stillDocked.tickCount == docked.tickCount + 600)
+        #expect(stillDocked.docked == cradle)
+        #expect(bits(stillDocked.ship) == bits(atRest))
+        #expect(bits(stillDocked.ship.velocity) == bits(Vector2.zero))
+        #expect(stillDocked.autopilot.order == nil)
+        #expect(stillDocked.plannedPath == .empty)
+
+        // And tick by tick, the same: each boundary leaves the ship bit-identical.
+        var stepwise = docked
+        for _ in 0..<10 {
+            stepwise = Simulation.advance(stepwise, ticks: 1)
+            #expect(bits(stepwise.ship) == bits(atRest))
+        }
+        #expect(stepwise.tickCount == docked.tickCount + 10)
     }
 }

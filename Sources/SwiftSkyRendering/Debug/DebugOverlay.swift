@@ -52,17 +52,27 @@ public struct DebugOverlayStatistics: Sendable, Equatable {
 /// Taken by the frame loop from the simulation state at the refresh, before that frame advances it: the
 /// latest completed tick, never the interpolated pose the ship is drawn at (013). Plain values only, so
 /// the overlay never holds the state's planned path (015 FR-011).
+///
+/// Since 026 the snapshot also carries the docking facts (026 FR-012, contract C17): whether the active
+/// order is a dock order — the order line writes `dock` before its phase — and, while the ship is
+/// docked, the moored body's index, which the overlay resolves to the body's name through the names it
+/// was constructed with, exactly as it resolves the commodity names (022). Neither is set for a plain
+/// move order or an un-docked ship.
 public struct DebugOverlayShip: Sendable, Equatable {
     /// The order being flown, with the autopilot's phase and the distance still to go.
     public struct Order: Sendable, Equatable {
         public var phase: AutopilotPhase
         public var destination: Vector2
         public var distance: Double
+        /// Whether this is a dock order (026 C5, C17): `dockTarget` non-`nil` on the order. The
+        /// order line writes `dock` before the phase; a plain move order writes neither.
+        public var dock: Bool
 
-        public init(phase: AutopilotPhase, destination: Vector2, distance: Double) {
+        public init(phase: AutopilotPhase, destination: Vector2, distance: Double, dock: Bool = false) {
             self.phase = phase
             self.destination = destination
             self.distance = distance
+            self.dock = dock
         }
     }
 
@@ -124,6 +134,12 @@ public struct DebugOverlayShip: Sendable, Equatable {
     /// `nil` without an order.
     public var order: Order?
 
+    /// The docked body's index in the system's data order, or `nil` while flying (026 FR-007,
+    /// C17). The overlay writes `docked` with the body's name while it is set — the index is
+    /// `DockTarget`'s own identity (contracts/docking.md C1), the name resolved through the names
+    /// the overlay was constructed with.
+    public var dockedBodyIndex: Int?
+
     /// The hold, or `nil` to write no cargo lines (the memberwise default).
     public var cargo: Cargo?
 
@@ -133,7 +149,8 @@ public struct DebugOverlayShip: Sendable, Equatable {
         heading: Double,
         angularVelocity: Double,
         order: Order?,
-        cargo: Cargo? = nil
+        cargo: Cargo? = nil,
+        dockedBodyIndex: Int? = nil
     ) {
         self.cargo = cargo
         self.position = position
@@ -141,10 +158,12 @@ public struct DebugOverlayShip: Sendable, Equatable {
         self.heading = heading
         self.angularVelocity = angularVelocity
         self.order = order
+        self.dockedBodyIndex = dockedBodyIndex
     }
 
     /// The ship and order as `state` holds them. An order without a phase, which the autopilot never
-    /// produces, is treated as no order. Allocates nothing.
+    /// produces, is treated as no order. The dock facts map straight across (026 C17): `dock` on the
+    /// order while a dock order is active, the docked body's index while docked. Allocates nothing.
     public init(_ state: SimulationState) {
         let ship = state.ship
         position = ship.position
@@ -152,10 +171,16 @@ public struct DebugOverlayShip: Sendable, Equatable {
         heading = ship.heading
         angularVelocity = ship.angularVelocity
         cargo = Cargo(ship.hold)
+        dockedBodyIndex = state.docked?.bodyIndex
         if let destination = state.autopilot.order?.destination,
            let phase = state.autopilot.phase,
            let distance = state.distanceRemaining {
-            order = Order(phase: phase, destination: destination, distance: distance)
+            order = Order(
+                phase: phase,
+                destination: destination,
+                distance: distance,
+                dock: state.autopilot.order?.dockTarget != nil
+            )
         } else {
             order = nil
         }
@@ -189,6 +214,13 @@ public final class DebugOverlay {
     private let nameBytes: ContiguousArray<UInt8>
     private let nameLengths: ContiguousArray<Int>
 
+    /// Body names as ASCII, encoded the same way at construction (026, contract C17): slot `i` —
+    /// the body's index in the system's data order, `DockTarget`'s own identity (C1) — is
+    /// `bodyNameBytes[i * nameColumns ..< i * nameColumns + bodyNameLengths[i]]`. A slot with no
+    /// name holds `?`, as the commodity table does for a missing list.
+    private let bodyNameBytes: ContiguousArray<UInt8>
+    private let bodyNameLengths: ContiguousArray<Int>
+
     /// The most columns of a commodity name the overlay shows.
     static let nameColumns = 10
 
@@ -221,6 +253,12 @@ public final class DebugOverlay {
     static let destinationLabel: StaticString = "dest    x"
     static let distanceLabel: StaticString = "dist    "
     static let distanceUnit: StaticString = " u"
+    /// Written before the phase while a dock order is active (026 FR-012, C17): `order   dock
+    /// burning`. A plain move order's line carries no prefix — unchanged (015).
+    static let dockPrefix: StaticString = "dock "
+    /// Written in place of the phase while the ship is docked (026 FR-012, C17), the target body's
+    /// name after it: `order   docked Cradle`.
+    static let dockedText: StaticString = "docked "
 
     /// The phase as the order line writes it: lower case, as named (015 FR-003).
     static func phaseText(_ phase: AutopilotPhase) -> StaticString {
@@ -243,24 +281,41 @@ public final class DebugOverlay {
         return (degrees * 100).rounded(.toNearestOrAwayFromZero) <= -18_000 ? 180 : degrees
     }
 
-    /// - Parameter commodityNames: the list's names in index order (022). Non-ASCII becomes `?` and a
-    ///   name is cut to ten columns. Empty, or shorter than a hold's slots, leaves `?` for the rest.
-    public init(commodityNames: [String] = []) {
-        var bytes = ContiguousArray<UInt8>(repeating: UInt8(ascii: "?"), count: CargoHold.maxCommodities * Self.nameColumns)
-        var lengths = ContiguousArray<Int>(repeating: 1, count: CargoHold.maxCommodities)
-        for (slot, name) in commodityNames.prefix(CargoHold.maxCommodities).enumerated() {
+    /// Encodes `names` as ASCII into `slots` fixed columns (the shared commodity/body table shape,
+    /// 022): non-ASCII becomes `?`, a name is cut to the column count, an empty or absent name
+    /// leaves `?`. Called twice at construction, never per frame.
+    private static func encode(_ names: [String], slots: Int) -> (
+        bytes: ContiguousArray<UInt8>, lengths: ContiguousArray<Int>
+    ) {
+        var bytes = ContiguousArray<UInt8>(repeating: UInt8(ascii: "?"), count: slots * nameColumns)
+        var lengths = ContiguousArray<Int>(repeating: 1, count: slots)
+        for (slot, name) in names.prefix(slots).enumerated() {
             var length = 0
             for character in name {
-                guard length < Self.nameColumns else { break }
+                guard length < nameColumns else { break }
                 let ascii = character.unicodeScalars.count == 1 ? character.asciiValue : nil
-                bytes[slot * Self.nameColumns + length] =
+                bytes[slot * nameColumns + length] =
                     ascii.flatMap { $0 >= 0x20 && $0 <= 0x7E ? $0 : nil } ?? UInt8(ascii: "?")
                 length += 1
             }
             lengths[slot] = max(length, 1)
         }
-        nameBytes = bytes
-        nameLengths = lengths
+        return (bytes, lengths)
+    }
+
+    /// - Parameters:
+    ///   - commodityNames: the list's names in index order (022). Non-ASCII becomes `?` and a
+    ///     name is cut to ten columns. Empty, or shorter than a hold's slots, leaves `?` for the rest.
+    ///   - bodyNames: the loaded system's body names in data order (026, contract C17) — the way
+    ///     the commodity names reach the overlay (022), loaded once on the launch path. The docked
+    ///     order line writes the docked body's name from this table; empty leaves `?`.
+    public init(commodityNames: [String] = [], bodyNames: [String] = []) {
+        let commodities = Self.encode(commodityNames, slots: CargoHold.maxCommodities)
+        nameBytes = commodities.bytes
+        nameLengths = commodities.lengths
+        let bodies = Self.encode(bodyNames, slots: DrawnBodies.maxBodies)
+        bodyNameBytes = bodies.bytes
+        bodyNameLengths = bodies.lengths
     }
 
     /// Writes this frame's overlay into `buffer`, 8 points in from the safe area's top-left. Allocates
@@ -307,7 +362,7 @@ public final class DebugOverlay {
         buffer.newline()
         writeValue(Self.turnLabel, ship.angularVelocity * 180 / .pi, unit: Self.degreesPerSecondUnit, into: buffer)
         buffer.newline()
-        writeOrder(ship.order, into: buffer)
+        writeOrder(ship, into: buffer)
         if showsCargo, let cargo = ship.cargo {
             writeCargo(cargo, into: buffer)
         }
@@ -347,17 +402,43 @@ public final class DebugOverlay {
     }
 
     /// `order   none`, or the phase followed by the destination and distance lines (015 FR-003, FR-004).
-    private func writeOrder(_ order: DebugOverlayShip.Order?, into buffer: TextBuffer) {
+    /// Since 026 (FR-012, contract C17): a dock order writes `dock` before the phase —
+    /// `order   dock burning` — and a docked ship writes `docked` with the target body's name —
+    /// `order   docked Cradle` — in the existing line style. A plain move order's line, and the
+    /// no-order line, are unchanged.
+    private func writeOrder(_ ship: DebugOverlayShip, into buffer: TextBuffer) {
         buffer.write(Self.orderLabel, limit: buffer.remainingCapacity)
-        guard let order else {
+        // Docked first: the docked state has no order by invariant (026 C7), and the line names
+        // where the ship is moored rather than what it is doing.
+        if let index = ship.dockedBodyIndex {
+            buffer.write(Self.dockedText, limit: buffer.remainingCapacity)
+            writeBodyName(index, into: buffer)
+            return
+        }
+        guard let order = ship.order else {
             buffer.write(Self.noOrder, limit: buffer.remainingCapacity)
             return
+        }
+        if order.dock {
+            buffer.write(Self.dockPrefix, limit: buffer.remainingCapacity)
         }
         buffer.write(Self.phaseText(order.phase), limit: buffer.remainingCapacity)
         buffer.newline()
         writeVector(Self.destinationLabel, order.destination, into: buffer)
         buffer.newline()
         writeValue(Self.distanceLabel, order.distance, unit: Self.distanceUnit, into: buffer)
+    }
+
+    /// The body's name from the encoded table, or `?` when the slot has none — the cargo lines'
+    /// write, on the body table (026 C17; the commodity names' own pattern, 022). Allocates
+    /// nothing: the bytes were encoded once at construction.
+    private func writeBodyName(_ index: Int, into buffer: TextBuffer) {
+        let slot = min(max(index, 0), DrawnBodies.maxBodies - 1)
+        bodyNameBytes.withUnsafeBufferPointer { all in
+            let name = UnsafeBufferPointer(
+                rebasing: all[(slot * Self.nameColumns)..<(slot * Self.nameColumns + bodyNameLengths[slot])])
+            buffer.write(asciiBytes: name, limit: buffer.remainingCapacity)
+        }
     }
 
     private func writeVector(_ label: StaticString, _ vector: Vector2, into buffer: TextBuffer) {

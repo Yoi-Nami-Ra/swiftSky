@@ -277,7 +277,16 @@ public struct GameSurfaceView: View {
                     .error("commodity list unavailable: \(String(describing: error), privacy: .public)")
             }
             if debugMode == .overlay {
-                let overlay = DebugOverlay(commodityNames: commodityNames)
+                // The body names reach the overlay the way the commodity names do (026 contract
+                // C17): loaded once here on the launch path, encoded once at construction. The
+                // docked order line writes the docked body's name from this table — Cradle — and
+                // a missing or failed system load leaves `?`, as the cargo lines do for a missing
+                // list. The overlay reads nothing else from the system; the drawn bodies come to
+                // it per frame as ever (024 C17–C19).
+                let overlay = DebugOverlay(
+                    commodityNames: commodityNames,
+                    bodyNames: launchSystem?.bodies.map(\.name) ?? []
+                )
                 overlay.showsCargo = DebugCargoOption(arguments: arguments).showsCargo
                 renderer.debugOverlay = overlay
             }

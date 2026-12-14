@@ -147,7 +147,7 @@ completes) and check 10 (the star stays a plain move order) on macOS.
 > Written against contracts C1–C14; they pass once Phase 2 is complete — if one fails, fix the
 > implementation, not the test (023's T008 precedent).
 
-- [ ] T009 [P] [US1] Create `Tests/SwiftSkySimulationTests/DockingTests.swift` (C1–C3, C6, C11–C12,
+- [x] T009 [P] [US1] Create `Tests/SwiftSkySimulationTests/DockingTests.swift` (C1–C3, C6, C11–C12,
   checks 2, 3, 6): the hit-test at the exact radius (inclusive) and just outside; overlapping zones
   resolve to the nearest centre; an exact tie resolves to the earlier body in the data order; the
   star and a body without a radius never hit; a non-finite point hits nothing (FR-001); the
@@ -161,13 +161,13 @@ completes) and check 10 (the star stays a plain move order) on macOS.
   completes (FR-007); the validation rejections of T004 — a radius below
   the floor, non-finite, smaller than the body, on a star, on an orbiting body — each failing the
   whole load; the shipped file loads with the station's radius 100 (FR-008)
-- [ ] T010 [P] [US1] Update `Tests/SwiftSkySimulationTests/SimulationTests.swift`: a dock order
+- [x] T010 [P] [US1] Update `Tests/SwiftSkySimulationTests/SimulationTests.swift`: a dock order
   flown to docking is bit-identical to the same flight as a plain move order up to the docking tick
   (the law is untouched, R2); after docking, further autopilot-flown ticks move the ship not at all
   (velocity exact zero, neutral input) while `tickCount` advances (C7, FR-007 — the explicit-input
   half of the frozen-ship rule is T016's, quickstart check 5); every pre-existing autopilot and
   simulation expectation still passes unchanged — 006's flights are untouched, proven not assumed
-- [ ] T011 [P] [US1] Update `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` (C14, check
+- [x] T011 [P] [US1] Update `Tests/SwiftSkyPlatformTests/MoveOrderRequestTests.swift` (C14, check
   3): with a system whose station's zone contains the converted world point, the outcome is a dock
   order carrying the target; a point outside every zone is a plain move order; `nil` camera and a
   non-finite point drop the request with the state byte-identical, exactly as today (008); the
@@ -175,14 +175,14 @@ completes) and check 10 (the star stays a plain move order) on macOS.
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] The log lines: in `Sources/SwiftSkyPlatform/OrderLogLine.swift` carry the dock
+- [x] T012 [US1] The log lines: in `Sources/SwiftSkyPlatform/OrderLogLine.swift` carry the dock
   target so the order line identifies a dock order and its body (FR-013, C15); in
   `Sources/SwiftSkyPlatform/Instrumentation.swift` add `recordDocked` beside `recordArrival`; in
   `Sources/SwiftSkyPlatform/FrameLoop.swift` note the `docked` line at the first frame that sees
   `state.docked != nil` — once per dock order, beside the arrival flag, written after the counted
   stretch (C16, R8); update `Tests/SwiftSkyPlatformTests/OrderLogLineTests.swift` for the dock
   fields. Depends on T008
-- [ ] T013 [P] [US1] In `Sources/SwiftSkyRendering/Debug/DebugOverlay.swift` (FR-012, C17): the
+- [x] T013 [P] [US1] In `Sources/SwiftSkyRendering/Debug/DebugOverlay.swift` (FR-012, C17): the
   order line writes `dock` before the phase while a dock order is active and `docked` with the
   target body's name while docked, in the existing line style and 4 Hz refresh; the body's name
   reaches the overlay the way the commodity names do (022's pipeline, the launch-path load at
@@ -191,7 +191,7 @@ completes) and check 10 (the star stays a plain move order) on macOS.
   (constitution II): `DebugOverlayShip` reports the dock flag for an active dock order, the docked
   state and its body name while docked, and neither for a plain move order or an un-docked ship.
   Depends on T008
-- [ ] T014 [US1] On device, macOS instrumented build (quickstart checks 8 and 10, SC-001): click the
+- [x] T014 [US1] On device, macOS instrumented build (quickstart checks 8 and 10, SC-001): click the
   station and watch the flight — the ship brakes and stops dead inside the zone; the overlay clears
   at the docking moment; the debug overlay's order line reads `docked` with the station's name; the
   log shows the dock order line and one `docked` line (read with `/usr/bin/log`, 008's predicate);

@@ -76,9 +76,59 @@ are reported as unverified, never as passing).
 | Check | Platform / build | Date | Outcome |
 |-------|------------------|------|---------|
 | 12 (before-figures only) | macOS instrumented Release + iPhone 18 Pro simulator (iOS 27.3) instrumented Release, Apple silicon, macOS 27.2.1 | 2026-12-14 | Before-figures recorded on both platforms under the closest workload the pre-change build can fly (launch, one move order, idle) — figures and conditions in [Notes → Baseline (T001)](#baseline-t001--sequencing-guard-and-before-figures); the check itself PASSES or FAILS only once the after-figures land (T023) |
+| 8 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T014) — docking completes and is observable; lines, pixels and caveats in [Notes → Phase 3 device run (T014)](#phase-3-device-run-t014--checks-8-and-10). Two runs, both with synthetic `CGEvent` clicks on the app window and `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate, raw log `/tmp/sky26p3/check8-final.log`): the dock order line carries `dock=3` (`order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes`), the arrival line still fires (`arrived world=(399.920754, 0.030794) ticks=9950`), and exactly one `docked body=Cradle ticks=9967` per run — 17 ticks after arrival, the order still active while the speed decayed, then docking (FR-007, C16). The ship stopped dead inside the zone (arrival at (399.92, 0.03), the station's centre); the order overlay (ring, marker, remaining path) is present mid-flight and gone in the docked screenshot — cleared by docking, not arrival. The debug overlay's order line reads `docked` with the station's name: `order   docked Cradle`, glyph-read from the screenshot (the `--no-bodies` run's clean black background), against `order   none` at launch. Caveats: the 17-tick (~0.3 s) arrived-but-not-yet-docked window was not captured frame-by-frame — the log's tick gap and the bracketing screenshots are the evidence the order outlived arrival; the overlay text was read in the `--no-bodies` run because the star's disc sits behind the text block in the bodies-drawn run (the text renders there too, but the glyph reading needed the clean background) |
+| 10 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), same window | 2026-12-14 | PASS (T014) — the star is a plain move order. The click, inside the star's art (view (719.5, 252.5) → world (150, 99), within the star's 600-unit square, outside every zone), logged `order view=(719.500000, 252.500000) world=(150.000000, 99.000000) predicted=(149.931419, 98.953155) ticks=8906 points=203 arrives=yes` — **no `dock=` field**, a plain move order byte-identical in shape to the pre-026 order line (C3, C15); the ship flew it and arrived at (149.93, 98.95), over the star's art, no `docked` line in that leg. The overlay's ring, marker and path were visible mid-flight (13,700 white pixels in the ship's ring annulus in `/tmp/sky26p3/star-flight.png`), and the marker is the plain circle — the dock marker's own shape (corner brackets) is check 7, Phase 5 (T019), so the two markers' side-by-side comparison is recorded there |
 | —     | —                | —    | (filled in as checks are run) |
 
 ## Notes
+
+### Phase 3 device run (T014) — checks 8 and 10
+
+**Conditions**: macOS 27.2.1, Apple silicon, 120 Hz display; the instrumented Release of this
+branch built by `./Scripts/build-instrumented.sh macos`, launched `open -n` (window 1139×703 pt
+at 2× backing). Every order was given by a synthetic `CGEvent` click posted at the app window
+(`swift /tmp/sky26p3/click.swift`, 023's harness shape) — the OS's real event path, not an in-app
+hook — with the click's world point computed from the camera's position at that moment (the
+camera is hard-locked on the ship, 023). Evidence: raw log `/tmp/sky26p3/check8-final.log`
+(`log stream` output for both runs), screenshots `/tmp/sky26p3/*.png` with the pixel analysis in
+this note.
+
+**The flight and the lines (check 8).** Run 1 (bodies drawn): a click on the star first (check
+10's leg, below), then — the ship at rest at (149.93, 98.95), the camera on it — a click at the
+station's screen position, world (400, 0). The log, verbatim:
+
+```text
+order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes
+arrived world=(399.920754, 0.030794) ticks=9950
+docked body=Cradle ticks=9967
+```
+
+Run 2 (`--no-bodies`, for a clean overlay-text background): a click on the station from the
+launch rest state — `order view=(969.500000, 351.500000) world=(400.000000, 0.000000) dock=3
+predicted=(399.905067, 0.003235) ticks=647 points=237 arrives=yes`, then `arrived … ticks=647`,
+then `docked body=Cradle ticks=665`. Both runs: exactly one `docked` line per dock order (C16),
+the `arrived` line still fires between them (C16), and the `docked` line lands 17–18 ticks
+(~0.3 s) after arrival — the order still active, the speed decaying under `dockSpeed`, then the
+docking transition (FR-007: arrival alone never completes a dock order).
+
+**The overlay clears at docking (check 8).** In the `--no-bodies` run's screenshots, the scene
+region outside the text block holds 5,018 non-black pixels mid-flight — the ring around the ship,
+the marker and the remaining path — and 2,935 in the docked state, all of it the ship sprite alone
+(77×72 px at the camera centre): the order overlay is gone at the docking moment. The
+marker-outlives-`arrived` moment itself (the 0.3-s window above) was not captured frame-by-frame;
+the tick gap in the log and these bracketing screenshots are the evidence.
+
+**The debug overlay's order line (check 8, C17).** Glyph-read from the screenshots: at launch the
+order line renders `order   none`; during the dock flight `order   dock braking` with the
+destination and distance lines under it (15 text lines); docked, `order   docked Cradle` — 13
+lines, no destination or distance, the body's name resolved from the launch-path body-name table
+exactly as the commodity names reach the overlay (022's pipeline). The line's rendered width
+matches: 21 cells (204 px) docked against 12 (60 px) at launch.
+
+**The star is never dockable (check 10).** The star's own leg of run 1: the click inside the
+star's art ordered a plain move — no `dock=` in the line — the ship flew over the star's art and
+arrived at (149.93, 98.95) with no `docked` line; the marker is the plain circle, unchanged from
+014 (the dock marker's corner brackets are Phase 5's T019, compared side by side in check 7).
 
 ### Baseline (T001) — sequencing guard and before-figures
 

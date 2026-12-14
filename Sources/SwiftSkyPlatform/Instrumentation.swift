@@ -225,26 +225,45 @@ struct Instrumentation {
     /// that applied it, so the allocations of writing the line are not counted as the event's (011 FR-004).
     /// `Logger` defers the formatting and builds no `String` here (FR-011).
     ///
+    /// Since 026 an applied order may be a **dock order** (FR-013, contract C15): the outcome's dock
+    /// target identifies it — the body's index in the system's data order, the identity `DockTarget`
+    /// itself carries (C1, R4) — so the line writes `dock=<index>` beside the fields it writes today.
+    /// A plain move order's line is byte-identical to before 026: no dock target, no dock field.
+    ///
     /// An applied order also reports its planned path (010 FR-014): the predicted end point and tick,
     /// interpolated exactly as `recordArrival` writes the arrival, so the two lines can be compared as
     /// text (010 SC-009); the number of points; and whether the prediction arrives.
     func recordOrder(_ line: OrderLogLine) {
         let viewPoint = line.viewPoint
         switch line.outcome {
-        case .ordered(let destination, _):
+        case .ordered(let destination, let dockTarget):
             let end = line.predictedEnd ?? destination
             let endTick = line.predictedTicks
             let points = line.points
             let arrives = line.arrives ? "yes" : "no"
-            Self.log.notice(
-                """
-                order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
-                world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
-                predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
-                ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
-                arrives=\(arrives, privacy: .public)
-                """
-            )
+            if let dockTarget {
+                let bodyIndex = dockTarget.bodyIndex
+                Self.log.notice(
+                    """
+                    order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
+                    world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
+                    dock=\(bodyIndex, privacy: .public) \
+                    predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
+                    ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
+                    arrives=\(arrives, privacy: .public)
+                    """
+                )
+            } else {
+                Self.log.notice(
+                    """
+                    order view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
+                    world=(\(destination.x, privacy: .public), \(destination.y, privacy: .public)) \
+                    predicted=(\(end.x, privacy: .public), \(end.y, privacy: .public)) \
+                    ticks=\(endTick, privacy: .public) points=\(points, privacy: .public) \
+                    arrives=\(arrives, privacy: .public)
+                    """
+                )
+            }
         case .noCamera:
             Self.log.notice(
                 """
@@ -270,6 +289,20 @@ struct Instrumentation {
             """
             arrived world=(\(position.x, privacy: .public), \(position.y, privacy: .public)) \
             ticks=\(tickCount, privacy: .public)
+            """
+        )
+    }
+
+    /// Logs one docking: the body the ship moored at, and when (026 FR-013, contract C16). Called once
+    /// per dock order, by the frame loop, after the frame's counted stretch has closed — noted at the
+    /// first frame that sees `state.docked != nil`, written beside the arrival line it sits next to,
+    /// exactly as `recordArrival`'s note-then-write discipline (011 FR-004, research R8). The body's
+    /// name is resolved through the loaded system by the frame loop (the platform layer's only holder
+    /// of it, C13), so the line reads as the debug overlay's order line does (C17).
+    func recordDocked(body: String, tickCount: UInt64) {
+        Self.log.notice(
+            """
+            docked body=\(body, privacy: .public) ticks=\(tickCount, privacy: .public)
             """
         )
     }

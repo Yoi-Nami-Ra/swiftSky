@@ -121,6 +121,18 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// closed, like the summary (011 FR-006). A plain optional value: holding it allocates nothing.
     private var pendingArrival: (position: Vector2, tickCount: UInt64)?
 
+    /// Whether the current docking has been logged (026 FR-013, contract C16). `true` at launch: the ship
+    /// is not docked, so nothing to log — the same shape as `arrivalLogged`. Set when the `docked` line is
+    /// noted; cleared whenever the ship is not docked, so the next dock order — after the undock every new
+    /// order performs — logs its own line. One line per dock order.
+    private var dockedLogged = true
+
+    /// A docking found in step 4a, written in step 6 (026 FR-013, contract C16). The docked body's index
+    /// in the system's data order — `DockTarget`'s own identity (C1) — and the tick; the body's name is
+    /// resolved through the launch system at write time, where the allocations of a log line belong
+    /// (011 FR-006, research R8). A plain optional value: holding it allocates nothing.
+    private var pendingDocked: (bodyIndex: Int, tickCount: UInt64)?
+
     /// The order lines of the requests applied in step 1, written in step 6 for the same reason. Capacity
     /// for several is reserved up front, so noting one allocates nothing; more requests than that in one
     /// drain grow the array, counted as the event's (011 FR-004).
@@ -402,11 +414,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
 
     #if SWIFTSKY_INSTRUMENTATION
-    /// Writes the order, leave and arrival lines noted inside a counted stretch, after it has closed:
-    /// orders (step 1), then a leave the same drain applied (step 1, its own line — grouped after the
-    /// orders rather than interleaved, since the leave line carries no data to order by), then the
-    /// arrival (step 4a). Called once the stretch has closed, and after the paused loop's own event
-    /// drain.
+    /// Writes the order, leave, arrival and docked lines noted inside a counted stretch, after it has
+    /// closed: orders (step 1), then a leave the same drain applied (step 1, its own line — grouped after
+    /// the orders rather than interleaved, since the leave line carries no data to order by), then the
+    /// arrival (step 4a), then the docking (step 4a) beside it. Called once the stretch has closed, and
+    /// after the paused loop's own event drain.
     private func writePendingLogLines() {
         if !pendingOrderLines.isEmpty {
             for line in pendingOrderLines {
@@ -421,6 +433,17 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         if let arrival = pendingArrival {
             pendingArrival = nil
             instrumentation.recordArrival(position: arrival.position, tickCount: arrival.tickCount)
+        }
+        if let docked = pendingDocked {
+            pendingDocked = nil
+            // The body's name, resolved through the loaded system — the platform layer's only holder
+            // of it (C13) — the way the debug overlay's cargo names resolve (022, C17). Unresolvable
+            // only if no system or a stale index, which the docked state cannot produce; the index is
+            // the honest fallback either way. All after the counted stretch, like the line itself.
+            let body = launchSystem.flatMap { system in
+                system.bodies.indices.contains(docked.bodyIndex) ? system.bodies[docked.bodyIndex].name : nil
+            } ?? "body \(docked.bodyIndex)"
+            instrumentation.recordDocked(body: body, tickCount: docked.tickCount)
         }
     }
     #endif
@@ -608,6 +631,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
 
         // 4a. Each arrival is logged once (008 FR-015, SC-007b): one comparison and one flag test, in
         //     debug and profiling builds only. Noted here, written after the counted stretch.
+        //     Since 026 each docking is logged the same way (FR-013, contract C16): one flag test at
+        //     the first frame that sees `state.docked != nil`, once per dock order — the flag clears
+        //     when the ship is not docked, so a re-dock after an undock logs its own line.
         #if SWIFTSKY_INSTRUMENTATION
         if state.autopilot.phase == .arrived {
             if !arrivalLogged {
@@ -616,6 +642,14 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             }
         } else {
             arrivalLogged = false
+        }
+        if let docked = state.docked {
+            if !dockedLogged {
+                pendingDocked = (docked.bodyIndex, state.tickCount)
+                dockedLogged = true
+            }
+        } else {
+            dockedLogged = false
         }
         #endif
 
