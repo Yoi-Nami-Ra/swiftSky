@@ -79,9 +79,70 @@ are reported as unverified, never as passing).
 | 8 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T014) — docking completes and is observable; lines, pixels and caveats in [Notes → Phase 3 device run (T014)](#phase-3-device-run-t014--checks-8-and-10). Two runs, both with synthetic `CGEvent` clicks on the app window and `/usr/bin/log stream --predicate 'subsystem == "com.swiftsky.app"'` (008's predicate, raw log `/tmp/sky26p3/check8-final.log`): the dock order line carries `dock=3` (`order view=(819.599976, 450.500000) world=(400.000000, 0.000000) dock=3 predicted=(399.920754, 0.030794) ticks=9950 points=255 arrives=yes`), the arrival line still fires (`arrived world=(399.920754, 0.030794) ticks=9950`), and exactly one `docked body=Cradle ticks=9967` per run — 17 ticks after arrival, the order still active while the speed decayed, then docking (FR-007, C16). The ship stopped dead inside the zone (arrival at (399.92, 0.03), the station's centre); the order overlay (ring, marker, remaining path) is present mid-flight and gone in the docked screenshot — cleared by docking, not arrival. The debug overlay's order line reads `docked` with the station's name: `order   docked Cradle`, glyph-read from the screenshot (the `--no-bodies` run's clean black background), against `order   none` at launch. Caveats: the 17-tick (~0.3 s) arrived-but-not-yet-docked window was not captured frame-by-frame — the log's tick gap and the bracketing screenshots are the evidence the order outlived arrival; the overlay text was read in the `--no-bodies` run because the star's disc sits behind the text block in the bodies-drawn run (the text renders there too, but the glyph reading needed the clean background) |
 | 10 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), same window | 2026-12-14 | PASS (T014) — the star is a plain move order. The click, inside the star's art (view (719.5, 252.5) → world (150, 99), within the star's 600-unit square, outside every zone), logged `order view=(719.500000, 252.500000) world=(150.000000, 99.000000) predicted=(149.931419, 98.953155) ticks=8906 points=203 arrives=yes` — **no `dock=` field**, a plain move order byte-identical in shape to the pre-026 order line (C3, C15); the ship flew it and arrived at (149.93, 98.95), over the star's art, no `docked` line in that leg. The overlay's ring, marker and path were visible mid-flight (13,700 white pixels in the ship's ring annulus in `/tmp/sky26p3/star-flight.png`), and the marker is the plain circle — the dock marker's own shape (corner brackets) is check 7, Phase 5 (T019), so the two markers' side-by-side comparison is recorded there |
 | 9 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T017) — while docked, a click anywhere else undocks first and flies, and a click on the station re-docks. Both undock legs logged a plain order with **no `dock=` field** (world (100.11, 250.00) and (699.82, −250.01)) followed by its `arrived` line — the ship left the docked state and flew (FR-004, C4); the re-dock logged `order … world=(400.000000, 0.000000) dock=3`, then `arrived world=(399.936201, 0.053288) ticks=26819`, then `docked body=Cradle ticks=26836` — 17 ticks after arrival, docking completing the order as in check 8 (FR-007, C16). The undock start position: on the docked ray at 101 units from the station's centre — ~71 units beyond the station's drawn square's edge (half-extent 30); the screenshots bracket it but this session's pixel captures carry a stuck-screenshot-UI artifact, so the exact placement rests on the headless suite (T015 pins it bit-exactly) — lines, pixels and caveats in [Notes → Phase 4 device run (T017)](#phase-4-device-run-t017--check-9) |
+| 7 | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`, `open -n`), 1139×703-pt window at 2× | 2026-12-14 | PASS (T021) — the dock order's marker is corner brackets, the plain move's is the circle, distinct by shape at the same colour; the path runs to the marker and the marker clears at docking. Side by side (the `--no-bodies` run, clean black background): the plain move to world (450, −300) draws a closed **ring** (marker pixels in a circle band r≈12–16 px, cardinal directions covered 4/4, `/tmp/sky26p5/nbA-circle.png`), the dock order at the station draws **four corner Ls opening towards the destination** — an open box with a gap mid-edge on all four sides — with the remaining path ending at its centre (`/tmp/sky26p5/nbB2-brackets.png`, zoom dumps in the raw log dir); the bodies-drawn run shows the same brackets over the station's art (`/tmp/sky26p5/bodies-brackets.png`). Log legs verbatim in [Notes → Phase 5 device run (T021)](#phase-5-device-run-t021--checks-7-and-11): plain orders carry **no `dock=` field**, the station click logs `order … world=(400.000000, 0.000000) dock=3`, then `arrived … ticks=23773` and `docked body=Cradle ticks=23790` — 17 ticks (~0.3 s) apart, the order outliving arrival exactly as headless test "A dock order's overlay survives arrival, until docking clears the order" pins. Caveats (honest): the 0.3-s arrived window was again not caught frame-by-frame (a log-poll-triggered `screencapture` fired ~0.5 s after the `arrived` line, after docking) — the tick gap plus the mid-flight (marker present) and docked (marker gone: the bracket region holds 215 overlay-coloured pixels mid-flight, 0 docked) captures bracket it; and this desktop session still carries the stuck macOS Screenshot UI (see phase 4's caveat) — its process was killed (screencaptureui) but its remnant still composites R/G/B stripes into every screen capture, so sub-pixel marker geometry is not reliably measurable from captures; the shape reading above is from the stripe-filtered bright-pixel pattern, and the geometry's proof is the shader plus the headless suite |
+| 11 | iPhone 18 Pro simulator (iOS 27.3), instrumented Release (`simctl install`/`launch`), tapped through the Device Hub window by synthetic `CGEvent` (tap mapping re-derived this session: the device shows the app in **landscape**, view = (1.2048·(screen.y−216.3), −1.2048·(screen.x−1150.7)) — verified exactly by the logged `view=` of three probe taps) | 2026-12-14 | PASS (T021) — the full flow by tap: launch, a calibration probe, then taps that walk the ship to where the station is on the sim's narrow screen, then the station tap logs `order view=(698.000000, 209.000000) world=(400.000000, 0.000000) dock=3 predicted=(399.930570, -0.003701)`, then `arrived world=(399.930570, -0.003701) ticks=9588` and `docked body=Cradle ticks=9603` — read via `xcrun simctl spawn booted log stream` exactly as the check requires — then a tap elsewhere while docked logs a plain order with **no `dock=` field** (`order view=(252.666667, 202.000000) world=(215.695466, -0.998617)`): the ship undocked and flew (FR-004, C4). The mid-flight simulator capture (`simctl io booted screenshot`, the simulator's own framebuffer — not stripe-contaminated) shows the remaining path drawn; the marker shape is the same one code path as macOS's (one renderer), so check 7's side-by-side is the shape evidence. Raw log `/tmp/sky26p5/check11-ios.log`, captures `/tmp/sky26p5/sim-*.png` |
 | —     | —                | —    | (filled in as checks are run) |
 
 ## Notes
+
+### Phase 5 device run (T021) — checks 7 and 11
+
+**Conditions**: macOS 27.2.1, Apple silicon, 120 Hz display; the instrumented Release of this branch
+built by `./Scripts/build-instrumented.sh macos`, launched `open -n` (window 1139×703 pt at 2×,
+at (190, 169) on screen); the iOS leg on the booted iPhone 18 Pro simulator (iOS 27.3) with the
+same branch's `build-instrumented.sh ios` app, tapped through the Device Hub window. Every order
+was given by a synthetic `CGEvent` click/tap (`/tmp/sky26p5/click`, 023's harness shape); the log
+via `/usr/bin/log stream` (macOS) and `xcrun simctl spawn booted log stream` (iOS), 008's
+predicate, both saved under `/tmp/sky26p5/` (`check7-bodies.log`, `check11-ios.log`).
+
+**The shader bug the check found (fixed in this phase).** The first device capture of the brackets
+(`/tmp/sky26p5/nbB-brackets.png`, pre-fix) showed the arms of two corners running **outward** off
+the box instead of inward — the vertex function's arm directions were fixed (−x/−y) rather than
+per-corner inward (−sx/−sy). After the fix the capture (`nbB2-brackets.png`) shows the intended
+four corner Ls, each opening towards the destination. This is exactly the class of defect the
+device check exists to catch; the headless suite cannot see it (the marker's shape is the
+constitution-II-exempt visual half).
+
+**macOS legs (all lines verbatim in `check7-bodies.log`).** A plain move (no `dock=`) to
+world (450, −300): `order view=(1019.500000, 651.500000) world=(450.000000, -300.000000)
+predicted=(449.941090, -299.957725)`; its marker is the circle (`nbA-circle.png`). Positioning
+hops (plain, no `dock=`), then the station click: `order view=(969.500000, 351.500000)
+world=(400.000000, 0.000000) dock=3 predicted=(399.905067, 0.003235) …`, then `arrived
+world=(399.905067, 0.003235) ticks=23773`, then `docked body=Cradle ticks=23790` — 17 ticks
+(~0.3 s) with the order still active after arrival (FR-007, C16, C18). The `--no-bodies` run
+repeated the dock leg from launch for clean marker pixels; the bodies-drawn run captured the
+player's view (brackets over the station's art). The overlay is gone in every docked capture.
+
+**iOS legs (all lines verbatim in `check11-ios.log`).** The Device Hub shows the app rotated
+90° (landscape) and scaled ×1.2048; the tap mapping was re-derived this session from probe taps
+(each probe's logged `view=` confirmed the model exactly — the last probe predicted
+view (100.8, 201.4) and logged (101.000000, 202.000000)). Three positioning hops (all plain,
+no `dock=`), then the station tap: `order view=(698.000000, 209.000000) world=(400.000000,
+0.000000) dock=3`, `arrived world=(399.930570, -0.003701) ticks=9588`, `docked body=Cradle
+ticks=9603` (15 ticks after arrival), then the undock tap: `order view=(252.666667, 202.000000)
+world=(215.695466, -0.998617)` — no `dock=`, the ship undocked and flew.
+
+**Caveats (constitution III, honestly):**
+
+- **The stuck macOS Screenshot UI is still with this desktop session** — recorded in phase 4 and
+  re-checked now: the `screencaptureui` process behind it was found and killed this session (its
+  layer-24 window left the window list), but a screen-fixed remnant **still composites
+  pure-red/green/blue stripes into every capture of the physical screen** (≈25 % of background
+  pixels, 2–4-px aliasing), and `screencapture -l <window>` is broken by it (returns a
+  full-screen image at the wrong scale). Consequences, all recorded: marker geometry could not be
+  measured to better than a few px from captures (the shape reading rests on the stripe-filtered
+  bright-pixel pattern, which is unambiguous for the bracket-vs-circle question); `screencapture
+  -R <window rect>` was used instead of `-l`; the captures in `/tmp/sky26p5/*.png` carry the
+  stripes. The iOS leg dodges this entirely — `simctl io booted screenshot` reads the simulator's
+  own framebuffer.
+- The arrived window (~17 ticks ≈ 0.3 s on both platforms) was not captured frame-by-frame: the
+  fastest log-poll-plus-`screencapture` round trip (~0.5 s) lands after docking. As in phases 3
+  and 4, the evidence is the log's tick gap between `arrived` and `docked` plus the bracketing
+  captures (marker present mid-flight, gone docked); the survival rule itself is pinned
+  headlessly (T020).
+- On device the overlay's `max` blending makes the marker hard to pick out of captures wherever
+  the underlying art is brighter than the overlay colour (the station's art) — a property of
+  014's blend choice that applies to the plain circle equally, not introduced by this feature.
 
 ### Phase 4 device run (T017) — check 9
 

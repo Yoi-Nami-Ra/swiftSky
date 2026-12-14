@@ -337,8 +337,8 @@ public final class Renderer {
     /// or nothing when `OrderOverlay` gives none (014 FR-001, FR-015; 023 contract C15).
     ///
     /// Allocation-free (014 FR-013): the overlay and the copies below are stack values, and all of it
-    /// goes to the GPU through `setVertexBytes` — at most 2,064 bytes of points, 32 of rings and 32 of
-    /// uniforms, each under the 4 KB limit (research R6).
+    /// goes to the GPU through `setVertexBytes` — at most 2,064 bytes of points, 32 of rings or 24 of
+    /// brackets, and 32 of uniforms, each under the 4 KB limit (research R6).
     private func encodeOrderOverlay(
         state: SimulationState,
         shipPose: ShipPose,
@@ -369,17 +369,10 @@ public final class Renderer {
 
         let marker = overlay.markerCentre
         let highlight = overlay.highlightCentre
-        var rings = (
-            OrderOverlayRing(
-                centre: SIMD2(Float(marker.x), Float(marker.y)),
-                radius: Float(OrderOverlayStyle.markerRadius * scale),
-                halfWidth: Float(OrderOverlayStyle.markerStroke / 2 * scale)
-            ),
-            OrderOverlayRing(
-                centre: SIMD2(Float(highlight.x), Float(highlight.y)),
-                radius: Float(OrderOverlayStyle.highlightRadius * scale),
-                halfWidth: Float(OrderOverlayStyle.highlightStroke / 2 * scale)
-            )
+        var highlightRing = OrderOverlayRing(
+            centre: SIMD2(Float(highlight.x), Float(highlight.y)),
+            radius: Float(OrderOverlayStyle.highlightRadius * scale),
+            halfWidth: Float(OrderOverlayStyle.highlightStroke / 2 * scale)
         )
 
         withUnsafeBytes(of: &uniforms) { bytes in
@@ -398,13 +391,49 @@ public final class Renderer {
             instanceCount: overlay.lineCount - 1
         )
 
+        // The marker is the order's own: corner brackets for a dock order, the circle for a plain
+        // move order — the same colour either way, the shape alone the distinction (026 FR-011, C18).
+        // The highlight ring draws in both shapes of the frame.
         encoder.setRenderPipelineState(orderOverlay.ring)
-        withUnsafeBytes(of: &rings) { bytes in
-            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+        if overlay.isDockOrder {
+            withUnsafeBytes(of: &highlightRing) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                instanceCount: 1
+            )
+            var brackets = OrderOverlayBrackets(
+                centre: SIMD2(Float(marker.x), Float(marker.y)),
+                halfExtent: Float(OrderOverlayStyle.bracketHalfExtent * scale),
+                armLength: Float(OrderOverlayStyle.bracketArmLength * scale),
+                halfWidth: Float(OrderOverlayStyle.markerStroke / 2 * scale)
+            )
+            encoder.setRenderPipelineState(orderOverlay.brackets)
+            withUnsafeBytes(of: &brackets) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                instanceCount: 8
+            )
+        } else {
+            var rings = (
+                highlightRing,
+                OrderOverlayRing(
+                    centre: SIMD2(Float(marker.x), Float(marker.y)),
+                    radius: Float(OrderOverlayStyle.markerRadius * scale),
+                    halfWidth: Float(OrderOverlayStyle.markerStroke / 2 * scale)
+                )
+            )
+            withUnsafeBytes(of: &rings) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                instanceCount: 2
+            )
         }
-        encoder.drawPrimitives(
-            type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount, instanceCount: 2
-        )
     }
 
     /// Decodes the bundled ship image, turning each way it can fail into the one renderer error

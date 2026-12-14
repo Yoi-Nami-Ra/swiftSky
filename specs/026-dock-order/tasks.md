@@ -247,21 +247,21 @@ device.
 
 ### Implementation for User Story 3
 
-- [ ] T018 [P] [US3] In `Sources/SwiftSkyRendering/OrderOverlay.swift` (FR-011, C18): the
+- [x] T018 [P] [US3] In `Sources/SwiftSkyRendering/OrderOverlay.swift` (FR-011, C18): the
   `arrived` guard gains the dock-order exception — an order with a dock target keeps the overlay
   alive through arrival; the overlay exposes the dock flag and the marker's bracket style fields in
   `OrderOverlayStyle` (bracket arms and half-extent sized against the 7-pt marker, distinct by
   shape, the colour unchanged); plain move orders draw exactly as in 014
-- [ ] T019 [US3] Add the dock marker's vertex function to `Sources/SwiftSkyRendering/Shaders.metal`
+- [x] T019 [US3] Add the dock marker's vertex function to `Sources/SwiftSkyRendering/Shaders.metal`
   — corner brackets sharing `swiftsky_overlay_fragment`, sized by the new style fields — and the
   third pipeline instance in `Sources/SwiftSkyRendering/OrderOverlayPipelines.swift`, built once at
   renderer setup, drawn instead of the circle when the order carries a dock target (C18, R7).
   Depends on T018
-- [ ] T020 [P] [US3] Update `Tests/SwiftSkyRenderingTests/OrderOverlayTests.swift`: a dock order
+- [x] T020 [P] [US3] Update `Tests/SwiftSkyRenderingTests/OrderOverlayTests.swift`: a dock order
   with phase `arrived` still yields an overlay, its marker centred on the destination; once docked
   (order cleared) the overlay is `nil`; a plain move order's overlay is unchanged, expectation for
   expectation (014's suite, unedited). Depends on T018
-- [ ] T021 [US3] On device, both platforms (quickstart checks 7 and 11, SC-001, SC-005): on macOS,
+- [x] T021 [US3] On device, both platforms (quickstart checks 7 and 11, SC-001, SC-005): on macOS,
   a dock order and a plain move order side by side — brackets vs circle, distinguishable without
   colour; if the ship keeps station before docking, the marker visibly outlives `arrived` and
   clears at docking; on the iOS simulator, the full flow by tap — dock, `docked` line via
