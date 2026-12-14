@@ -185,14 +185,14 @@ no tap on it ever logs an `order` line (checks 8, 9).
 
 ### Tests for User Story 1
 
-- [ ] T009 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DockedScreenTests.swift` (check 3): the
+- [x] T009 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DockedScreenTests.swift` (check 3): the
   screen is visible ⇔ `isDocked` — true shows, false does not, any sequence of applied snapshots
   tracks the latest (C1, M1, FR-002); the title derivation formats "Docked at %@" with the
   snapshot's name and falls back to "Docked" alone for an empty or absent name (C4, FR-004) —
   boundary cases: the empty string and the absent name, the contract's two; the per-field
   application writes only the changed property (M2). Written against the contracts; if one
   fails, fix the implementation, not the test
-- [ ] T010 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugDockedOptionTests.swift` (check 6,
+- [x] T010 [P] [US1] Create `Tests/SwiftSkyPlatformTests/DebugDockedOptionTests.swift` (check 6,
   D1–D3, the `DebugWorldGridOptionTests` precedent): `--debug-docked` starts the simulation docked at the
   dockable body **nearest the launch position** — a crafted system with the planet at the origin
   docks there; a crafted system with a station nearer than the planet docks at the station;
@@ -203,19 +203,19 @@ no tap on it ever logs an `order` line (checks 8, 9).
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Create `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift` (C1–C4, C9, R1,
+- [x] T011 [US1] Create `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift` (C1–C4, C9, R1,
   R7): a SwiftUI view reading only the screen model and the intent poster (no `Timer`, no clock,
   no tick counter, no direct simulation/loop/renderer reference, FR-007); the opaque full-scene
   layer content with the title from `dockedTitle(_:)`/the fallback member; no animation or
   transition anywhere (C13). The actions' buttons land with their stories (US2 T016, US3 T019);
   the accessibility mechanics land with US4 (T021)
-- [ ] T012 [US1] Host it in `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (C1, C2, R1):
+- [x] T012 [US1] Host it in `Sources/SwiftSkyPlatform/GameSurfaceView.swift` (C1, C2, R1):
   `if screenModel.isDocked { DockedScreen(model:poster:) }` as a plain conditional layer over
   the Metal view — never a modal presentation, no presentation state of its own (FR-002); the
   layer is the input isolation (C9, R8) — no filtering code; the surface's VoiceOver-hiding is
   specs/025's existing flag driven by the same model state (C3's premise, FR-003). Depends on
   T003, T004, T008, T011
-- [ ] T013 [US1] On device, both platforms, run the open-screen half of quickstart check 8 and
+- [x] T013 [US1] On device, both platforms, run the open-screen half of quickstart check 8 and
   check 9 in full, recording the evidence in `specs/027-docked-screen/quickstart.md` (check 8's
   Leave/Escape/log half lands with US2 and is run in full by T017): instrumented build with
   `--debug-docked` — the screen appears at launch naming the nearest dockable body (the planet at

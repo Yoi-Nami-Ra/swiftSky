@@ -60,12 +60,24 @@ public struct GameSurfaceView: View {
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
             .ignoresSafeArea()
 
-            // 025's verification screen is retired (027 FR-011, research R6): the real docked
-            // screen takes `--debug-docked`'s meaning, never a second screen. The host's open-state
-            // wiring stays — `MetalSurface` reads the model's `isDocked` above (the surface-hidden
-            // flag, 025 FR-014's mechanism) — and 027's US1 presents the docked screen here as a
-            // conditional opaque layer over the surface, shown and hidden only from `isDocked`
-            // (027 C1/C2). Until that layer lands, nothing is shown while docked.
+            // The docked screen over the surface (027 FR-001, FR-002, contracts C1, C2, C9,
+            // research R1): a plain conditional opaque layer — never a modal presentation, no
+            // presentation state of its own. The view exists exactly while the model's `isDocked`
+            // says so, and no other code shows, hides or dismisses it: only a published
+            // snapshot's flag closes the screen. The same body re-evaluation carries the
+            // surface's hidden flag above (025 FR-014's mechanism, consumed not rebuilt), and
+            // the layer is the input isolation (C9, R8): taps and clicks land on it and the
+            // surface's recognizers receive nothing while it exists — no filtering code. The
+            // host reads `isDocked` only, so a data publish while open re-renders nothing here
+            // (M1, M2).
+            .overlay {
+                if ready.screenModel.isDocked {
+                    DockedScreen(
+                        model: ready.screenModel,
+                        poster: { [host] event in host.post(event) }
+                    )
+                }
+            }
 
         case .failure(let error):
             RendererFailureNotice(error: error) {

@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// The docked screen (027 FR-001–FR-004, FR-007, contracts/docked-screen.md C1–C4, C9, C13–C14,
+/// research R1, R7, R8): the first management screen under 001 FR-007a — a SwiftUI view the
+/// surface host shows over the Metal surface as a plain conditional layer, never a modal
+/// presentation (FR-002, R1). The host's single conditional is the whole of the visibility rule:
+/// this view exists exactly while the model's published docked flag is true, and nothing here
+/// shows, hides or dismisses anything — only a published snapshot's flag closes the screen (C1,
+/// M1). No animation or transition exists anywhere in this view (C13): insertion without one is
+/// what makes Reduce Motion a no-op by construction, not by suppression.
+///
+/// The screen owns no state (FR-007, C14): every value it shows is a read of the model, one
+/// property per snapshot field; there is no timer, no clock, no tick counter and no direct
+/// simulation, loop or renderer reference — static by construction while its snapshot is
+/// unchanged. The strings are the catalog members `UserFacingText` defines (SKY-15, R7): this
+/// file is their only reader among views.
+///
+/// The actions land with their stories (Principle V — nothing is pre-built here): Leave with US2
+/// (T016), the Trade entry — offered only at a station — with US3 (T019), and the focus-to-title
+/// accessibility mechanics with US4 (T021). When they land they post through `poster`, the host's
+/// main-thread event path (the same queue and drain the surface's move orders ride, 025 FR-010);
+/// no action will ever close the screen itself (C7, FR-002). The opaque full-scene cover was
+/// decided by the user (2026-12-14, FR-001): the world is not visible behind it and nothing shows
+/// through. The layer is the input isolation (C9, R8): taps and clicks land on it and the
+/// surface's recognizers receive nothing while it exists — the layer's own hit-testing is the
+/// whole of the mechanism, no filtering code.
+struct DockedScreen: View {
+    /// The channel's main-thread landing (025 FR-007, 027 contracts/snapshot-and-model.md
+    /// M1–M3). The screen's only data source: read-only, `private(set)` on the model — only a
+    /// published snapshot writes it.
+    let model: ScreenModel
+
+    /// Posts the screen's intents — the host's main-thread event path, the same sink the
+    /// surface's taps use (`GameSurfaceView`'s `LoopHost.post`, 025 FR-010): one queue, applied
+    /// at a frame boundary in queue order. Carried from the start so the host's wiring does not
+    /// change when the actions land (US2's Leave, US3's Trade); until then no view reads it.
+    let poster: (SurfaceEvent) -> Void
+
+    var body: some View {
+        ZStack {
+            // The opaque cover (FR-001, decided 2026-12-14): a solid colour, full-scene including
+            // under the safe-area insets exactly like the surface beneath (001 FR-003), so the
+            // world is not visible behind it and nothing shows through. Near-black rather than
+            // black so the cover is distinguishable from the surface's own black sky in the
+            // quickstart's screenshots — the opacity's visible proof.
+            Color(white: 0.12)
+                .ignoresSafeArea()
+
+            // The title (FR-004): the only content of US1. Default text styles follow Dynamic
+            // Type (R7) — no fixed sizes to fight; the wrapping proof is a quickstart check (C11
+            // lands with US4). The layer declares the dark colour scheme for its content: the
+            // cover is a fixed dark colour whatever the system appearance, so its text must stay
+            // light whatever the appearance too — the simulator's light mode otherwise renders
+            // the default primary colour (black) unreadably on the dark cover.
+            VStack(spacing: 24) {
+                Text(Self.title(name: model.dockedBodyName))
+                    .font(.title2)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(24)
+        }
+        .colorScheme(.dark)
+    }
+
+    /// The title derivation (C4, FR-004): the localized "Docked at %@" format with the snapshot's
+    /// name — or the localized "Docked" alone when the name is empty or absent, never a blank
+    /// title. The fallback is defensive (024 validates every name non-empty at load) but it is
+    /// the contract: a nameless docked body still names where the ship is. Pure, so the
+    /// derivation is headless-testable (quickstart check 3) and this view is its only caller.
+    static func title(name: String?) -> String {
+        if let name, !name.isEmpty {
+            UserFacingText.dockedTitle(name)
+        } else {
+            UserFacingText.dockedTitleFallback
+        }
+    }
+}
