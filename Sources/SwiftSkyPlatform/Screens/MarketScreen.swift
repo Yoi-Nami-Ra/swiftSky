@@ -228,14 +228,20 @@ private struct MarketRow: View {
             // published receipt is the only thing that renders what happened (FR-015).
             HStack(spacing: 16) {
                 Stepper(value: $tons, in: 0...99) {
-                    Text(UserFacingText.marketAmount)
+                    // A stepper draws no value of its own, so the label carries it.
+                    Text(UserFacingText.marketAmount(tons))
+                        .monospacedDigit()
                 }
+                .accessibilityLabel(UserFacingText.marketAmountAccessibilityLabel(name))
+                .accessibilityValue(UserFacingText.marketAmountAccessibilityValue(tons))
                 Button(UserFacingText.marketBuy) {
                     poster(.tradeRequested(TradeRequest(direction: .buy, commodityIndex: index, tons: tons)))
                 }
+                .accessibilityLabel(UserFacingText.marketBuyAccessibilityLabel(name))
                 Button(UserFacingText.marketSell) {
                     poster(.tradeRequested(TradeRequest(direction: .sell, commodityIndex: index, tons: tons)))
                 }
+                .accessibilityLabel(UserFacingText.marketSellAccessibilityLabel(name))
             }
         }
     }

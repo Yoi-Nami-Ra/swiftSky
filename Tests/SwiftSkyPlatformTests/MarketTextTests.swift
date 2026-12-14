@@ -19,8 +19,6 @@ struct MarketTextTests {
     func fixedStringsResolve() {
         #expect(!UserFacingText.marketTitle.isEmpty)
         #expect(!UserFacingText.marketTitle.hasPrefix("market."))
-        #expect(!UserFacingText.marketAmount.isEmpty)
-        #expect(!UserFacingText.marketAmount.hasPrefix("market."))
         #expect(!UserFacingText.marketBuy.isEmpty)
         #expect(!UserFacingText.marketBuy.hasPrefix("market."))
         #expect(!UserFacingText.marketSell.isEmpty)
@@ -47,6 +45,17 @@ struct MarketTextTests {
         #expect(held.contains("3"))
         #expect(!held.contains("%"))
         #expect(!held.hasPrefix("market."))
+
+        // The stepper draws no value of its own: the label must show the chosen tons.
+        #expect(UserFacingText.marketAmount(7) == "Amount: 7 tons")
+    }
+
+    @Test("A row's controls name their commodity to assistive technology (C7)")
+    func rowControlsNameTheCommodity() {
+        #expect(UserFacingText.marketAmountAccessibilityLabel("Water") == "Water amount")
+        #expect(UserFacingText.marketAmountAccessibilityValue(7) == "7 tons")
+        #expect(UserFacingText.marketBuyAccessibilityLabel("Water") == "Buy Water")
+        #expect(UserFacingText.marketSellAccessibilityLabel("Water") == "Sell Water")
     }
 
     @Test("The two prices are told apart by wording, never by colour (FR-013, C7)")

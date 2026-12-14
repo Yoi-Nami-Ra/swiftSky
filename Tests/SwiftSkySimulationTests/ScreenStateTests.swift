@@ -83,8 +83,8 @@ struct ScreenStateTests {
     func leaveAppliedToOpenState() {
         // A loaded hold and a live order, so "touches nothing else" has something to touch.
         var ship = Ship()
-        ship.hold.add(5, of: 0)
-        ship.hold.add(2, of: 3)
+        #expect(ship.hold.add(5, of: 0) == nil)
+        #expect(ship.hold.add(2, of: 3) == nil)
         var state = SimulationState(tickCount: 40, ship: ship, screenOpen: true)
         state.setOrder(to: Vector2(x: -250, y: 180))
         let holdBefore = state.ship.hold
@@ -106,7 +106,7 @@ struct ScreenStateTests {
     @Test("A leave applied to a closed state is bit-identical, hold included (idempotence at the boundary)")
     func leaveAppliedToClosedState() {
         var ship = Ship()
-        ship.hold.add(3, of: 1)
+        #expect(ship.hold.add(3, of: 1) == nil)
         var state = SimulationState(tickCount: 9, ship: ship, screenOpen: false)
         state.setOrder(to: Vector2(x: 500, y: 500))
         let before = bits(state)

@@ -79,6 +79,11 @@ public struct GameSurfaceView: View {
                         model: ready.screenModel,
                         poster: { [host] event in host.post(event) }
                     )
+                    // Covered by the market, it stays in the hierarchy but out of reach: neither
+                    // assistive technology nor the keyboard can press Leave from behind the market
+                    // (028 contracts/market-screen.md C10).
+                    .disabled(ready.screenModel.marketOpen)
+                    .accessibilityHidden(ready.screenModel.marketOpen)
                 }
             }
             // The market screen over the docked screen (028 FR-012, contracts/market-screen.md

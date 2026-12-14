@@ -66,7 +66,9 @@ Every user-facing string is a catalog key with a `UserFacingText` member, no `de
 English only; the rendering layer holds none; rejection reasons cross as values, worded only
 here. Keys this feature adds: `market.title`, `market.credits`, `market.hold`,
 `market.buyPrice`, `market.sellPrice`, `market.tonsHeld`, `market.amount`, `market.buy`,
-`market.sell`, `market.back`, and `market.rejection.notEnoughCredits`,
+`market.sell`, `market.back`, the row controls' `market.amount.accessibilityLabel`,
+`market.amount.accessibilityValue`, `market.buy.accessibilityLabel` and
+`market.sell.accessibilityLabel`, and `market.rejection.notEnoughCredits`,
 `market.rejection.notEnoughHoldSpace`, `market.rejection.notEnoughCargoHeld`,
 `market.rejection.notDocked` (the user-reachable reasons; `negativeAmount`, `unknownCommodity`
 and `amountOverflow` cannot come from the controls and map to a generic `market.rejection.generic`

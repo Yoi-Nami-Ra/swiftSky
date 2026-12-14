@@ -93,10 +93,13 @@ struct OrderOverlayRing {
     var halfWidth: Float
 }
 
-/// Mirrors `swiftsky::OverlayBrackets` in Shaders.metal — 24 bytes.
+/// Mirrors `swiftsky::OverlayBrackets` in Shaders.metal — 24 bytes. `unused` fills the shader struct's
+/// tail padding: without it the Swift size is 20, and Metal API validation rejects binding fewer bytes
+/// than the shader's struct.
 struct OrderOverlayBrackets {
     var centre: SIMD2<Float>
     var halfExtent: Float
     var armLength: Float
     var halfWidth: Float
+    var unused: Float = 0
 }

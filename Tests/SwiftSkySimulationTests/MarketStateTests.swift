@@ -130,6 +130,23 @@ struct MarketStateTests {
         #expect(bits(state) == before)
     }
 
+    @Test("Reopening drops an earlier visit's rejection and keeps the sequence; open-while-open keeps it")
+    func reopeningDropsAStaleRejection() throws {
+        var state = try dockedState(bodyIndex: 3)
+        #expect(state.openMarket(markets: try market(), system: try launchSystem()))
+        let outcome = state.trade(.sell, commodity: 0, tons: 1, market: try market(), system: try launchSystem())
+        #expect(outcome == .rejected(.notEnoughCargoHeld))
+
+        // A second open intent while the market is up must not wipe the message being shown.
+        #expect(state.openMarket(markets: try market(), system: try launchSystem()))
+        #expect(state.tradeReceipt.rejection == .notEnoughCargoHeld)
+
+        state.closeMarket()
+        #expect(state.openMarket(markets: try market(), system: try launchSystem()))
+        #expect(state.tradeReceipt.rejection == nil)
+        #expect(state.tradeReceipt.seq == 1)
+    }
+
     // MARK: - closeMarket (trade.md C12)
 
     @Test("Close closes an open market, touching nothing else")

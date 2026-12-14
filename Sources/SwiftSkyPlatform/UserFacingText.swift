@@ -99,14 +99,36 @@ public enum UserFacingText {
         String(format: String(localized: "market.tonsHeld", bundle: .module), tons)
     }
 
-    /// The row's whole-ton amount control's label.
-    static var marketAmount: String { String(localized: "market.amount", bundle: .module) }
+    /// The row's whole-ton amount control's label, with the chosen tons.
+    static func marketAmount(_ tons: Int) -> String {
+        String(format: String(localized: "market.amount", bundle: .module), tons)
+    }
+
+    /// The amount control's accessibility label, naming the row's commodity.
+    static func marketAmountAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.amount.accessibilityLabel", bundle: .module), commodity)
+    }
+
+    /// The amount control's accessibility value: the chosen tons.
+    static func marketAmountAccessibilityValue(_ tons: Int) -> String {
+        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), tons)
+    }
 
     /// The row's Buy action — posts one `tradeRequested` buy.
     static var marketBuy: String { String(localized: "market.buy", bundle: .module) }
 
+    /// The Buy action's accessibility label, naming the row's commodity.
+    static func marketBuyAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.buy.accessibilityLabel", bundle: .module), commodity)
+    }
+
     /// The row's Sell action — posts one `tradeRequested` sell.
     static var marketSell: String { String(localized: "market.sell", bundle: .module) }
+
+    /// The Sell action's accessibility label, naming the row's commodity.
+    static func marketSellAccessibilityLabel(_ commodity: String) -> String {
+        String(format: String(localized: "market.sell.accessibilityLabel", bundle: .module), commodity)
+    }
 
     /// The market's back control — posts `closeMarketRequested`, closing to the docked screen.
     static var marketBack: String { String(localized: "market.back", bundle: .module) }

@@ -184,6 +184,9 @@ extension SimulationState {
     /// (the planet edge case included: a docked planet is not a station). The docked body's
     /// kind and id resolve through `system` exactly as `trade`'s first check resolves them.
     ///
+    /// Opening a closed market drops a rejection left from an earlier visit, so the screen never
+    /// opens on a message about a trade not made there. `seq` is kept: it stays monotonic.
+    ///
     /// - Returns: Whether the market is open at a docked station with a table.
     @discardableResult
     public mutating func openMarket(markets: StationMarketData, system: StarSystem?) -> Bool {
@@ -192,6 +195,12 @@ extension SimulationState {
               body.kind == .station,
               markets.prices(ofStation: body.id) != nil
         else { return false }
+        if !marketOpen, tradeReceipt.rejection != nil {
+            tradeReceipt = TradeReceipt(
+                seq: tradeReceipt.seq, direction: .buy, commodityIndex: 0, tons: 0,
+                accepted: false, rejection: nil
+            )
+        }
         marketOpen = true
         return true
     }

@@ -256,6 +256,16 @@ struct OrderOverlayTests {
         #expect(overlay.markerCentre == Vector2(x: 1_400, y: 400))
     }
 
+    // MARK: - Shader layouts
+
+    @Test("The inline shader arguments are as large as the shader's structs")
+    func shaderArgumentSizes() {
+        // `withUnsafeBytes(of:)` binds `size` bytes, not `stride`, so `size` is what must match.
+        #expect(MemoryLayout<OrderOverlayUniforms>.size == 32)
+        #expect(MemoryLayout<OrderOverlayRing>.size == 16)
+        #expect(MemoryLayout<OrderOverlayBrackets>.size == 24)
+    }
+
     // MARK: - Capacity (FR-013)
 
     @Test("The line has room for the ship, a full planned path and the destination")

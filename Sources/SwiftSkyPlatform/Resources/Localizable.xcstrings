@@ -194,13 +194,37 @@
       }
     },
     "market.amount" : {
-      "comment" : "Label of a market row's whole-ton amount control.",
+      "comment" : "Label of a market row's whole-ton amount control. %d is the chosen whole tons.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amount"
+            "value" : "Amount: %d tons"
+          }
+        }
+      }
+    },
+    "market.amount.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's amount control. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ amount"
+          }
+        }
+      }
+    },
+    "market.amount.accessibilityValue" : {
+      "comment" : "Accessibility value of a market row's amount control. %d is the chosen whole tons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d tons"
           }
         }
       }
@@ -225,6 +249,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buy"
+          }
+        }
+      }
+    },
+    "market.buy.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's Buy button. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy %@"
           }
         }
       }
@@ -333,6 +369,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sell"
+          }
+        }
+      }
+    },
+    "market.sell.accessibilityLabel" : {
+      "comment" : "Accessibility label of a market row's Sell button. %@ is the commodity's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sell %@"
           }
         }
       }

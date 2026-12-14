@@ -58,7 +58,7 @@ public mutating func closeMarket()                                    // closing
 
 | # | Given | Then |
 |---|-------|------|
-| C11 | the open-market intent applied while docked at a station with a loaded table | `marketOpen == true`; while docked at a planet, at a station without a table, or undocked, it changes nothing and returns false (spec FR-012, the planet edge case) |
+| C11 | the open-market intent applied while docked at a station with a loaded table | `marketOpen == true`; while docked at a planet, at a station without a table, or undocked, it changes nothing and returns false (spec FR-012, the planet edge case). Opening a closed market drops an earlier visit's rejection from the receipt and keeps its `seq` |
 | C12 | the close intent, or 026's undock transition | `marketOpen == false` — undock clears it even if the close intent never came (spec FR-012's close-on-undock) |
 | C13 | intents applied in queue order | several trades posted together apply first-posted-first, each against the state the previous left — a stale-screen double-tap cannot overdraw the wallet or overload the hold (spec FR-010, the stale-screen edge case) |
 
