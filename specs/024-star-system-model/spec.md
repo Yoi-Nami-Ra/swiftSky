@@ -305,8 +305,9 @@ frame times before and after the change, under the same build, workload and meas
   world point as centre, a positive radius, a phase in radians within one turn [0, 2π) and a positive
   period in whole ticks. The position at tick t MUST equal, in closed form, centre + radius·(cos(θ₀ +
   2π·t/T), sin(θ₀ + 2π·t/T)) with θ₀ the phase and T the period, counter-clockwise positive (004
-  FR-004) — evaluated with the tick reduced modulo the period first, an exact integer step that keeps
-  the angle within one turn and loses no precision at large ticks — a pure function of the tick count
+  FR-004) — evaluated with the tick reduced modulo the period first, an exact integer step that
+  keeps the 2π·t/T term within one turn and loses no precision at large ticks — a pure function of
+  the tick count
   with no accumulated state, so the same tick always yields the same position, and
   position(atTick: t) is bit-identical to position(atTick: t mod T). The position MUST lie within
   1e-9 world units of the exact real-number closed form while the position is within 10⁶ world units

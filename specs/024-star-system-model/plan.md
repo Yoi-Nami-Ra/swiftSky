@@ -191,8 +191,10 @@ frame's `DrawnBodies`), 023's precedent for its step 4c; no other spec's contrac
 sibling contracts named at the boundaries: 026's dock order extends this loader's validator and
 calls `position(atTick:)` (`specs/026-dock-order/spec.md:68-70, 134`); 027 reads the body names
 (`specs/027-docked-screen/spec.md:39, 307`); 028 keys market prices by the station id
-(`specs/028-station-market/spec.md:64-65`); 025's snapshot is untouched — the system is not
-simulation state, so nothing new publishes.
+(`specs/028-station-market/spec.md:64-65`) and will add a second station to the launch system as
+data — a pure data edit FR-006's no-code rule carries, with "exactly one" binding only the star
+(FR-002); 025's snapshot is untouched — the system is not simulation state, so nothing new
+publishes.
 
 **Structure Decision**: the existing flat one-file-per-concept layout is kept. The model lives in
 the logic layer split in two — the hot, `Foundation`-free file and the launch-time loader — beside

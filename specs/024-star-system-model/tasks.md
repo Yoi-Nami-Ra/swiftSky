@@ -239,9 +239,12 @@ is rejected whole with its own error, and no partial list ever escapes (FR-005�
   bundled data (R11, check 3, FR-006): `StarSystemList.load()` decodes the shipped file — one
   system `haven`, four bodies in data order, `Ember` the star (600) fixed at (0, 0), `Thistle`
   (200) and `Marrow` (150) orbiting, `Cradle` the station (60) fixed at (400, 0), kinds, sizes and
-  orbits exactly as shipped (data-model.md's table); `load(from:)` throws `fileMissing` for a
-  bundle without the file (the `CommodityList.load(from:)` test path, `Commodity.swift:92-97`);
-  the list is immutable after load (a `let`, no mutating member exists — structural)
+  orbits exactly as shipped (data-model.md's table); ten identical loads compare equal (US2's
+  determinism bullet — a pure decode, byte-identical every time); `DrawnBodies.empty` has count 0
+  and equals another empty (the value a failed launch hands the renderer, FR-008's no-bodies
+  path); `load(from:)` throws `fileMissing` for a bundle without the file (the
+  `CommodityList.load(from:)` test path, `Commodity.swift:92-97`); the list is immutable after load
+  (a `let`, no mutating member exists — structural)
 - [ ] T019 [US2] Extend `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part two — every
   validation rule (R11, check 4, FR-007, C11–C15): for each `StarSystemListError` case, craft the
   input that must produce it — malformed JSON; a body with both or neither of `fixed` / `orbit`;
@@ -300,10 +303,13 @@ measurement on both platforms, on `main` and on this branch.
   `StarSystemList.swift`, `Sources/SwiftSkyPlatform/FrameLoop.swift` and
   `Sources/SwiftSkyRendering/Renderer.swift` — the model is structs of `Double`s and small enums;
   `DrawnBodies` is `InlineArray<16, _>` with the hand-written `Equatable`; the loop stores
-  `launchSystem` once and builds `DrawnBodies` in step 4d inside the counted stretch; the bodies'
-  textures, pipeline and placement are created at setup and the per-frame cost is placement
-  arithmetic and encoder calls — no new pipeline state or shader function exists anywhere
-  (FR-017, C29). Can run after T013
+  `launchSystem` once and builds `DrawnBodies` in step 4d inside the counted stretch, and a
+  `nil` launch system (the load-failed launch, FR-008) yields the empty value that encodes
+  nothing; the body images load once at setup and a load or creation failure maps to
+  `RendererError.bodyImageUnavailable` (FR-012, C28 — read, not run: a missing bundled image is a
+  packaging bug); the bodies' textures, pipeline and placement are created at setup and the
+  per-frame cost is placement arithmetic and encoder calls — no new pipeline state or shader
+  function exists anywhere (FR-017, C29). Can run after T013
 - [ ] T023 [US4] Run 011's check 25 by "the method" in
   `specs/011-draw-allocation-counter/quickstart.md` (quickstart check 17, R12): 60-second runs with
   orders, bodies on and `--no-bodies`, on macOS and in the iOS simulator, on a `main` checkout for
@@ -413,8 +419,11 @@ Any time:    T024 (001 contract) | T025 (CLAUDE.md)
 - SKY-49 lands first in its bundle: nothing here waits on a sibling, and the boundaries the
   siblings own are reserved — 026's `dockingRadius` validation joins `StarSystemList`'s validator
   in its own feature (do not add it here); 027 reads the bodies' `name` (validated non-empty,
-  C13); 028 keys market prices by the station `id` (unique across the file, C13); 025's snapshot
-  gains nothing because the system is not simulation state (plan, Project Structure). If a
-  sibling's landed code ever disagrees with these contracts, reconcile against
-  contracts/star-system.md and contracts/body-drawing.md — they are the settled boundary.
+  C13); 028 keys market prices by the station `id` (unique across the file, C13) **and adds a
+  second station to the launch system as data** — a pure data edit FR-006's no-code rule already
+  carries, with "exactly one" binding only the star (FR-002), so this feature's four-body demo
+  data is this feature's content, not a permanent shape; 025's snapshot gains nothing because the
+  system is not simulation state (plan, Project Structure). If a sibling's landed code ever
+  disagrees with these contracts, reconcile against contracts/star-system.md and
+  contracts/body-drawing.md — they are the settled boundary.
 - Commit after each phase; stop at any checkpoint to validate a story independently.

@@ -65,7 +65,7 @@ the iOS simulator, launch via Xcode's scheme arguments or `xcrun simctl launch <
 
 | # | Check | Expected | Covers |
 |---|-------|----------|--------|
-| 11a | Read `StarSystem.swift`, `StarSystemList.swift`, `FrameLoop.swift`, `Renderer.swift` | The model is structs of `Double`s and small enums; `DrawnBodies` is `InlineArray<16, _>` with a hand-written `Equatable`; the loop stores `launchSystem` once and builds `DrawnBodies` in step 4d; no new pipeline state or shader function exists — bodies reuse the ship's | FR-001, FR-009, FR-017, US4-2 |
+| 11a | Read `StarSystem.swift`, `StarSystemList.swift`, `FrameLoop.swift`, `Renderer.swift` | The model is structs of `Double`s and small enums; `DrawnBodies` is `InlineArray<16, _>` with a hand-written `Equatable`; the loop stores `launchSystem` once and builds `DrawnBodies` in step 4d — a `nil` launch system (the load-failed launch) yields the empty value and nothing draws (FR-008); the body images load once at setup and a failure maps to `RendererError.bodyImageUnavailable` (FR-012); no new pipeline state or shader function exists — bodies reuse the ship's | FR-001, FR-008, FR-009, FR-012, FR-017, US4-2 |
 | 11b | `grep -n "no-bodies\|DebugBodiesOption\|drawsBodies\|bodySprites" Sources/` | Every hit is inside `#if SWIFTSKY_INSTRUMENTATION` — in plain Release the flag, the parsing and the string do not exist | FR-016, 007 FR-015 |
 | 11c | `cmp` the three shipped sprites against `design/sprites/` (or read `verify.sh`'s stages) | Byte-identical; `.copy`, never `.process` | FR-011 |
 
