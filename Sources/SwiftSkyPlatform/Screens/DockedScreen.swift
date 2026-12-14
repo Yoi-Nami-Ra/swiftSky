@@ -16,8 +16,8 @@ import SwiftUI
 /// file is their only reader among views.
 ///
 /// The actions land with their stories (Principle V — nothing is pre-built here): Leave with US2
-/// (T016), the Trade entry — offered only at a station — with US3 (T019), and the focus-to-title
-/// accessibility mechanics with US4 (T021). When they land they post through `poster`, the host's
+/// (T016, landed), the Trade entry — offered only at a station — with US3 (T019), and the
+/// focus-to-title accessibility mechanics with US4 (T021). They post through `poster`, the host's
 /// main-thread event path (the same queue and drain the surface's move orders ride, 025 FR-010);
 /// no action will ever close the screen itself (C7, FR-002). The opaque full-scene cover was
 /// decided by the user (2026-12-14, FR-001): the world is not visible behind it and nothing shows
@@ -33,7 +33,8 @@ struct DockedScreen: View {
     /// Posts the screen's intents — the host's main-thread event path, the same sink the
     /// surface's taps use (`GameSurfaceView`'s `LoopHost.post`, 025 FR-010): one queue, applied
     /// at a frame boundary in queue order. Carried from the start so the host's wiring does not
-    /// change when the actions land (US2's Leave, US3's Trade); until then no view reads it.
+    /// change when the actions land (US2's Leave reads it; US3's Trade joins it); no action
+    /// closes the screen through it — only a published snapshot does.
     let poster: (SurfaceEvent) -> Void
 
     var body: some View {
@@ -46,16 +47,32 @@ struct DockedScreen: View {
             Color(white: 0.12)
                 .ignoresSafeArea()
 
-            // The title (FR-004): the only content of US1. Default text styles follow Dynamic
-            // Type (R7) — no fixed sizes to fight; the wrapping proof is a quickstart check (C11
-            // lands with US4). The layer declares the dark colour scheme for its content: the
-            // cover is a fixed dark colour whatever the system appearance, so its text must stay
-            // light whatever the appearance too — the simulator's light mode otherwise renders
-            // the default primary colour (black) unreadably on the dark cover.
+            // The title (FR-004) and the Leave action (FR-005, contracts C7, C8, C10, L1). Default
+            // text styles follow Dynamic Type (R7) — no fixed sizes to fight; the wrapping proof is
+            // a quickstart check (C11 lands with US4). The layer declares the dark colour scheme
+            // for its content: the cover is a fixed dark colour whatever the system appearance, so
+            // its text must stay light whatever the appearance too — the simulator's light mode
+            // otherwise renders the default primary colour (black) unreadably on the dark cover.
             VStack(spacing: 24) {
                 Text(Self.title(name: model.dockedBodyName))
                     .font(.title2)
                     .multilineTextAlignment(.center)
+
+                // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
+                // the poster, the host's main-thread event path, and does **nothing else**: no
+                // optimistic hide, no local state (C7) — the screen closes only when a published
+                // snapshot says undocked, the drain's apply being the composed undock (027 FR-005).
+                // The button never disables itself on a local guess: a repeated or racing press
+                // posts again and the drain's second apply is 026 FR-009's not-docked no-op (C8) —
+                // one undock per docking, decided by the state. On macOS, Escape activates Leave
+                // as the button's keyboard shortcut — the platform's expected dismissal key — and
+                // the screen has no other shortcut (C10). The Trade entry (C5, C6) lands with US3.
+                Button(UserFacingText.dockedLeave) {
+                    poster(.screenLeaveRequested)
+                }
+                #if os(macOS)
+                    .keyboardShortcut(.escape, modifiers: [])
+                #endif
             }
             .padding(24)
         }

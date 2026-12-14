@@ -47,9 +47,11 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// the intent has data to deliver, and leave has none.
     ///
     /// Posted from the main thread through this one queue and applied at a frame boundary, in queue
-    /// order with every other event (C22, C23); the drain answers it with `SimulationState.closeScreen()`,
-    /// so the screen closes only when the state — and then the published snapshot — says so (C24).
-    /// Later tickets' intents (`undock`, trade) arrive as further cases the same way.
+    /// order with every other event (C22, C23); since 027 the drain answers it with the composed
+    /// transition — the same `SimulationState.undock()` a new order triggers (026 FR-004/FR-009,
+    /// 027 FR-005, contracts L2) — so the screen closes only when the state — and then the
+    /// published snapshot — says undocked (C24). Later tickets' intents (trade) arrive as further
+    /// cases the same way.
     case screenLeaveRequested
 
     /// The player asked to open the market while docked at a station (027 FR-006, contracts T1–T4,

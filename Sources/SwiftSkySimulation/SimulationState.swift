@@ -13,8 +13,9 @@
 ///
 /// `screenOpen` (025) and `docked` (026) are two distinct facts that live beside each other by
 /// design (026 contract C19): docking adds the gameplay fact and changes nothing in 025's code, and
-/// 027's docked screen later unifies them at its Leave intent — `undock()` is the operation it maps
-/// to, `docked` the open fact it reads.
+/// 027's docked screen unifies them at its Leave intent — the drain applies `undock()`, the
+/// operation both facts' clearing maps to, and `docked` is the open fact the channel publishes and
+/// the screen reads (027 FR-005, research R5).
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
@@ -35,10 +36,12 @@ public struct SimulationState: Sendable, Equatable {
 
     /// Whether a management screen is open — "docked or not" (025 FR-008). The screen state is a
     /// logic-layer fact: opened only as an initial condition (`init(tickCount:ship:screenOpen:)`,
-    /// 025 C20) or a later logic-layer decision (026's docking), closed only by an applied leave
-    /// intent (`closeScreen()`). Never held in a frame-loop variable, a SwiftUI property or any
-    /// second copy; the renderer never sees it, and the platform layer's only source is the
-    /// published snapshot (025 C17).
+    /// 025 C20), closed only by `closeScreen()`. Since 027's composed Leave the screen state the
+    /// product reads *is* the docked state (026 Key Entities): the channel publishes `docked != nil`
+    /// and the drain's leave applies `undock()`, so this field has no product reader — kept with its
+    /// own transitions and the tests that pin them (025's recorded guarantee, 027 plan: reader-less).
+    /// Never held in a frame-loop variable, a SwiftUI property or any second copy; the renderer never
+    /// sees it, and the platform layer's only source is the published snapshot (025 C17).
     public var screenOpen: Bool
 
     /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
@@ -125,7 +128,9 @@ public struct SimulationState: Sendable, Equatable {
     /// the centre (`Docking.undockPlacement` — the ship's heading gives the ray when the positions
     /// coincide), with velocity and rate of turn exactly zero, the heading unchanged, the docked
     /// state cleared and **no order created**. A no-op when not docked. Called by both order
-    /// entries (FR-004 holds by construction) and, later, by 027's Leave intent (C19).
+    /// entries (FR-004 holds by construction) and by 027's Leave intent: the frame loop's
+    /// `screenLeaveRequested` drain applies it as the composed transition (027 FR-005, contracts
+    /// intents-and-verification.md L2, C19).
     public mutating func undock() {
         guard let target = docked else { return }
         ship.position = Docking.undockPlacement(ship: ship, target: target)
@@ -150,10 +155,12 @@ public struct SimulationState: Sendable, Equatable {
     }
 
     /// Closes the screen: open → closed, closed → no change (idempotent, 025 FR-009, contract C18).
-    /// The state effect of the applied leave intent, living here where the state it changes lives —
+    /// The state effect of 025's leave intent, living here where the state it changes lives —
     /// `setOrder(to:)`'s precedent. It touches nothing else: not the ship, its order, its autopilot,
-    /// its hold — the flying game is untouched. Called only by the frame loop's event drain, from the
-    /// `screenLeaveRequested` case (025 C23).
+    /// its hold — the flying game is untouched. Since 027's composed Leave (T015) the frame loop's
+    /// `screenLeaveRequested` drain applies `undock()` instead — the screen state the publish
+    /// carries is the docked state — so this has no product caller; it remains 025's own transition,
+    /// pinned by its tests (ScreenStateTests).
     public mutating func closeScreen() {
         screenOpen = false
     }

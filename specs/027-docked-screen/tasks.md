@@ -240,7 +240,7 @@ Leave (and Escape on macOS) closes the screen with the ship outside the zone at 
 
 ### Tests for User Story 2
 
-- [ ] T014 [P] [US2] Create `Tests/SwiftSkySimulationTests/LeaveUndockTransitionTests.swift`,
+- [x] T014 [P] [US2] Create `Tests/SwiftSkySimulationTests/LeaveUndockTransitionTests.swift`,
   beside specs/026's undock tests (check 4, L2, L3, R5): given the ship docked at a body (docking radius
   r, docked at position p, including the docked-at-centre case), applying `leave` yields
   **specs/026 FR-009's postconditions** — placed on the ray from the body's centre through p at
@@ -251,18 +251,18 @@ Leave (and Escape on macOS) closes the screen with the ship outside the zone at 
 
 ### Implementation for User Story 2
 
-- [ ] T015 [US2] Wire the composed transition in the logic layer (leave-apply site from T002,
+- [x] T015 [US2] Wire the composed transition in the logic layer (leave-apply site from T002,
   R5, plan Complexity Tracking row 4): applying `leave` calls the same undock operation a new
   order triggers (specs/026 FR-004/FR-009), replacing the bare screen-state close specs/025
   shipped when no docking existed; the docked state *is* the screen state (specs/026 Key
   Entities), so one transition clears both; the applied-intent log line still writes (L5). Update
   specs/025's leave tests if they pinned the bare close (their state postconditions now include
   the placement — the reconciliation plan.md Complexity row 4 records). Depends on T014
-- [ ] T016 [US2] The Leave action in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
+- [x] T016 [US2] The Leave action in `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
   (C7, C8, C10, L1): a button labelled with the `docked.leave` member that posts `leave` through
   the poster and does **nothing else** — no optimistic hide, no local state; on macOS it carries
   the Escape keyboard shortcut (C10, R7). Depends on T011, T015
-- [ ] T017 [US2] On device, both platforms, run quickstart check 8 fully and record the
+- [x] T017 [US2] On device, both platforms, run quickstart check 8 fully and record the
   evidence: with `--debug-docked`, Leave closes the screen when the publish arrives and the ship
   sits just outside the docking radius at rest (SC-001); pressing Leave twice posts twice and
   the second applies as 026's no-op (L3); Escape closes it via Leave on macOS; the log shows

@@ -142,13 +142,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         return lines
     }()
 
-    /// Whether a step-1 drain applied a screen leave that closed the screen (025 FR-010, contract C25,
-    /// research R8): noted in the drain, written by `writePendingLogLines()` after the counted stretch,
-    /// like the order lines — writing a log line allocates, and inside the stretch it was counted
-    /// against the frame (011 FR-006). A plain flag rather than an `OrderLogLine`-sized struct because
-    /// the line carries no data. Set only when the leave actually closed the screen: one applied to an
-    /// already-closed state changes nothing and logs nothing (FR-009, quickstart check 7's second
-    /// half). A plain `Bool`, so holding it allocates nothing.
+    /// Whether a step-1 drain applied a screen leave that undocked (025 FR-010's line, 027 contracts
+    /// intents-and-verification.md L5): noted in the drain, written by `writePendingLogLines()` after
+    /// the counted stretch, like the order lines — writing a log line allocates, and inside the
+    /// stretch it was counted against the frame (011 FR-006). A plain flag rather than an
+    /// `OrderLogLine`-sized struct because the line carries no data. Set only when the leave actually
+    /// undocked — the composed transition (027 L2): one applied while not docked is 026 FR-009's
+    /// no-op and logs nothing (L3). A plain `Bool`, so holding it allocates nothing.
     private var pendingScreenLeave = false
 
     /// Whether a step-1 drain applied an open-market request (027 FR-006, contract T2): noted in
@@ -413,17 +413,23 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 _ = request.apply(to: &state, camera: lastDrawnCamera, system: launchSystem)
                 #endif
             case .screenLeaveRequested:
-                // The leave intent's state effect, a logic-layer transition applied at the boundary
-                // (025 FR-009, contract C23). The frame that applies it publishes the closed state
-                // through the publish check below (contract C24) — the round trip closes the screen,
-                // never the button.
+                // The leave intent's state effect, a logic-layer transition applied at the boundary:
+                // the composed transition (027 FR-005, contracts/intents-and-verification.md L2,
+                // research R5) — the same undock operation a new order triggers while docked
+                // (026 FR-004/FR-009), replacing the bare screen-state close 025 shipped when no
+                // docking existed. The docked state *is* the screen state (026 Key Entities), so the
+                // one transition clears both: the ship is placed on the docked ray at radius + 1,
+                // at exact rest, heading unchanged, no order created — pinned headlessly beside
+                // 026's undock tests (LeaveUndockTransitionTests, quickstart check 4). The frame
+                // that applies it publishes the cleared state through the publish check below —
+                // the round trip closes the screen, never the button (FR-002, FR-005).
                 #if SWIFTSKY_INSTRUMENTATION
-                // Noted for the log line, written after the counted stretch (contract C25, R8). Only a
-                // leave that actually closed the screen notes one: a leave applied to an already-closed
-                // state changes nothing and logs nothing (FR-009, quickstart check 7).
-                if state.screenOpen { pendingScreenLeave = true }
+                // Noted for the log line, written after the counted stretch (L5). Only a leave that
+                // actually undocked notes one: a leave applied while not docked — a racing or
+                // repeated press — is 026 FR-009's not-docked no-op and logs nothing (L3).
+                if state.docked != nil { pendingScreenLeave = true }
                 #endif
-                state.closeScreen()
+                state.undock()
             case .openMarketRequested:
                 // The market intent's interim apply (027 FR-006, contract T2): a **logged no-op** —
                 // the state is bit-for-bit unchanged, and the drain's only effect is the applied-intent

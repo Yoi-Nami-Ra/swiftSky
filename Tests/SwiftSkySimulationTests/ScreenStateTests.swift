@@ -68,12 +68,16 @@ struct ScreenStateTests {
         #expect(bits(state) == before)
     }
 
-    // MARK: - The leave-application boundaries (C23, check 4)
+    // MARK: - closeScreen()'s own boundaries (C18, FR-009)
     //
-    // These pin the state-level boundary the frame loop's `screenLeaveRequested` case relies on: the
-    // drain calls `closeScreen()` and nothing else (C23), so these transitions are exactly what an
-    // applied leave does to the state. The hold is compared directly — `bits(_ ship:)` predates the
-    // hold field (022) — and `CargoHold`'s `==` compares capacity, count and every slot.
+    // These pin the state-level transition `closeScreen()` itself, 025's bare screen-state close —
+    // still the field's own idempotent rule, whatever calls it. Since 027's composed Leave (T015,
+    // plan Complexity Tracking row 4) the frame loop's `screenLeaveRequested` drain no longer calls
+    // it: the drain applies `undock()` — the composed leave→undock transition, whose state
+    // postconditions (the placement beside the close) are pinned by LeaveUndockTransitionTests
+    // beside 026's undock tests. What an applied leave does to the state is that suite's subject;
+    // this one remains closeScreen()'s own guarantee. The hold is compared directly — `bits(_ ship:)`
+    // predates the hold field (022) — and `CargoHold`'s `==` compares capacity, count and every slot.
 
     @Test("A leave applied to an open state changes only the screen bit; ship, order, autopilot and hold are untouched")
     func leaveAppliedToOpenState() {

@@ -87,11 +87,12 @@ Record results below as checks are run.
 
 | # | Result | Notes |
 |---|--------|-------|
-| 1 | PASS at the phase-3 gate (T013, 2026-12-14) — full-suite re-run pending for the final record (T028) | `./Scripts/verify.sh` after T009–T013: **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary `swift build`, the headless `swift test` with its metal-device guard — 215 + 159 + 133 tests across the three targets, including the new `DockedScreen` and `DebugDockedOption` suites — both app targets, the instrumented/plain Release split), **zero `warning:` lines**. Raw run log: `/tmp/sky51-p3/verify.log` |
+| 1 | PASS at the phase-3 gate (T013, 2026-12-14) and re-run **PASS at the phase-4 gate** (after T014–T016, 2026-12-14) — full-suite re-run pending for the final record (T028) | `./Scripts/verify.sh` after T009–T013: **VERIFICATION PASSED**, every stage green (design-file identity checks, layer-boundary `swift build`, the headless `swift test` with its metal-device guard — 215 + 159 + 133 tests across the three targets, including the new `DockedScreen` and `DebugDockedOption` suites — both app targets, the instrumented/plain Release split), **zero `warning:` lines**. Re-run after phase 4's code (the composed leave→undock, the Leave button): **VERIFICATION PASSED** again, every stage green, zero `warning:` lines; the headless suite now **221 + 159 + 133** tests (the simulation target +6: T014's `LeaveUndockTransitionTests`). Raw run logs: `/tmp/sky51-p3/verify.log`, the phase-4 gate's console |
 | 2 | *pending* | |
-| 3, 6 | PASS (T009, T010 — 2026-12-14) | The derivation suite (`DockedScreenTests`: visible ⇔ the latest snapshot's flag, title "Docked at %@" / "Docked" fallback for the empty and absent name, per-field application) and the argument suite (`DebugDockedOptionTests`: parsing, exact strings, the origin launch position, planet-at-origin and nearer-station crafted systems, no-dockable-body degradation) pass headless — 10 tests in `swift test --build-system swiftbuild`; the whole suite green (see the note below). Checks 4–5 are US2's/US3's suites — *pending* |
+| 3, 6 | PASS (T009, T010 — 2026-12-14) | The derivation suite (`DockedScreenTests`: visible ⇔ the latest snapshot's flag, title "Docked at %@" / "Docked" fallback for the empty and absent name, per-field application) and the argument suite (`DebugDockedOptionTests`: parsing, exact strings, the origin launch position, planet-at-origin and nearer-station crafted systems, no-dockable-body degradation) pass headless — 10 tests in `swift test --build-system swiftbuild`; the whole suite green (see the note below). Check 5 is US3's suite — *pending* |
+| 4 | PASS (T014 — 2026-12-14) | The composed transition suite (`LeaveUndockTransitionTests`, beside 026's undock tests): the ray placement at exactly radius + 1 (four axial cases, bit-exact), the off-axis 3-4-5 case at the rule's own error bound, the docked-at-centre degenerate heading ray (both headings), the not-docked no-op bit-for-bit (three unlike states), the double press (first applies, second bit-identical inert) and the closed-screen state (`docked == nil` — what the publish reads) — 6 tests, green in the phase-4 gate's `swift test` run |
 | 7a–7d | *pending* | |
-| 8 | PASS on the open half (T013, 2026-12-14) — the Leave/Escape/log half lands with US2 (T017) | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh macos`), `open -n … --args --debug-docked`: the screen appears at launch naming the nearest dockable body — **Cradle**, the station at (400, 0), the shipped system's only dockable body (see caveat 1) — as an opaque full-scene cover (pixel analysis: 99 % cover, the world's sprites not visible behind, `ch8-macos-final-open.png`); the AX tree holds `AXStaticText "Docked at Cradle"` with the surface `AXImage "swiftSky game surface" AXHidden=true`; four synthetic `CGEvent` clicks on the open screen (background, upper area, the title itself, near the window edge) produce **zero** `order` lines and no `eventallocs` movement in any of the run's 11 frame summaries — the isolation holds (C9), the screen still open after; the same two click points on a plain launch the same session order twice (`order view=(310.000000, 231.000000) …`, `order view=(710.000000, 131.000000) …`) — the harness is proven to reach the game when the screen is not there; quit + relaunch without the argument: `AXImage "swiftSky game surface" AXHidden=false` — the 001 FR-009 label is back. Raw logs and captures: `/tmp/sky51-p3/mac-final-*.log`, `ch8-macos-final-*.txt/png` |
+| 8 | PASS (T017, 2026-12-14 — check 8 in full, both halves; the open half's evidence below stands) | macOS 27.2.1, Apple silicon, instrumented Release (`./Scripts/build-instrumented.sh both`, rebuilt after phase 4's code), `open -n … --args --debug-docked`, 1139×703-pt window at 2×: the screen appears at launch naming **Cradle** with an `AXButton "Leave"` in the tree; **two tight synthetic clicks** (~11 ms apart) on Leave produce **exactly one** `screen leave applied` line and **zero** `order` lines — the second press applied as 026's not-docked no-op (C8, L3) — and the screen closes with the surface `AXHidden=false`; a probe click then reaches the game (input returned) and hits Cradle's zone from the undock placement → a real re-dock: `order view=(769.5, 351.5) world=(400.000000, 0.000000) dock=3`, `arrived world=(399.935330, 0.000240) ticks=1468`, **`docked body=Cradle ticks=1483`** (026 FR-013's line) — and the screen re-opens by itself through the publish; one **Escape** key press (CGEvent, virtual key 53) then closes it via Leave — a second `screen leave applied` line; the undock placement measured through the camera's hard lock (023): a probe click at view centre+(0, −200) logs `world=(500.999955, 199.904284)` → the ship sat at **(500.99996, −0.0957)**, distance to Cradle's centre (400, 0) = **101.0000007 = radius + 1** exactly — the degenerate heading ray, the real dock having left the ship ≈0.065 from the centre (FR-009's own boundary, exercised on device). iOS (iPhone 18 Pro simulator ACE9EC4D, iOS 27.3, taps through the Device Hub window by synthetic `CGEvent`, mapping re-derived and probe-verified: view = (1.20333·(sy−216.156), −1.20333·(sx−1151.013))): the docked launch shows the cover (framebuffer 98 % mid, title cluster 8977 bright px, the Leave button located by pixel analysis at view (436.9, 220.4)); the Leave tap logs **one** `screen leave applied` (18:47:41.391) with no `order` line, the screen's elements disappear from the AX bridge and the framebuffer is the sky again (58 % dark / 34 % bright), the surface's 001 FR-009 `AXImage` present; the placement probe tap at view centre−(150.33, 0) logs `world=(148.666667, 0.000000)` → the ship sat at **(299.000, 0.000) exactly** — the ray from Cradle's centre through the launch docked position (0, 0), at radius + 1, world y exactly zero, heading unchanged. Raw logs and captures: `/tmp/sky51-p4/mac-ch8-full.log`, `mac-open/closed/reopened/escape-closed.png`, `*-ax.txt`, `ios-ch8-full.log`, `ios-open/closed.png`, `ios-*-ax.txt`; the honest caveats below |
 | 9 | PASS (T013, 2026-12-14) | iPhone 18 Pro simulator (ACE9EC4D, iOS 27.3), instrumented Release (`simctl install`/`launch` with `--debug-docked`), taps through the Device Hub window by synthetic `CGEvent` — the mapping re-derived this session with two probe taps on a plain launch and verified exactly (view = (1.2048·(screen.y−216.3), −1.2048·(screen.x−1150.7)): probe (900, 500) → `view=(341.666667, 302.000000)`, probe (1000, 400) → `view=(221.333333, 181.666667)`); the plain-launch control produced 3 order lines, then the docked launch: three taps on the open screen produce **no** `order` line and no non-launch `eventallocs` — the opaque layer is the isolation; the framebuffer captures show the cover (99 % cover-gray, title bright pixels — readable) and the AX bridge lists `AXStaticText "Docked at Cradle"`; quit + relaunch plain: the bridge lists `AXImage "swiftSky game surface" AXHidden=false` — the FR-009 label is back (Leave does not exist yet — quit and relaunch close, per T013's text). Caveats 2–4 below. Raw: `/tmp/sky51-p3/ios-docked2.log`, `ios-docked2-*.png`, `ch9-ios-*-ax.txt` |
 | 10–11 | *pending* | |
 | 12–15 | *pending* | |
@@ -133,6 +134,74 @@ log, same machine and build mode the after-run (T024) must repeat):
   (2.763 ms macOS, 4.640 ms iOS) are host-load blips, not app work — both platforms' steady state
   sits at SKY-91's 0.0 ms static-screen figure, which is the budget the docked-screen after-runs
   (T024, conditions (b)/(c)) must match, not exceed.
+
+### Phase 4 device run (T017 — check 8 in full), 2026-12-14, 18:43–18:48 CET
+
+Machine, build and method as the phase-3 run above (Principle III): Apple-silicon Mac, macOS 27.2.1,
+instrumented Release rebuilt from this branch after phase 4's code (`./Scripts/build-instrumented.sh
+both`), both apps clean; iPhone 18 Pro simulator ACE9EC4D, iOS 27.3. Every input was the OS's real
+event path — synthetic `CGEvent` clicks and (macOS) one Escape key press (virtual key 53) on the app
+window, taps through the Device Hub window on iOS (mapping re-derived this session from probe taps
+and verified exactly: view = (1.20333·(sy−216.156), −1.20333·(sx−1151.013)); the first probe tap was
+consumed by window activation, an inactive window's first click — the mapping solved from the two
+that reached the app agrees with p3's to 0.25 pt). The Leave button on iOS was located by pixel
+analysis of the simulator framebuffer (2622×1206 at 3×: the button cluster at view (436.9, 220.4)),
+not from the bridge's frames — see the standing caveat below. Headless half: the phase-4 gate's
+`swift test --build-system swiftbuild` run — 221 + 159 + 133 tests across the three targets, all
+green, including the new `LeaveUndockTransitionTests` suite; `./Scripts/verify.sh` **VERIFICATION
+PASSED** after T014–T016 (zero `warning:` lines beyond the build system's known one, which
+`verify.sh` itself excludes).
+
+**What ran, in order (macOS)**: docked launch (AX dump open, capture) → two tight clicks on Leave
+(~11 ms apart — both inside one publish round trip) → exactly one `screen leave applied`, zero
+`order` lines, the screen closed and the surface `AXHidden=false` (capture) → a probe click at view
+centre+(200, 0) (input returned; the tap landed inside Cradle's zone from the undock placement,
+so it became the real re-dock leg) → `order … world=(400.000000, 0.000000) dock=3`, `arrived`,
+`docked body=Cradle` — the screen re-opened by itself through the publish (AX dump, capture) →
+one Escape press → closed, the second `screen leave applied` → the placement probe at view
+centre+(0, −200): `world=(500.999955, 199.904284)` → ship at (500.99996, −0.0957), 101.0000007
+from Cradle's centre. **(iOS)**: docked launch (framebuffer cover, button located) → the Leave tap
+→ one `screen leave applied`, no `order` line, the elements gone from the bridge, the framebuffer
+the sky again with the surface `AXImage` present → the placement probe at view centre−(150.33, 0):
+`world=(148.666667, 0.000000)` → ship at (299.000, 0.000) exactly.
+
+**The undock placement, on both platforms, through the camera's hard lock (023: the camera centre
+is the ship's drawn position, 1 world unit = 1 point, no smoothing)**: a click at a known view
+offset from the view centre logs the world point under it, and at rest that world point is
+ship + offset — so the logged `world=` of a probe order measures the ship's position exactly.
+Both measurements land on FR-009's rule: iOS (299, 0) is the ray from (400, 0) through the launch
+docked position (0, 0) at radius + 1, world y exactly zero; macOS (500.99996, −0.0957) is 101.0000007
+from the centre — the **degenerate heading ray**, because the real dock had left the ship ≈0.065
+from Cradle's centre and the arrival heading was +x. The two device legs between them exercise
+both of FR-009's placement rules; the bit-exact postconditions (velocity and rate of turn exactly
+zero, heading unchanged, no order created, the double press bit-identical) are pinned headlessly
+by T014's suite — no log line prints the velocity figure itself.
+
+**Caveats (honest):**
+
+1. The launch docking logs no `docked` line by design (T007: it was not a dock order, 026
+   FR-013), so this run's FR-013 `docked` line comes from the real re-dock leg — exactly as the
+   check's wording allows ("the `docked` (026 FR-013) and applied-intent lines appear in the log").
+2. The macOS log evidence was read from the **persisted unified log** (`log show` with the
+   session's time range), not a live stream: the live `log stream` died mid-session (p3's
+   caveat 7 repeating — backgrounded streams do not survive); the persisted log is the same data,
+   read after the fact, and every line cited above is in `/tmp/sky51-p4/mac-ch8-full.log`.
+3. The double press and the Escape paths were run on **macOS only** (Escape is macOS's alone,
+   C10; iOS has no dismissal key), and the double press is additionally pinned headlessly
+   (T014's second-apply case, bit-for-bit). The iOS leg proves the Leave tap, the applied line,
+   the closure through the publish and the placement.
+4. The iOS AX bridge still does not surface UIKit's `accessibilityElementsHidden` and its
+   element **frames are not in screen space** (p3's standing caveat 2, extended: the bridged
+   button frame maps outside the app's view) — the closure evidence is the screen's elements
+   disappearing from the bridge plus the framebuffer returning to the sky, and the button was
+   located by pixel analysis instead.
+5. The placement measurements rest on the ship being at rest with the camera hard-locked when
+   the probe click lands (left ~2 s after each leave) and on the click's ±0.5-pt precision; the
+   measured distances match radius + 1 to 7 × 10⁻⁷ (macOS) and exactly at the view's ⅓-pt
+   rounding (iOS) — the residual sub-0.1-unit offsets are the drawn-pose blend and click
+   precision, not the placement.
+6. The clicks were given with the app window active (009 FR-003's `acceptsFirstMouse` is false by
+   design; the first Device Hub probe tap was consumed by activation — noted above).
 
 ### Phase 3 device run (T013 — checks 8 open half and 9), 2026-12-14, 18:31–18:36 CET
 
