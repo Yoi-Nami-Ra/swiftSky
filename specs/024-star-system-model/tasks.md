@@ -235,7 +235,7 @@ is rejected whole with its own error, and no partial list ever escapes (FR-005�
 
 ### Tests for User Story 2
 
-- [ ] T018 [US2] Create `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part one — the
+- [x] T018 [US2] Create `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part one — the
   bundled data (R11, check 3, FR-006): `StarSystemList.load()` decodes the shipped file — one
   system `haven`, four bodies in data order, `Ember` the star (600) fixed at (0, 0), `Thistle`
   (200) and `Marrow` (150) orbiting, `Cradle` the station (60) fixed at (400, 0), kinds, sizes and
