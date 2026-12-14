@@ -314,4 +314,192 @@ struct StarSystemTests {
             try self.decode(json)
         }
     }
+
+    // MARK: Part three — positions (T020)
+
+    /// A position's exact bits — the `StateBits.swift` comparison technique, so `+0`/`−0` and
+    /// every last ulp are seen (C3, SC-003).
+    private func bits(_ position: Vector2) -> [UInt64] {
+        [position.x.bitPattern, position.y.bitPattern]
+    }
+
+    /// A kind's code, so a drawn body's whole content fits one `[UInt64]` (C3).
+    private func code(_ kind: BodyKind) -> UInt64 {
+        switch kind {
+        case .star: 0
+        case .planet: 1
+        case .station: 2
+        }
+    }
+
+    /// The exact bits of a system's whole hand-off value at a tick: the count, then per live slot
+    /// the kind code, the size's bits and the position's bits (C3, SC-003 — byte-identical runs).
+    private func bits(_ system: StarSystem, atTick t: UInt64) -> [UInt64] {
+        let drawn = system.drawnBodies(atTick: t)
+        var result = [UInt64(drawn.count)]
+        for index in 0..<drawn.count {
+            let body = drawn.storage[index]
+            result += [code(body.kind), body.size.bitPattern] + bits(body.position)
+        }
+        return result
+    }
+
+    /// The closed form written out independently of `position(atTick:)` — the same reduction and
+    /// the same left-associative angle, `phase + 2π·steps/T`, so the reference is bit-identical to
+    /// the implementation wherever both evaluate the same expression (C2, C5; the angle must
+    /// associate exactly as `phase + ((2π·steps)/T)`, hence the shape below).
+    private func closedForm(_ orbit: Orbit, atTick t: UInt64) -> Vector2 {
+        let steps = t % orbit.period
+        let angle = orbit.phase + 2 * Double.pi * Double(steps) / Double(orbit.period)
+        return Vector2(x: orbit.centre.x + cos(angle) * orbit.radius,
+                       y: orbit.centre.y + sin(angle) * orbit.radius)
+    }
+
+    /// The same closed form evaluated with a different (also valid) association — the angle as
+    /// `phase + 2π·(steps/T)` — an independent double evaluation of the real closed form: its
+    /// distance from the implementation is the two associations' rounding, which the 1e-9
+    /// tolerance dwarfs (C5).
+    private func independentClosedForm(_ orbit: Orbit, atTick t: UInt64) -> Vector2 {
+        let steps = t % orbit.period
+        let angle = orbit.phase + (2 * Double.pi) * (Double(steps) / Double(orbit.period))
+        return Vector2(x: orbit.centre.x + orbit.radius * cos(angle),
+                       y: orbit.centre.y + orbit.radius * sin(angle))
+    }
+
+    /// The distance between two positions, world units.
+    private func distance(_ a: Vector2, _ b: Vector2) -> Double {
+        ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
+    }
+
+    private func orbitOf(_ body: StarSystemBody) -> Orbit {
+        guard case .orbit(let orbit) = body.placement else {
+            Issue.record("\(body.id) does not orbit")
+            fatalError("\(body.id) does not orbit")
+        }
+        return orbit
+    }
+
+    @Test func fixedBodiesReturnTheStoredPositionBitIdentically() throws {
+        // FR-004, C1, check 5: the stored position at ticks 0, 1 and 10⁹ — the exact bits, so no
+        // tick, however large, can move a fixed body.
+        let system = try StarSystemList.load().systems[0]
+        let awkward = StarSystemBody(id: "awkward", name: "Awkward", kind: .planet, size: 10,
+                                     placement: .fixed(Vector2(x: -1_234.5678901234567, y: 987_654.321)))
+        for t: UInt64 in [0, 1, 1_000_000_000] {
+            #expect(bits(system.bodies[0].position(atTick: t)) == bits(Vector2(x: 0, y: 0)))
+            #expect(bits(system.bodies[3].position(atTick: t)) == bits(Vector2(x: 400, y: 0)))
+            #expect(bits(awkward.position(atTick: t))
+                == bits(Vector2(x: -1_234.5678901234567, y: 987_654.321)))
+        }
+    }
+
+    @Test func orbitingBodiesFollowTheExactRealClosedForm() throws {
+        // FR-003, C2, C5, check 6: at t = 0, 1, T/4 and T — back at the phase position at T —
+        // and with positions near 10⁶ units from the origin, the position is within 1e-9 world
+        // units of the exact real-number closed form, and bit-identical to the same double
+        // evaluation of it.
+        let system = try StarSystemList.load().systems[0]
+        let thistle = orbitOf(system.bodies[1])
+        let marrow = orbitOf(system.bodies[2])
+        // A position near 10⁶ units from the origin: the C5 regime, where a double's ulp is
+        // ~2.3e-10 and the 1e-9 tolerance holds ~4 ulps of margin.
+        let far = Orbit(centre: Vector2(x: 800_000, y: -500_000), radius: 4_950,
+                        phase: 1.234_567, period: 21_600)
+
+        for orbit in [thistle, marrow, far] {
+            let quarter = orbit.period / 4
+            for t: UInt64 in [0, 1, quarter, orbit.period] {
+                let position = StarSystemBody(id: "o", name: "O", kind: .planet, size: 50,
+                                              placement: .orbit(orbit)).position(atTick: t)
+                let reference = closedForm(orbit, atTick: t)
+                let independent = independentClosedForm(orbit, atTick: t)
+                #expect(distance(position, reference) < 1e-9)
+                #expect(distance(position, independent) < 1e-9)
+                #expect(bits(position) == bits(reference))
+                // The position stays on the circle, at the radius, at every named tick.
+                #expect(abs(distance(position, orbit.centre) - orbit.radius) < 1e-9)
+            }
+            // Back at the phase position at T — bit-identical to tick 0 and to the phase
+            // position `centre + radius·(cos θ₀, sin θ₀)` (the reduction makes the angle
+            // exactly θ₀ again).
+            let body = StarSystemBody(id: "o", name: "O", kind: .planet, size: 50,
+                                       placement: .orbit(orbit))
+            let atPeriod = body.position(atTick: orbit.period)
+            #expect(bits(atPeriod) == bits(body.position(atTick: 0)))
+            let phaseAngle = orbit.phase + 2 * Double.pi * Double(orbit.period % orbit.period)
+                / Double(orbit.period)
+            #expect(bits(atPeriod) == bits(Vector2(
+                x: orbit.centre.x + cos(phaseAngle) * orbit.radius,
+                y: orbit.centre.y + sin(phaseAngle) * orbit.radius)))
+        }
+    }
+
+    @Test func theTickReductionIsExactAtOneBillion() {
+        // C4, C7, check 7: `position(atTick: 10⁹)` is bit-identical to
+        // `position(atTick: 10⁹ % T)` for several periods, including 1 — the exact-remainder
+        // reduction's own test.
+        let t: UInt64 = 1_000_000_000
+        for period: UInt64 in [1, 2, 3, 7, 60, 512, 4_096, 21_600, 216_000, 999_999_937] {
+            let orbit = Orbit(centre: Vector2(x: -3.5, y: 2.75), radius: 1_250.5,
+                              phase: 4.321, period: period)
+            let body = StarSystemBody(id: "o", name: "O", kind: .planet, size: 50,
+                                      placement: .orbit(orbit))
+            #expect(bits(body.position(atTick: t)) == bits(body.position(atTick: t % period)))
+        }
+        // C7: period 1 is legal — a full turn per tick — well defined at every tick, no error,
+        // and 10⁹ reduces to 0 exactly.
+        let one = Orbit(centre: Vector2(x: -3.5, y: 2.75), radius: 1_250.5, phase: 4.321, period: 1)
+        let body = StarSystemBody(id: "one", name: "One", kind: .planet, size: 50,
+                                  placement: .orbit(one))
+        for t: UInt64 in [0, 1, 2, 59, 1_000_000_000] {
+            #expect(bits(body.position(atTick: t)) == bits(body.position(atTick: 0)))
+        }
+    }
+
+    @Test func theSameSystemAndTickIsByteIdenticalAcrossTenRuns() throws {
+        // C3, SC-003, check 7: ten loads of the same file, the same ticks, one value — the
+        // position law is a pure function of the tick count, so every run's bits are equal.
+        let ticks: [UInt64] = [0, 12_345, 1_000_000_000]
+        var runs: [[[UInt64]]] = []
+        for _ in 0..<10 {
+            let system = try StarSystemList.load().systems[0]
+            runs.append(ticks.map { bits(system, atTick: $0) })
+        }
+        #expect(runs.allSatisfy { $0 == runs[0] })
+    }
+
+    @Test func drawnBodiesCarriesDataOrderKindSizeAndExactPositions() throws {
+        // FR-009, C9, C10, check 8: the hand-off is one drawn body per body in data order,
+        // kind and size copied, and the position `position(atTick:)`'s value, unchanged — the
+        // exact bits, so the hand-off adds no interpretation at all.
+        let system = try StarSystemList.load().systems[0]
+        for t: UInt64 in [0, 5_400, 1_000_000_000] {
+            let drawn = system.drawnBodies(atTick: t)
+            #expect(drawn.count == system.bodies.count)
+            for (index, body) in system.bodies.enumerated() {
+                let slot = drawn.storage[index]
+                #expect(slot.kind == body.kind)
+                #expect(slot.size == body.size)
+                #expect(bits(slot.position) == bits(body.position(atTick: t)))
+            }
+        }
+        // Data order, not kind order: a system whose kinds are shuffled draws in its own order.
+        let shuffled = StarSystem(id: "s", name: "S", bodies: [
+            StarSystemBody(id: "st", name: "St", kind: .station, size: 60,
+                           placement: .fixed(Vector2(x: 5, y: -5))),
+            StarSystemBody(id: "star", name: "Star", kind: .star, size: 600,
+                           placement: .fixed(Vector2(x: 0, y: 0))),
+            StarSystemBody(id: "p", name: "P", kind: .planet, size: 100,
+                           placement: .orbit(Orbit(centre: Vector2(x: 0, y: 0), radius: 50,
+                                                   phase: 1, period: 600))),
+        ])
+        let drawn = shuffled.drawnBodies(atTick: 123)
+        #expect(drawn.count == 3)
+        #expect(drawn.storage[0].kind == .station && drawn.storage[0].size == 60)
+        #expect(drawn.storage[1].kind == .star && drawn.storage[1].size == 600)
+        #expect(drawn.storage[2].kind == .planet && drawn.storage[2].size == 100)
+        #expect(bits(drawn.storage[0].position) == bits(Vector2(x: 5, y: -5)))
+        #expect(bits(drawn.storage[2].position)
+            == bits(shuffled.bodies[2].position(atTick: 123)))
+    }
 }

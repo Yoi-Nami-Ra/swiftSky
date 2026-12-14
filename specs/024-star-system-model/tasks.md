@@ -273,7 +273,7 @@ checks 5–8); on device, check 14: the planets move, the star and the station s
 
 ### Tests for User Story 3
 
-- [ ] T020 [US3] Extend `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part three —
+- [x] T020 [US3] Extend `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part three —
   positions (R3, R11, checks 5–8, C1–C10): a fixed body returns its position bit-identically at
   ticks 0, 1 and 10⁹ (FR-004, C1); an orbiting body is within 1e-9 world units of the exact
   real-number closed form at t = 0, 1, T/4 and T — back at the phase position at T — and at
@@ -283,7 +283,7 @@ checks 5–8); on device, check 14: the planets move, the star and the station s
   tick across ten runs is byte-identical (`StateBits.swift` comparison, C3, SC-003);
   `drawnBodies(atTick:)` returns data order, the right count, kind/size/position per slot, and
   carries `position(atTick:)`'s values unchanged (C9, C10). Depends on T019 (same file)
-- [ ] T021 [US3] On device, on both platforms, run quickstart check 14 and record the evidence in
+- [x] T021 [US3] On device, on both platforms, run quickstart check 14 and record the evidence in
   `specs/024-star-system-model/quickstart.md`: with the debug overlay on, idle long enough (a
   minute suffices at six minutes per revolution for `Thistle`) — the orbiting planets are seen to
   move on their circles while the star and the fixed station stay put (SC-001, FR-003). Depends

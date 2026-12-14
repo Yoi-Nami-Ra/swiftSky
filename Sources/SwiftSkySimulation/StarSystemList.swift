@@ -113,8 +113,9 @@ public struct StarSystemList: Sendable, Equatable {
                 if !seenBodyIDs.insert(body.id).inserted { throw .duplicateID(body.id) }
                 if body.name.isEmpty { throw .emptyName(id: body.id) }
 
-                // Every number is re-checked finite after decode: a JSON `1e999` decodes to
-                // `Double.infinity` (FR-007, C14).
+                // Every number is re-checked finite after decode — defense in depth for
+                // programmatic construction: on this platform a JSON `1e999` is rejected at
+                // parse as `.malformed`, never a value (FR-007, C14's amendment).
                 if !body.size.isFinite { throw .nonFiniteNumber(id: body.id) }
                 if body.size <= 0 { throw .nonPositiveSize(id: body.id) }
 
