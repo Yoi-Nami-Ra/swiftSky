@@ -9,8 +9,9 @@
 //          ├────────────────────────────────────────────▶
 //          └──▶  SwiftSkyAllocationCounter   (C, Debug-only instrumentation, no dependencies)
 //
-// SwiftSkySimulation declares NO package dependencies. Do not add any. (It bundles one data file,
-// commodities.json, read through Foundation's Bundle.module in Commodity.swift only: 022, SKY-52.)
+// SwiftSkySimulation declares NO package dependencies. Do not add any. (It bundles two data files,
+// commodities.json and star-systems.json, read through Foundation's Bundle.module in Commodity.swift
+// and StarSystemList.swift only: 022 SKY-52, 024 SKY-49.)
 
 import PackageDescription
 
@@ -63,11 +64,15 @@ let package = Package(
     ],
     targets: [
         // LOGIC LAYER — declares no dependencies. Pure value types and pure functions (FR-011, FR-012c).
-        // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3), and
-        // Foundation in Commodity.swift alone, for Bundle.module and JSONDecoder (022 research R1, SKY-52).
+        // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3),
+        // and Foundation in Commodity.swift and StarSystemList.swift, for Bundle.module and
+        // JSONDecoder (022 research R1, SKY-52; 024 research R1, SKY-49).
         .target(
             name: "SwiftSkySimulation",
-            resources: [.copy("Resources/commodities.json")],
+            resources: [
+                .copy("Resources/commodities.json"),
+                .copy("Resources/star-systems.json"),
+            ],
             swiftSettings: layerSettings
         ),
 

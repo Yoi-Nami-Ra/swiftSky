@@ -1,0 +1,38 @@
+{
+  "systems": [
+    {
+      "id": "haven",
+      "name": "Haven",
+      "bodies": [
+        {
+          "id": "star",
+          "name": "Ember",
+          "kind": "star",
+          "size": 600,
+          "fixed": { "position": [0, 0] }
+        },
+        {
+          "id": "planet-a",
+          "name": "Thistle",
+          "kind": "planet",
+          "size": 200,
+          "orbit": { "centre": [0, 0], "radius": 1800, "phase": 4.71238898038469, "period": 21600 }
+        },
+        {
+          "id": "planet-b",
+          "name": "Marrow",
+          "kind": "planet",
+          "size": 150,
+          "orbit": { "centre": [0, 0], "radius": 4800, "phase": 1.5707963267948966, "period": 216000 }
+        },
+        {
+          "id": "station",
+          "name": "Cradle",
+          "kind": "station",
+          "size": 60,
+          "fixed": { "position": [400, 0] }
+        }
+      ]
+    }
+  ]
+}

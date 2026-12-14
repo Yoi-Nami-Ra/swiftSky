@@ -70,7 +70,7 @@ bundled data and the validated loader — in one stroke, so every story's tests 
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T002 Create `Sources/SwiftSkySimulation/StarSystem.swift` (R1, R3, R5, C1–C10): `BodyKind`
+- [x] T002 Create `Sources/SwiftSkySimulation/StarSystem.swift` (R1, R3, R5, C1–C10): `BodyKind`
   (star, planet, station), `Orbit` (a fixed `centre: Vector2`, a positive `radius: Double`, a
   `phase: Double` in [0, 2π), a positive `period: UInt64`), `BodyPlacement` (`.fixed(Vector2)` /
   `.orbit(Orbit)`), `StarSystemBody` (a non-empty `id` and `name`, a `kind`, a positive finite
@@ -85,7 +85,7 @@ bundled data and the validated loader — in one stroke, so every story's tests 
   plus `InlineArray<16, DrawnBody>` storage, an `empty` value, and a hand-written slot-by-slot
   `Equatable` because `InlineArray` is not `Equatable` — `CargoHold.swift:84`'s precedent; ~600
   bytes of stack, never allocating — C16). The file imports `Darwin` only, no `Foundation` (R1)
-- [ ] T003 [P] Create `Sources/SwiftSkySimulation/Resources/star-systems.json` (R2, FR-006, the
+- [x] T003 [P] Create `Sources/SwiftSkySimulation/Resources/star-systems.json` (R2, FR-006, the
   spec's Assumptions): one system `haven` / `Haven` with four bodies, in this data order —
   `star` / `Ember`, kind `star`, size 600, `fixed` at (0, 0) (the superseded SKY-40 landmark);
   `planet-a` / `Thistle`, kind `planet`, size 200, `orbit` centre (0, 0), radius 1,800, phase
@@ -95,7 +95,7 @@ bundled data and the validated loader — in one stroke, so every story's tests 
   fixed dockable body, 70 units clear of the star's drawn edge. Shape per data-model.md:
   `{ "systems": [ { "id", "name", "bodies": [ { "id", "name", "kind", "size", "fixed": {"position": [x, y]} | "orbit": {"centre", "radius", "phase", "period"} } ] } ] }`
   — exactly one of `fixed` / `orbit` per body. Can run alongside T002 (different files)
-- [ ] T004 Create `Sources/SwiftSkySimulation/StarSystemList.swift` (R1, R2, C11–C15, FR-006,
+- [x] T004 Create `Sources/SwiftSkySimulation/StarSystemList.swift` (R1, R2, C11–C15, FR-006,
   FR-007, FR-008): `StarSystemListError` with the fourteen cases
   (`fileMissing`, `malformed(reason:)`, `empty`, `tooManySystems(max:)`, `tooManyBodies(id:max:)`,
   `duplicateID(String)`, `emptyID`, `emptyName(id:)`, `wrongStarCount(id:count:)`,
@@ -109,7 +109,7 @@ bundled data and the validated loader — in one stroke, so every story's tests 
   `malformed`; and `load()` / `load(from:)` exactly in `CommodityList`'s shape
   (`Commodity.swift:92-97`), reading `star-systems.json` through `Bundle.module`. The layer's
   second `Foundation` file, launch-time only (R1). Depends on T002 (the types) and T003 (the shape)
-- [ ] T005 Update `Package.swift`: add `.copy("Resources/star-systems.json")` to the
+- [x] T005 Update `Package.swift`: add `.copy("Resources/star-systems.json")` to the
   `SwiftSkySimulation` target's resources beside `commodities.json` (`Package.swift:70`), and
   update the target's header comment — `Foundation` now lives in `Commodity.swift` and
   `StarSystemList.swift` (R1). Depends on T003, T004
