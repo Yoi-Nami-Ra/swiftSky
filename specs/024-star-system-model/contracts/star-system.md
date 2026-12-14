@@ -85,8 +85,16 @@ The file is `Sources/SwiftSkySimulation/Resources/star-systems.json`, shape and 
 | C11 | is missing, or not well-formed JSON, or a body carries both or neither of `fixed` / `orbit` | `StarSystemListError.fileMissing` / `.malformed(reason:)` — never a partial list (FR-007) |
 | C12 | is empty, holds 9 systems, or a system with 17 bodies | `.empty` / `.tooManySystems(max: 8)` / `.tooManyBodies(id: max: 16)` (FR-005, FR-007) |
 | C13 | names a duplicate id, an empty id, an empty name, or a system with 0 or 2 stars | `.duplicateID(id)` / `.emptyID` / `.emptyName(id:)` / `.wrongStarCount(id: count:)` (FR-002, FR-007) |
-| C14 | has a non-positive size, radius or period, a phase outside [0, 2π), or a non-finite number (a JSON `1e999` decodes to infinity) | `.nonPositiveSize(id:)` / `.nonPositiveRadius(id:)` / `.nonPositivePeriod(id:)` / `.phaseOutsideOneTurn(id:)` / `.nonFiniteNumber(id:)` (FR-007) |
+| C14 | has a non-positive size, radius or period, or a phase outside [0, 2π) | `.nonPositiveSize(id:)` / `.nonPositiveRadius(id:)` / `.nonPositivePeriod(id:)` / `.phaseOutsideOneTurn(id:)` (FR-007) |
 | C15 | passes every rule | the validated list, immutable thereafter; loaded **once** at launch (FR-008) |
+
+**Amendment to C14 (decided by the user, 2026-12-14)**: the original C14 also promised that "a JSON
+`1e999` decodes to infinity" and mapped it to `.nonFiniteNumber(id:)`. That premise is false on this
+platform (Xcode 27 / macOS 26 Foundation): `JSONDecoder` and `JSONSerialization` both reject a number
+they cannot represent as a parse error ("Number 1e999 is not representable in Swift"), so a JSON
+`1e999` fails the **whole file** as `.malformed(reason:)` before validation runs — never a partial
+list. The validator's finite re-checks (`nonFiniteNumber(id:)`) stay as defense in depth: unreachable
+from JSON input on this platform, they guard programmatic construction of the list.
 
 **The launch system** is `systems.first` — the only one the game draws until jumping exists
 (FR-009). **The loader is the extension point 026 builds on**: its docking-radius rule joins this

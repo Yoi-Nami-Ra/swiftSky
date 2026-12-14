@@ -285,6 +285,24 @@ struct StarSystemTests {
         #expect(throws: StarSystemListError.phaseOutsideOneTurn(id: "b")) { try self.decode(json) }
     }
 
+    @Test func aJSONNumberTheParserCannotRepresentFailsWholeAsMalformed() {
+        // Amended 2026-12-14 (user decision, contract C14's amendment): on this platform
+        // (Xcode 27 / macOS 26 Foundation) `JSONDecoder`/`JSONSerialization` reject `1e999` at
+        // parse — it never decodes to `Double.infinity` — so the whole file fails as
+        // `.malformed`, never a partial list; the validator's finite re-checks
+        // (`.nonFiniteNumber`) stay as defense in depth, unreachable from JSON input.
+        let overflow = """
+            { "systems": [ { "id": "s", "name": "S", "bodies": [ { "id": "a", "name": "A",
+              "kind": "star", "size": 1e999, "fixed": { "position": [0, 0] } } ] } ] }
+            """
+        #expect {
+            try self.decode(overflow)
+        } throws: { error in
+            if case .malformed = error as? StarSystemListError { return true }
+            return false
+        }
+    }
+
     @Test func aFileThatBreaksLateYieldsNoPartialList() {
         // The first system is valid and the second is not: the throwing call yields — the
         // valid prefix never escapes as a value (FR-007, C11).

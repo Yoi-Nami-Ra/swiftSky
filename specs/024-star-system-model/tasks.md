@@ -245,13 +245,17 @@ is rejected whole with its own error, and no partial list ever escapes (FR-005�
   path); `load(from:)` throws `fileMissing` for a bundle without the file (the
   `CommodityList.load(from:)` test path, `Commodity.swift:92-97`); the list is immutable after load
   (a `let`, no mutating member exists — structural)
-- [ ] T019 [US2] Extend `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part two — every
+- [x] T019 [US2] Extend `Tests/SwiftSkySimulationTests/StarSystemTests.swift`, part two — every
   validation rule (R11, check 4, FR-007, C11–C15): for each `StarSystemListError` case, craft the
   input that must produce it — malformed JSON; a body with both or neither of `fixed` / `orbit`;
   an empty `systems` list; 9 systems; a system with 17 bodies; a duplicate id across the file; an
   empty id; an empty name; star counts 0 and 2; a non-positive size, radius or period; a phase at
-  2π and a negative phase; a `1e999` number decoding to infinity — and assert the exact error and
-  that no partial system is returned (the throwing call yields, it never hands back a value).
+  2π and a negative phase; a JSON `1e999` — which this platform's parser rejects at parse, so the
+  exact error is `.malformed`, the whole file rejected (amended 2026-12-14, user decision: the
+  original wording assumed `1e999` decodes to `Double.infinity` and expected
+  `.nonFiniteNumber(id:)`; the validator's finite re-checks stay as defense in depth, unreachable
+  from JSON input — contract C14's amendment) — and assert the exact error and that no partial
+  system is returned (the throwing call yields, it never hands back a value).
   Depends on T018 (same file)
 
 **Checkpoint**: systems are provably content — a bad file is named and rejected whole, a good
