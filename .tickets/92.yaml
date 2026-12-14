@@ -24,7 +24,7 @@ description: |
   data from a snapshot, its intents reach the simulation, it has tests, and
   the allocation counter still reads allocs=0 on frames without input.
 platform: macos
-status: ready
+status: in-review
 phase: Phase1
 priority: medium
 parent: null
