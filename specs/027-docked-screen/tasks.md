@@ -356,7 +356,7 @@ SC-003, R9).
 **Independent Test**: quickstart checks 7a–7d (structural) and 16 (measurement), the
 before-figures from T001, evidence recorded with conditions and uncertainty (Principle III).
 
-- [ ] T023 [P] [US5] Structural evidence, quickstart checks 7a–7d, recorded in
+- [x] T023 [P] [US5] Structural evidence, quickstart checks 7a–7d, recorded in
   `specs/027-docked-screen/quickstart.md`: read `Sources/SwiftSkyPlatform/Screens/DockedScreen.swift`
   — source only under `Screens/`, reads only the model and the poster, no `Timer`/clock/tick
   counter, no `.animation`/transition, Leave carries the Escape shortcut (7a);
@@ -365,7 +365,7 @@ before-figures from T001, evidence recorded with conditions and uncertainty (Pri
   logic layer (7b, FR-002, 001 FR-015); the catalog members carry no `defaultValue` (7c);
   `grep -rn "debug-docked" Sources/` — every hit inside `#if SWIFTSKY_INSTRUMENTATION` (7d,
   D3). Can run any time after T016
-- [ ] T024 [US5] Run quickstart check 16 (R9): instrumented build, both platforms, same machine
+- [x] T024 [US5] Run quickstart check 16 (R9): instrumented build, both platforms, same machine
   and build mode, **before** (T001's baseline) and **after**: idle 30–40 s each of (a) screen
   closed, (b) `--debug-docked`, (c) `--debug-docked-quiet`; a docked session pressing Leave and
   Trade. Read `allocs=`, `eventallocs=`, `mainworst=`, `mainover=` and frame times from the
