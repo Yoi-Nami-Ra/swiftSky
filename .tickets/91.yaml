@@ -19,9 +19,15 @@ description: |
   Done when: the stall figures on a device are under Findings, each stall
   over budget has a named cause, and there is a recommendation for SKY-92
   and SKY-51 (for example the publish rate, or what to avoid in views).
+
+  Postponed 2026-12-20: no physical iPhone or iPad available, and the
+  simulator or macOS cannot answer the question. When resuming: SKY-92 and
+  SKY-51 are done, so measure main's shipped docked and market screens and
+  aim the recommendation at later screens (SKY-56, SKY-75). Commit 372fd4c
+  is not in the repo; poc/ui-approach-swiftui is now at 18e52a9.
 platform: ios
 status: ready
-phase: Phase1
+phase: Backlog
 priority: medium
 parent: null
 blocked_by: []

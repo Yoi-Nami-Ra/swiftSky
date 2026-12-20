@@ -61,7 +61,7 @@ description: |
   passes.
 
 platform: ipad
-status: qa
+status: done
 phase: Phase0
 priority: medium
 parent: null
