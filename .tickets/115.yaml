@@ -22,6 +22,18 @@ description: |
   Ready to start when a CodeQL release lists Swift 6.4 (Xcode 27) as supported
   and the CodeQL action bundles that release.
 
+  Checked 2026-12-20: not supported yet.
+  - The supported languages page lists Swift 5.4 to 6.3.
+  - With Xcode 27 installed, CodeQL also cannot trace builds for Swift or
+    C/C++, which both jobs rely on. GitHub recommends staying on macOS 26 and
+    Xcode 26 or earlier:
+    https://github.blog/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/
+  - GitHub staff wrote on 2026-11-24 that they are looking at the first half of
+    2027 for support of the latest Swift releases and for Swift
+    `build-mode: none`. A plan, not a committed date:
+    https://github.com/orgs/community/discussions/210464
+  - The `xcode-27` runner image itself is available and verify already uses it.
+
   What changes when it lands:
   - Move the `c-cpp` and `swift` jobs in .github/workflows/codeql.yml from
     macos-26 + Xcode 26.5 to the Xcode 27 runner the verify workflow uses
@@ -39,7 +51,7 @@ description: |
   pass for that pull request.
 platform: macos
 status: refine
-phase: Phase0
+phase: Phase1
 priority: low
 parent: null
 blocked_by: []

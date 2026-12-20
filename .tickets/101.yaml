@@ -20,7 +20,7 @@ description: |
   Done when: neither note claims the key forces an appearance, and
   `git grep -n "forces dark"` finds nothing in Sources, Apps or specs.
 platform: macos
-status: qa
+status: done
 phase: Phase0
 priority: low
 parent: null
