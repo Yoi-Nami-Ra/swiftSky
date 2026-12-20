@@ -9,6 +9,9 @@ description: |
 
   Done when: headless tests cover the state transitions; a hostile spawns and
   attacks on iOS and macOS.
+  
+  A docked ship is not a target: hostiles do not attack it (SKY-95's
+  decision).
 platform: macos
 status: ready
 phase: Phase1

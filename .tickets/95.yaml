@@ -27,8 +27,49 @@ description: |
   recommendation, the definition of the station's area if partial pause is
   chosen, and the follow-up tickets named (including any change to SKY-51's
   "keeps running or pauses" note).
+
+  **Findings** (2026-12-20)
+
+  Today: the game already does "no pause". While docked the ship is not
+  stepped, but the tick count keeps advancing, so orbiting bodies keep moving
+  (`Simulation.advance(_:ticks:input:)`). specs/027 was built on that, and
+  cites a SKY-95 result that had not been written down until now.
+
+  | | No pause | Full pause | Partial pause (station's area) |
+  | --- | --- | --- | --- |
+  | Player gains | a living world, one rule everywhere | unlimited time to trade and read | safety nearby, a living galaxy |
+  | Player loses | no way to stop the world from a station | the world stands still while docked | a rule that is hard to see or predict |
+  | Exploits | waiting docked for prices to move (once SKY-69) | docking as a free pause or safe hold | stopping threats at the area's edge |
+  | Simulation | nothing to build | one condition: do not advance ticks while docked | frozen and running entities in one system, so a second clock or per-entity time (orbits read one global tick), boundary crossings, more work for SKY-71 |
+
+  Comparable games: little could be confirmed. Endless Sky advances the date
+  and steps the economy when the ship departs a planet (source/Engine.cpp,
+  `EnterSystem`); whether its world runs while landed was not confirmed.
+  Starsector, Elite Dangerous, X4, EV Nova and Freelancer: not confirmed from
+  any page read. The recommendation does not rest on them.
+
+  Recommendation: **no pause**, with a docked ship that cannot be targeted or
+  damaged.
+  - It is what the game does, at no cost, and suits NPC traders and the
+    economy (SKY-68, SKY-70, SKY-71): one world, no catch-up on undock.
+  - Waiting docked for better prices costs real time, so it is accepted;
+    revisit when prices move (SKY-69) or missions get deadlines.
+  - Protection while docked covers the loss of control: the screen covers the
+    game and the ship cannot move. It also removes the need for an area
+    definition, since partial pause is not chosen.
+  - Stepping away is still possible by hiding the window or app, which pauses
+    the frame loop.
+
+  Follow-ups: no new tickets. SKY-51 (done) already matches, no change. SKY-94
+  already refuses pause while docked, no change. SKY-63 and SKY-96 should each
+  say that a docked ship is not a target; what hostiles do around a station
+  while the player is inside (leave, or wait outside to attack on undock) is
+  for SKY-96 to decide. SKY-60 must not let a projectile hit a docked ship.
+  
+  Accepted 2026-12-20: no pause, and a docked ship cannot be targeted or
+  damaged.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: null

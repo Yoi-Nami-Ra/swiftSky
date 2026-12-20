@@ -9,6 +9,9 @@ description: |
 
   Done when: headless tests cover fire rate, projectile motion, lifetime
   expiry, hits and the pool limit.
+  
+  A docked ship cannot be hit: projectiles never damage it (SKY-95's
+  decision).
 platform: macos
 status: ready
 phase: Phase1
