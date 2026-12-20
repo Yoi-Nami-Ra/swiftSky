@@ -3,6 +3,7 @@
     {
       "id": "haven",
       "name": "Haven",
+      "mapPosition": [0, 0],
       "bodies": [
         {
           "id": "star",
@@ -42,6 +43,74 @@
           "dockingRadius": 100
         }
       ]
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "mapPosition": [120, 40],
+      "bodies": [
+        {
+          "id": "vesper-star",
+          "name": "Lantern",
+          "kind": "star",
+          "size": 500,
+          "fixed": { "position": [0, 0] }
+        },
+        {
+          "id": "vesper-planet",
+          "name": "Sorrel",
+          "kind": "planet",
+          "size": 180,
+          "orbit": { "centre": [0, 0], "radius": 2000, "phase": 0, "period": 43200 }
+        }
+      ]
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "mapPosition": [-80, 90],
+      "bodies": [
+        {
+          "id": "quill-star",
+          "name": "Taper",
+          "kind": "star",
+          "size": 450,
+          "fixed": { "position": [0, 0] }
+        },
+        {
+          "id": "quill-planet",
+          "name": "Bracken",
+          "kind": "planet",
+          "size": 160,
+          "orbit": { "centre": [0, 0], "radius": 2400, "phase": 3.141592653589793, "period": 64800 }
+        }
+      ]
+    },
+    {
+      "id": "anvil",
+      "name": "Anvil",
+      "mapPosition": [230, -30],
+      "bodies": [
+        {
+          "id": "anvil-star",
+          "name": "Cinder",
+          "kind": "star",
+          "size": 700,
+          "fixed": { "position": [0, 0] }
+        },
+        {
+          "id": "anvil-planet",
+          "name": "Flint",
+          "kind": "planet",
+          "size": 220,
+          "orbit": { "centre": [0, 0], "radius": 3000, "phase": 1.5707963267948966, "period": 108000 }
+        }
+      ]
     }
+  ],
+  "lanes": [
+    ["haven", "vesper"],
+    ["haven", "quill"],
+    ["vesper", "anvil"]
   ]
 }

@@ -21,7 +21,7 @@ struct StarSystemTests {
 
     @Test func bundledFileLoadsExactlyAsShipped() throws {
         let loaded = try StarSystemList.load()
-        #expect(loaded.count == 1)
+        #expect(loaded.count == 4)
 
         let system = loaded.systems[0]
         #expect(system.id == "haven")

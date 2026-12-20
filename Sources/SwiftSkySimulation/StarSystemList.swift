@@ -35,6 +35,12 @@ public enum StarSystemListError: Error, Equatable, Sendable {
     /// A docking radius below the floor `max(minimumRadius, size·√2/2)` — the circumscribed
     /// radius of the body's drawn square, so the zone covers the body's art (026 FR-008, C11).
     case dockingRadiusBelowFloor(id: String)
+    /// A jump lane naming a system the file does not have (SKY-54).
+    case unknownLaneSystem(String)
+    /// A jump lane from a system to itself.
+    case laneToItself(String)
+    /// Two lanes joining the same pair of systems, in either order.
+    case duplicateLane(String, String)
 }
 
 /// The ordered, validated star system list (1...8 systems, each 1...16 bodies with exactly one
@@ -218,5 +224,65 @@ public struct StarSystemList: Sendable, Equatable {
               let data = try? Data(contentsOf: url)
         else { throw .fileMissing }
         return try StarSystemList(decoding: data)
+    }
+}
+
+extension GalaxyMap {
+    /// The galaxy's own keys in `star-systems.json`; `StarSystemList` reads the rest.
+    private struct FileShape: Decodable {
+        struct System: Decodable {
+            let mapPosition: [Double]
+        }
+        let systems: [System]
+        let lanes: [[String]]
+    }
+
+    /// Decodes and validates the whole file: the systems by `StarSystemList`'s rules, then a
+    /// finite map position for each, and lanes that join two different known systems once. Never
+    /// returns a partial map.
+    public init(decoding data: Data) throws(StarSystemListError) {
+        let list = try StarSystemList(decoding: data)
+        let file: FileShape
+        do {
+            file = try JSONDecoder().decode(FileShape.self, from: data)
+        } catch {
+            throw .malformed(reason: String(describing: error))
+        }
+
+        var systems: [GalaxySystem] = []
+        for (system, entry) in zip(list.systems, file.systems) {
+            guard entry.mapPosition.count == 2 else {
+                throw .malformed(reason: "system \(system.id) map position is not [x, y]")
+            }
+            let x = entry.mapPosition[0], y = entry.mapPosition[1]
+            if !x.isFinite || !y.isFinite { throw .nonFiniteNumber(id: system.id) }
+            systems.append(GalaxySystem(system: system, mapPosition: Vector2(x: x, y: y)))
+        }
+
+        var pairs: [(Int, Int)] = []
+        var seen = Set<[Int]>()
+        for lane in file.lanes {
+            guard lane.count == 2 else {
+                throw .malformed(reason: "lane \(lane) is not [system, system]")
+            }
+            let ends = try lane.map { id throws(StarSystemListError) in
+                guard let index = list.systems.firstIndex(where: { $0.id == id }) else {
+                    throw .unknownLaneSystem(id)
+                }
+                return index
+            }
+            if ends[0] == ends[1] { throw .laneToItself(lane[0]) }
+            if !seen.insert(ends.sorted()).inserted { throw .duplicateLane(lane[0], lane[1]) }
+            pairs.append((ends[0], ends[1]))
+        }
+        self.init(systems: systems, lanes: pairs)
+    }
+
+    /// Loads the galaxy from the bundled `star-systems.json`.
+    public static func load() throws(StarSystemListError) -> GalaxyMap {
+        guard let url = Bundle.module.url(forResource: "star-systems", withExtension: "json"),
+              let data = try? Data(contentsOf: url)
+        else { throw .fileMissing }
+        return try GalaxyMap(decoding: data)
     }
 }
