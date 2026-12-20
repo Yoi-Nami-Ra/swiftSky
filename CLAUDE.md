@@ -274,6 +274,10 @@ artifacts, keep them consistent with these templates.
   Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
   a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
   dockable; the launch system's station "Cradle" (index 3) carries radius 100.
+- `Sources/SwiftSkySimulation/GalaxyMap.swift` (SKY-54) — the galaxy: each system with a map position, two-way
+  jump lanes, and `route(from:to:)` (fewest jumps by system index, `nil` when unconnected). Decoded in
+  `StarSystemList.swift` from the same `star-systems.json` (`mapPosition` per system, top-level `lanes`); only
+  Haven, the first system, has stations. Nothing uses it yet.
 - `Sources/SwiftSkySimulation/Docking.swift` (026) — the docking rules: `DockTarget`
   (`bodyIndex`, `centre`, `dockingRadius` — three value fields, no heap storage) and `Docking`'s
   constants and pure functions — `dockSpeed = 0.1` u/s, `undockMargin = 1`, `minimumRadius = 2`;
