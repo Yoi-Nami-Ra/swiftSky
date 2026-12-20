@@ -60,14 +60,11 @@ description: |
   - Stepping away is still possible by hiding the window or app, which pauses
     the frame loop.
 
-  Follow-ups: no new tickets. SKY-51 (done) already matches, no change. SKY-94
-  already refuses pause while docked, no change. SKY-63 and SKY-96 should each
-  say that a docked ship is not a target; what hostiles do around a station
-  while the player is inside (leave, or wait outside to attack on undock) is
-  for SKY-96 to decide. SKY-60 must not let a projectile hit a docked ship.
-  
-  Accepted 2026-12-20: no pause, and a docked ship cannot be targeted or
-  damaged.
+  Follow-ups: no new tickets. SKY-59 (damage), SKY-63 (targeting), SKY-94
+  and SKY-96 now carry the outcome; SKY-51 already matches. What hostiles do
+  around a station while the player is inside goes to SKY-96.
+
+  Accepted 2026-12-20.
 platform: macos
 status: done
 phase: Phase1
