@@ -15,18 +15,21 @@ description: |
 
   Builds on star systems and stations (SKY-49), combat (SKY-60, SKY-63) and
   factions (SKY-83); contraband scans (SKY-85) can reuse the illegal-action
-  list. What happens near a station while the player is docked depends on
-  SKY-95.
+  list.
 
   Open questions: how an area is bounded (radius around the station or
   named zones); the list of action types; what "stop the aggressor" means
   (disable, destroy, fine, reputation loss); whether standing is set per
   station, per faction or per system; how the player sees an area's
-  standing (HUD, docked screen, map).
+  standing (HUD, docked screen, map); what hostiles do around a station
+  while the player is docked (leave, or wait outside to attack on undock).
 
   Done when: areas carry a standing with an illegal-action list and a
   response time, tests cover detecting an illegal action, the timer and the
   police arrival, and the player can see the standing of the area they are in.
+
+  Nothing pauses while the player is docked, and a docked ship cannot be
+  targeted or damaged (SKY-95).
 platform: macos
 status: refine
 phase: Phase3

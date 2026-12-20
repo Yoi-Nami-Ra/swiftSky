@@ -10,8 +10,7 @@ description: |
   the state.
 
   Only available outside a station: while docked (SKY-50, SKY-51) the key
-  does nothing. What the rest of the world does while the player is docked
-  is decided separately by the pause-scope spike (SKY-95).
+  does nothing. While the player is docked, nothing pauses (SKY-95).
 
   The key is a default, so the binding should be stored where a later
   key-remapping setting can change it. iOS has no spacebar: an on-screen

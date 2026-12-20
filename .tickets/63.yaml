@@ -5,9 +5,12 @@ description: |
   Part of SKY-58. An NPC ship (default sprite from SKY-87) with a simple state
   machine: patrol, approach the player within range, attack (keep firing
   distance, SKY-60), flee at low hull. It flies through the same Newtonian
-  motion and autopilot as the player (SKY-24, SKY-25).
+  motion and autopilot as the player (SKY-24, SKY-25). What a hostile does
+  when its target docks is settled when this ticket is worked; SKY-96 may
+  override it per station area.
 
-  Done when: headless tests cover the state transitions; a hostile spawns and
+  Done when: headless tests cover the state transitions and that a docked
+  ship is neither targeted nor attacked (SKY-95); a hostile spawns and
   attacks on iOS and macOS.
 platform: macos
 status: ready
