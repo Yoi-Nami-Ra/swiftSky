@@ -260,7 +260,7 @@ struct DebugOverlayTests {
         let snapshot = DebugOverlayShip(SimulationState(tickCount: 7, ship: ship))
         #expect(snapshot == DebugOverlayShip(
             position: Vector2(x: 3, y: -4), velocity: Vector2(x: 1, y: 2), heading: 1, angularVelocity: -0.5,
-            order: nil, cargo: DebugOverlayShip.Cargo(ship.hold)
+            order: nil, cargo: DebugOverlayShip.Cargo(ship.hold), health: ship.health
         ))
     }
 
@@ -324,6 +324,14 @@ struct DebugOverlayTests {
         var ship = atRest
         ship.position = Vector2(x: -1_234_567.891, y: 0)
         #expect(lines(in: written(example, ship: ship))[6] == "pos     x-1234567.89 y     0.00")
+    }
+
+    @Test("Hull and shields follow the order in whole points, rounded up (SKY-59)")
+    func healthLines() {
+        var state = SimulationState(tickCount: 7)
+        state.damage(199.5)
+        let text = lines(in: written(example, ship: DebugOverlayShip(state)))
+        #expect(Array(text[12...13]) == ["hull    1 / 100", "shields 0 / 100"])
     }
 
     // MARK: Dock lines (026, FR-012, contract C17)

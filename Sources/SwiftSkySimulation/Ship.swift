@@ -89,6 +89,10 @@ public struct Ship: Sendable, Equatable {
     /// What the ship carries (022). Motion and autopilot never read it.
     public var hold: CargoHold
 
+    /// Hull and shields (SKY-59). Motion and autopilot never read it; damaged only through
+    /// `SimulationState.damage(_:)`.
+    public internal(set) var health: ShipHealth
+
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
     public init(limits: ShipLimits = .default, hold: CargoHold = .launch) {
         self.init(position: .zero, velocity: .zero, heading: 0, angularVelocity: 0, limits: limits, hold: hold)
@@ -110,6 +114,7 @@ public struct Ship: Sendable, Equatable {
         self.angularVelocity = angularVelocity
         self.limits = limits
         self.hold = hold
+        self.health = .launch
     }
 
     /// `heading` brought into (−π, π] (004 FR-005, research R5).

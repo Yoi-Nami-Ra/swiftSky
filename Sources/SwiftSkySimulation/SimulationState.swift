@@ -112,6 +112,13 @@ public struct SimulationState: Sendable, Equatable {
         )
     }
 
+    /// Damages the ship: shields first, the rest into the hull (SKY-59). A docked ship takes no
+    /// damage from any source (SKY-95). Every source of damage comes through here.
+    public mutating func damage(_ amount: Double) {
+        guard docked == nil else { return }
+        ship.health.damage(amount)
+    }
+
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
     /// predicts the order's path from here (010 FR-007). Since 026 it also undocks first, so every
     /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
