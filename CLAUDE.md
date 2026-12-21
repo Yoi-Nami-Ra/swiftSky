@@ -180,6 +180,11 @@ artifacts, keep them consistent with these templates.
   input and the per-tick rule. `ShipMotion.swift` imports
   `Darwin` for `cos`/`sin`; `Commodity.swift` is the one file that imports `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
+- `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
+  shields absorb first, the overflow goes into the hull, and shields recharge at 10 points per second 3 s
+  after the last damage, on every tick, docked too. All damage goes through `SimulationState.damage(_:)`,
+  which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
+  `hull` and `shields` lines after the order. Nothing deals damage yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so the
   logic layer's only `Foundation` file, and `Ship.hold`: a capacity in tons and an amount per commodity, with

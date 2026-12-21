@@ -65,6 +65,8 @@ public enum Simulation {
             } else if !docked {
                 tick(&next.ship, &next.autopilot)
             }
+            // Shields recharge every tick, docked or not: nothing pauses (SKY-59, SKY-95).
+            next.ship.health.tick()
         }
         next.tickCount += UInt64(ticks)
         return next
@@ -128,6 +130,10 @@ public enum Simulation {
             // the tick count still advances below. `previousPose` is the pose it holds — the ship
             // does not move between ticks while docked.
             previousPose = ShipPose(next.ship)
+        }
+        // Shields recharge whether or not the ship moved (SKY-59, SKY-95).
+        for _ in 0..<ticks {
+            next.ship.health.tick()
         }
         next.tickCount += UInt64(ticks)
         return next

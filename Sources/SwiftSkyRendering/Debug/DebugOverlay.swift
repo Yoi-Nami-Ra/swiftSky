@@ -143,6 +143,9 @@ public struct DebugOverlayShip: Sendable, Equatable {
     /// The hold, or `nil` to write no cargo lines (the memberwise default).
     public var cargo: Cargo?
 
+    /// Hull and shields, or `nil` to write neither line (the memberwise default).
+    public var health: ShipHealth?
+
     public init(
         position: Vector2,
         velocity: Vector2,
@@ -150,8 +153,10 @@ public struct DebugOverlayShip: Sendable, Equatable {
         angularVelocity: Double,
         order: Order?,
         cargo: Cargo? = nil,
-        dockedBodyIndex: Int? = nil
+        dockedBodyIndex: Int? = nil,
+        health: ShipHealth? = nil
     ) {
+        self.health = health
         self.cargo = cargo
         self.position = position
         self.velocity = velocity
@@ -171,6 +176,7 @@ public struct DebugOverlayShip: Sendable, Equatable {
         heading = ship.heading
         angularVelocity = ship.angularVelocity
         cargo = Cargo(ship.hold)
+        health = ship.health
         dockedBodyIndex = state.docked?.bodyIndex
         if let destination = state.autopilot.order?.destination,
            let phase = state.autopilot.phase,
@@ -363,9 +369,26 @@ public final class DebugOverlay {
         writeValue(Self.turnLabel, ship.angularVelocity * 180 / .pi, unit: Self.degreesPerSecondUnit, into: buffer)
         buffer.newline()
         writeOrder(ship, into: buffer)
+        if let health = ship.health {
+            writePoints(Self.hullLabel, health.hull, of: health.maxHull, into: buffer)
+            writePoints(Self.shieldsLabel, health.shields, of: health.maxShields, into: buffer)
+        }
         if showsCargo, let cargo = ship.cargo {
             writeCargo(cargo, into: buffer)
         }
+    }
+
+    static let hullLabel: StaticString = "hull    "
+    static let shieldsLabel: StaticString = "shields "
+
+    /// `hull    <points> / <maximum>`, in whole points rounded up, so a damaged ship that still flies
+    /// never reads 0 (SKY-59). Allocates nothing.
+    private func writePoints(_ label: StaticString, _ points: Double, of maximum: Double, into buffer: TextBuffer) {
+        buffer.newline()
+        buffer.write(label, limit: buffer.remainingCapacity)
+        buffer.write(UInt64(min(max(points, 0), 1e15).rounded(.up)), limit: buffer.remainingCapacity)
+        buffer.write(Self.holdSeparator, limit: buffer.remainingCapacity)
+        buffer.write(UInt64(min(max(maximum, 0), 1e15).rounded(.up)), limit: buffer.remainingCapacity)
     }
 
     static let holdLabel: StaticString = "hold    "

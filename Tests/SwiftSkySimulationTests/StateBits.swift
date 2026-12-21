@@ -12,7 +12,7 @@
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
-    [state.tickCount] + bits(state.ship) + bits(state.autopilot) + bits(state.plannedPath)
+    [state.tickCount] + bits(state.ship) + bits(state.ship.health) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
@@ -95,7 +95,7 @@ func bits(_ path: PlannedPath) -> [UInt64] {
     return result
 }
 
-/// The ship's exact bits: position, velocity, heading, angular velocity, then the three limits.
+/// The ship's exact bits: position, velocity, heading, angular velocity, the three limits.
 func bits(_ ship: Ship) -> [UInt64] {
     [
         ship.position.x, ship.position.y,
@@ -103,4 +103,11 @@ func bits(_ ship: Ship) -> [UInt64] {
         ship.heading, ship.angularVelocity,
         ship.limits.maxThrustAcceleration, ship.limits.maxAngularSpeed, ship.limits.maxAngularAcceleration,
     ].map(\.bitPattern)
+}
+
+/// Hull and shields' exact bits (SKY-59). Apart from the ship's: 020's recorded flight fingerprints
+/// hash `bits(ship)`, which is motion only.
+func bits(_ health: ShipHealth) -> [UInt64] {
+    [health.maxHull, health.maxShields, health.hull, health.shields].map(\.bitPattern)
+        + [UInt64(health.rechargeDelayRemaining)]
 }
