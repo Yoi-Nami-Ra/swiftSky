@@ -46,6 +46,16 @@ fragment float4 swiftsky_quad_fragment(swiftsky::RasterizerData in [[stage_in]])
     return float4(0.0, 0.0, 0.0, 1.0);
 }
 
+/// The jump transition's black fade (029 FR-006): the same quad, alpha from the
+/// simulation state's jump progress, blended over the world. Reduce Motion's
+/// transition is this fade alone.
+fragment float4 swiftsky_fade_fragment(
+    swiftsky::RasterizerData in [[stage_in]],
+    constant float &alpha [[buffer(0)]])
+{
+    return float4(0.0, 0.0, 0.0, alpha);
+}
+
 // MARK: - Text (002-metal-text-rendering)
 //
 // One instanced draw per frame: each instance is one character, expanded here into a quad the size of

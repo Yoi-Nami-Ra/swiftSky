@@ -29,6 +29,8 @@ struct BodySprites {
     let star: any MTLTexture
     let planet: any MTLTexture
     let station: any MTLTexture
+    /// The jump effect sprite (029, SKY-87's jump.png), same size and pipeline.
+    let jump: any MTLTexture
 
     /// The kind's texture.
     func texture(for kind: BodyKind) -> any MTLTexture {
@@ -49,6 +51,7 @@ struct BodySprites {
         self.star = try Self.makeTexture(for: "star", device: device, commandQueue: commandQueue)
         self.planet = try Self.makeTexture(for: "planet", device: device, commandQueue: commandQueue)
         self.station = try Self.makeTexture(for: "station", device: device, commandQueue: commandQueue)
+        self.jump = try Self.makeTexture(for: "jump", device: device, commandQueue: commandQueue)
     }
 
     /// The bundled copy of `<name>.png`, or `nil` if the bundle lacks it.
@@ -133,5 +136,34 @@ struct BodySprites {
                 type: .triangleStrip, vertexStart: 0, vertexCount: Self.vertexCount
             )
         }
+    }
+
+    /// Draws the jump effect at the ship's drawn position, growing with the
+    /// transition's progress (029 FR-006). Axis-aligned through the bodies'
+    /// placement; a `nil` camera draws nothing.
+    func encodeJump(
+        at position: Vector2,
+        progress: Double,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        let size = 80 + 240 * progress
+        guard let placement = BodySpritePlacement(
+            position: position, size: size, camera: camera, surface: surface
+        ) else { return }
+        let (a, b, c, d) = placement.clipCorners
+        var corners = (
+            SIMD2<Float>(Float(a.x), Float(a.y)),
+            SIMD2<Float>(Float(b.x), Float(b.y)),
+            SIMD2<Float>(Float(c.x), Float(c.y)),
+            SIMD2<Float>(Float(d.x), Float(d.y))
+        )
+        encoder.setRenderPipelineState(pipelineState)
+        withUnsafeBytes(of: &corners) { bytes in
+            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+        }
+        encoder.setFragmentTexture(jump, index: 0)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: Self.vertexCount)
     }
 }

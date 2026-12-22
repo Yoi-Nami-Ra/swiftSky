@@ -39,6 +39,9 @@ public final class Renderer {
     /// `RendererError`, as for the ship.
     private let orderOverlay: OrderOverlayPipelines
 
+    /// The jump transition's fade pipeline, built once (029 FR-006).
+    private let jumpFade: JumpFade
+
     /// The GPU side of text, or `nil` if it could not be set up. Text is not essential: a failure is
     /// logged and the renderer carries on without it — it never becomes a `RendererError` (FR-018).
     private let text: TextRenderer?
@@ -158,6 +161,7 @@ public final class Renderer {
             pipelineState: ship.pipelineState
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
+        self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -277,6 +281,20 @@ public final class Renderer {
         // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
         // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
         encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
+
+        // The jump transition (029 FR-006): the SKY-87 effect at the ship while
+        // transitioning (never under Reduce Motion, whose transition is the fade
+        // alone), then the black fade over the world, under the text. Both read
+        // only the state's jump progress; steady-state frames draw neither.
+        if let jump = state.jump, !jump.reduceMotion, let progress = jump.transitionProgress {
+            bodyTextures.encodeJump(
+                at: shipPose.position, progress: progress,
+                camera: camera, surface: surface, encoder: encoder
+            )
+        }
+        if state.jumpFadeAlpha > 0 {
+            jumpFade.encode(alpha: state.jumpFadeAlpha, quad: quad, encoder: encoder)
+        }
 
         // Text on top of the background, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {

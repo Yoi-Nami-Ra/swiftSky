@@ -70,7 +70,7 @@ snapshot does; Leave composed with 026's undock (Escape activates it on macOS), 
 at a station — posting `openMarketRequested`, a no-op apply until specs/028; and `--debug-docked`
 starting the simulation docked at the nearest dockable body in instrumented builds, re-pointed from
 025's retired verification screen) and
-`specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
+`specs/029-jump-between-star-systems` (jumping: outside the 6,000-unit jump radius, align to the destination's map direction, 60-tick transition — 15 and fade-only under Reduce Motion — arrive at the destination edge facing inward; `currentSystemIndex` on the state, galaxy loaded once, interim `j` key trigger until SKY-56's map screen selects) and `specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
 from a bundled `market.json` — the launch system's data gains its second station; the player's wallet
 on the simulation state, 1,000 credits at launch; the atomic trade rule — docked at a station, whole
 tons, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
@@ -283,6 +283,7 @@ artifacts, keep them consistent with these templates.
   Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
   a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
   dockable; the launch system's station "Cradle" (index 3) carries radius 100.
+- `Sources/SwiftSkySimulation/Jump.swift` (029, SKY-55) — the jump rules: radius 6,000 (strict), named rejections, alignment by turn-only input, transition countdown, arrival at the edge facing the origin; `SimulationState.currentSystemIndex`/`jump`, run from `Simulation.advance`'s loop, never the shared tick.
 - `Sources/SwiftSkySimulation/GalaxyMap.swift` (SKY-54) — the galaxy: each system with a map position, two-way
   jump lanes, and `route(from:to:)` (fewest jumps by system index, `nil` when unconnected). Decoded in
   `StarSystemList.swift` from the same `star-systems.json` (`mapPosition` per system, top-level `lanes`); only

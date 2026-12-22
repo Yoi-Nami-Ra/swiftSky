@@ -92,6 +92,11 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// (FR-015).
     case tradeRequested(TradeRequest)
 
+    /// The player asked to jump to a neighbouring system (029 FR-005, SKY-55).
+    /// Carries the Reduce Motion setting read on the main thread; the destination
+    /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
+    case jumpRequested(reduceMotion: Bool)
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate
