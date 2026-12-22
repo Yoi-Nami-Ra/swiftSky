@@ -18,6 +18,9 @@ Runs every headless suite, including the new `PlannedPath.tick(ofPoint:)` and `O
 
 ## Validation matrix
 
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+
 | # | Check | Expected | Criterion |
 |---|-------|----------|-----------|
 | 1 | `verify.sh` | All suites pass, both apps build, no warnings | FR-017 |

@@ -4,10 +4,10 @@ import QuartzCore
 import SwiftSkySimulation
 import os
 
-/// Draws the visible surface: the black background, the star system's bodies (024), the order
+/// Draws the visible surface: the space background (SKY-35), the star system's bodies (024), the order
 /// overlay (014), the ship at its pose
 /// (007), and any text. Owns
-/// Metal, the shaders, the black colour and the images.
+/// Metal, the shaders, the colours and the images.
 ///
 /// Knows nothing about windows, views, scenes, or app lifecycle — only a `CAMetalLayer` to present
 /// into and a `RenderSurface` describing its size (FR-010, FR-014). That is what lets the same code
@@ -20,6 +20,10 @@ public final class Renderer {
     private let device: any MTLDevice
     private let commandQueue: any MTLCommandQueue
     private let quad: FullscreenQuad
+
+    /// The space background's pipeline and texture, built once (SKY-35). A failure is a `RendererError`,
+    /// as for the ship.
+    private let background: BackgroundSprite
 
     /// The ship's pipeline and texture, built once (007 FR-011). The ship is part of the game, not an
     /// optional extra, so a failure here is a `RendererError` (007 FR-005), unlike text.
@@ -96,6 +100,10 @@ public final class Renderer {
     /// checks expect. Instrumented builds only — in plain Release neither this flag nor the
     /// argument exists, and bodies are always drawn (contract C32).
     public var drawsBodies = true
+
+    /// Whether to draw the space background (SKY-35). `false` for `--no-background`, which draws the
+    /// black quad instead, for the checks that expect a uniformly black surface. Instrumented builds only.
+    public var drawsBackground = true
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -132,6 +140,9 @@ public final class Renderer {
         }
 
         self.quad = try FullscreenQuad(device: device, library: library, pixelFormat: pixelFormat)
+        self.background = try BackgroundSprite(
+            device: device, library: library, pixelFormat: pixelFormat, commandQueue: queue
+        )
         self.ship = try ShipSprite(
             device: device,
             library: library,
@@ -240,9 +251,7 @@ public final class Renderer {
             return false
         }
 
-        encoder.setRenderPipelineState(quad.pipelineState)
-        encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
+        encodeBackground(surface: surface, encoder: encoder)
 
         #if SWIFTSKY_INSTRUMENTATION
         // The debug world grid over the background and under the order overlay, the ship and the
@@ -269,7 +278,7 @@ public final class Renderer {
         // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
         encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
 
-        // Text on top of the quad, in the same pass (002 FR-001).
+        // Text on top of the background, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {
             text.encode(textToDraw, slot: textSlot, surface: surface, encoder: encoder, commandBuffer: commandBuffer)
         }
@@ -280,6 +289,20 @@ public final class Renderer {
 
         passDescriptor.colorAttachments[0].texture = nil
         return true
+    }
+
+    /// Draws the space background, fixed to the screen, or, in instrumented builds under
+    /// `--no-background`, the black quad (SKY-35).
+    private func encodeBackground(surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+        #if SWIFTSKY_INSTRUMENTATION
+        if !drawsBackground {
+            encoder.setRenderPipelineState(quad.pipelineState)
+            encoder.setVertexBuffer(quad.vertexBuffer, offset: 0, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: FullscreenQuad.vertexCount)
+            return
+        }
+        #endif
+        background.encode(surface: surface, encoder: encoder)
     }
 
     /// Draws the frame's bodies, through the frame's `camera`, or nothing when there is no camera

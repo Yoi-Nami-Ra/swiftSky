@@ -24,6 +24,12 @@ struct RendererErrorTests {
         #expect(error.diagnosticCode == "body_image_unavailable")
     }
 
+    @Test("A background-image failure has its own stable code (SKY-35)")
+    func backgroundImageUnavailable() {
+        let error = RendererError.backgroundImageUnavailable(reason: "space.jpg is missing from the app")
+        #expect(error.diagnosticCode == "background_image_unavailable")
+    }
+
     @Test("Every case has its own diagnostic code")
     func codesAreDistinct() {
         let all: [RendererError] = [
@@ -34,6 +40,7 @@ struct RendererErrorTests {
             .geometryBufferCreationFailed,
             .shipImageUnavailable(reason: "r"),
             .bodyImageUnavailable(reason: "r"),
+            .backgroundImageUnavailable(reason: "r"),
         ]
         #expect(Set(all.map(\.diagnosticCode)).count == all.count)
     }

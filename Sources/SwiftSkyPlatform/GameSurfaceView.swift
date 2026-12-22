@@ -381,6 +381,7 @@ public struct GameSurfaceView: View {
             renderer.drawsShip = !shipOptions.hidesShip
             renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
+            renderer.drawsBackground = !DebugBackgroundOption(arguments: arguments).hidesBackground
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.launchSystem = launchSystem
             setup.marketData = marketData
@@ -448,9 +449,9 @@ public struct GameSurfaceView: View {
 /// so no launch argument can put text on screen (002 SC-006, 003 SC-005). Double-dash arguments, so
 /// AppKit's `-Key value` argument domain never reads them and nothing persists between launches.
 ///
-/// The live overlay is the default. `--no-debug-overlay` turns it off, leaving the black surface with
-/// the ship on it. Add `--no-ship` (`DebugShipOptions`) for the uniformly black surface that 001's and
-/// 002's visible-output checks expect. Either test-string argument replaces the
+/// The live overlay is the default. `--no-debug-overlay` turns it off, leaving the background with
+/// the ship on it. Add `--no-ship` (`DebugShipOptions`), `--no-bodies` and `--no-background` for the
+/// uniformly black surface that 001's and 002's visible-output checks expect. Either test-string argument replaces the
 /// overlay, because both draw in the same corner and the fill needs the whole text capacity.
 enum DebugTextMode: Equatable {
     case overlay
@@ -597,6 +598,19 @@ struct DebugDockedOption: Equatable {
     init(arguments: [String]) {
         docked = arguments.contains(Self.dockedArgument)
         quiet = arguments.contains(Self.quietArgument)
+    }
+}
+
+/// `--no-background` (SKY-35): plain black is drawn instead of the space image, so that with `--no-ship`,
+/// `--no-bodies` and `--no-debug-overlay` the surface is uniformly black for the checks that expect it.
+/// Debug and instrumented Release builds only, like the other debug arguments.
+struct DebugBackgroundOption: Equatable {
+    static let argument = "--no-background"
+
+    var hidesBackground: Bool
+
+    init(arguments: [String]) {
+        hidesBackground = arguments.contains(Self.argument)
     }
 }
 

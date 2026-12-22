@@ -49,43 +49,47 @@ struct ShipImageBitmap: Sendable {
     /// - Parameter expectedSize: the square edge the image must have, in pixels. The ship passes 80
     ///   (005 FR-009); the bodies pass 1,024 (SKY-87's art).
     init(contentsOf url: URL, expectedSize: Int) throws(ShipImageError) {
+        try self.init(contentsOf: url, expectedWidth: expectedSize, expectedHeight: expectedSize)
+    }
+
+    /// The same decode for an image that need not be square: the space background (SKY-35).
+    init(contentsOf url: URL, expectedWidth: Int, expectedHeight: Int) throws(ShipImageError) {
         guard FileManager.default.fileExists(atPath: url.path) else { throw .missing }
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw .undecodable }
 
-        let size = expectedSize
-        guard image.width == size, image.height == size else {
+        guard image.width == expectedWidth, image.height == expectedHeight else {
             throw .wrongSize(width: image.width, height: image.height)
         }
 
         // Drawing into an 8-bit sRGB context converts depth and colour space in one step (research R2).
         // Same size in and out, so nothing is resampled.
-        let bytesPerRow = size * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * size)
+        let bytesPerRow = expectedWidth * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * expectedHeight)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard
                 let space = CGColorSpace(name: CGColorSpace.sRGB),
                 let context = CGContext(
                     data: buffer.baseAddress,
-                    width: size,
-                    height: size,
+                    width: expectedWidth,
+                    height: expectedHeight,
                     bitsPerComponent: 8,
                     bytesPerRow: bytesPerRow,
                     space: space,
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
                 )
             else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: expectedWidth, height: expectedHeight))
             return true
         }
         guard drawn else { throw .undecodable }
 
         // A bitmap context's memory is laid out top row first, the same as the texture's, so the rows
         // need no flipping.
-        self.widthPixels = size
-        self.heightPixels = size
+        self.widthPixels = expectedWidth
+        self.heightPixels = expectedHeight
         self.bytes = pixels
     }
 

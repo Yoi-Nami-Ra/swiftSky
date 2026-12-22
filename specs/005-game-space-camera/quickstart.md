@@ -54,6 +54,9 @@ swift test --build-system swiftbuild --filter Camera
 
 ### Manual (running app)
 
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+
 | # | Check | Expected | Criterion |
 |---|-------|----------|-----------|
 | 11 | Launch Debug (no argument), Debug with `--no-debug-overlay`, and Release, on both platforms | Unchanged: the 003 overlay; a uniformly black surface; a uniformly black surface | SC-006, US4-1 |

@@ -85,6 +85,18 @@
         }
       }
     },
+    "failure.backgroundImageUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ says which step failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not load the background image (%@). The installation may be incomplete."
+          }
+        }
+      }
+    },
     "failure.bodyImageUnavailable" : {
       "comment" : "Renderer-failure explanation. %@ names the body image and the step that failed.",
       "extractionState" : "manual",

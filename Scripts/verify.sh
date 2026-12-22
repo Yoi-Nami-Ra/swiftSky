@@ -155,6 +155,19 @@ run_stage "Sources/SwiftSkyRendering/Resources/station.png is byte-identical to 
     station_sprite_matches
 
 # ---------------------------------------------------------------------------
+# The space background (SKY-35). design/backgrounds/space.jpg is the source of truth. To fix a copy
+# that drifted:
+#
+#     cp design/backgrounds/space.jpg Sources/SwiftSkyRendering/Resources/space.jpg
+# ---------------------------------------------------------------------------
+section "Background image matches the design file"
+background_image_matches() {
+    cmp -s design/backgrounds/space.jpg Sources/SwiftSkyRendering/Resources/space.jpg
+}
+run_stage "Sources/SwiftSkyRendering/Resources/space.jpg is byte-identical to design/backgrounds/space.jpg" \
+    background_image_matches
+
+# ---------------------------------------------------------------------------
 # The iOS app icon (SKY-13). design/icons/app-icon-ios-{background,foreground}.png are the source of
 # truth; Apps/iOS/AppIcon.icon (an Icon Composer file) holds copies of both as its two layers. A layer
 # that drifts from the design is a failure. To fix it, copy the design files over the layers:
@@ -297,7 +310,7 @@ if [ -d swiftSky.xcodeproj ]; then
             -derivedDataPath .build/release-check CLANG_MODULES_PRUNE_AFTER=0 \
             CODE_SIGNING_ALLOWED=NO -quiet || return 1
         found=$(strings -a .build/release-check/Build/Products/Release/swiftSky.app/Contents/MacOS/swiftSky |
-            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | t  free |debug-docked|no-bodies|market open|screen leave applied' || true)
+            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | t  free |debug-docked|no-bodies|no-background|market open|screen leave applied' || true)
         if [ -n "$found" ]; then
             printf 'instrumentation found in the Release executable:\n%s\n' "$found"
             return 1

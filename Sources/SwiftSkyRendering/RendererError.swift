@@ -35,6 +35,10 @@ public enum RendererError: Error, Equatable, Sendable {
     /// family, `reason` naming the image and the step that failed.
     case bodyImageUnavailable(reason: String)
 
+    /// The space background could not be used: missing from the app, not a readable image, not
+    /// 1,920 × 1,080 pixels, or not placeable in graphics memory with its mip chain (SKY-35).
+    case backgroundImageUnavailable(reason: String)
+
     /// Terse, stable identifier for the FR-026 log diagnostic, so failures can be grepped and
     /// compared without depending on the wording.
     public var diagnosticCode: String {
@@ -46,6 +50,7 @@ public enum RendererError: Error, Equatable, Sendable {
         case .geometryBufferCreationFailed: return "geometry_buffer_creation_failed"
         case .shipImageUnavailable: return "ship_image_unavailable"
         case .bodyImageUnavailable: return "body_image_unavailable"
+        case .backgroundImageUnavailable: return "background_image_unavailable"
         }
     }
 }

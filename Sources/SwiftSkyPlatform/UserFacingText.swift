@@ -174,6 +174,8 @@ public enum UserFacingText {
             String(format: String(localized: "failure.shipImageUnavailable", bundle: .module), reason)
         case .bodyImageUnavailable(let reason):
             String(format: String(localized: "failure.bodyImageUnavailable", bundle: .module), reason)
+        case .backgroundImageUnavailable(let reason):
+            String(format: String(localized: "failure.backgroundImageUnavailable", bundle: .module), reason)
         }
     }
 }

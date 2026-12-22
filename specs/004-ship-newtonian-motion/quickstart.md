@@ -49,6 +49,9 @@ swift test --build-system swiftbuild --filter ShipMotion
 
 ### Manual (running app)
 
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+
 | # | Check | Expected | Criterion |
 |---|-------|----------|-----------|
 | 8 | Instruments → Allocations, a 60 s Debug run on macOS and on iOS, on the frame-loop thread's draw path, using the method of SKY-3, SKY-4 and 002 check 15 | Zero allocations on our side | SC-005, FR-013 |

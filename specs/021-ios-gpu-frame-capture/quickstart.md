@@ -11,7 +11,7 @@ specs/021-ios-gpu-frame-capture/probe.sh
 ```
 
 It uses the first booted simulator (pass a UDID to choose another), builds the Debug iOS app, launches
-it with `--no-ship --no-debug-overlay`, attaches lldb and prints two parts.
+it with `--no-ship --no-debug-overlay --no-background`, attaches lldb and prints two parts.
 
 On macOS (SKY-19), on Apple silicon, run its twin instead:
 
