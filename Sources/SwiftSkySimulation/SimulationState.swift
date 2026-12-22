@@ -142,10 +142,11 @@ public struct SimulationState: Sendable, Equatable {
     /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
     /// a no-op when the ship is not docked, so every pre-existing flight is unchanged.
     ///
-    /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite.
+    /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite or a jump
+    ///   is transitioning (029).
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
-        guard let order = MoveOrder(destination: destination) else { return false }
+        guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
         undock()
         cancelAligningJump()
         autopilot.setOrder(order, for: ship)
@@ -166,9 +167,11 @@ public struct SimulationState: Sendable, Equatable {
     ///   - destination: The world point under the tap or click.
     ///   - system: The loaded star system. `nil` — no system, or the load failed — means nothing
     ///     is dockable and every order is a plain move order (the safe degradation, research R6).
-    /// - Returns: The order now flying, or `nil` if the point was rejected — the state unchanged.
+    /// - Returns: The order now flying, or `nil` if the point was rejected or a jump is
+    ///   transitioning (029) — the state unchanged.
     @discardableResult
     public mutating func setOrder(to destination: Vector2, system: StarSystem?) -> MoveOrder? {
+        guard !isJumpTransitioning else { return nil }
         let target = system.flatMap { Docking.dockTarget(under: destination, in: $0) }
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil

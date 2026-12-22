@@ -187,6 +187,13 @@ extension SimulationState {
 }
 
 extension SimulationState {
+    /// Whether a jump is past alignment: it cannot be cancelled, and move orders are
+    /// ignored until the ship arrives (029 clarifications).
+    public var isJumpTransitioning: Bool {
+        if case .transitioning = jump?.phase { return true }
+        return false
+    }
+
     /// A new move order replaces an aligning jump (029 clarifications); a
     /// transitioning jump cannot be cancelled and is left alone.
     mutating func cancelAligningJump() {

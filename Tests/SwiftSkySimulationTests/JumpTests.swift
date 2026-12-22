@@ -115,9 +115,34 @@ struct JumpTests {
         let galaxy = try GalaxyMap.load()
         var state = state(at: outside)
         #expect(state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false) == nil)
-        #expect(state.setOrder(to: .zero))
+        let accepted = state.setOrder(to: .zero)
+        #expect(accepted)
         #expect(state.jump == nil)
         #expect(state.autopilot.order != nil)
+    }
+
+    @Test func moveOrdersAreIgnoredWhileTransitioning() throws {
+        let galaxy = try GalaxyMap.load()
+        // Already aligned with Vesper's direction: one tick starts the transition.
+        let heading = Jump.travelHeading(
+            from: galaxy.systems[0].mapPosition, to: galaxy.systems[1].mapPosition
+        )
+        var state = SimulationState(
+            tickCount: 0,
+            ship: Ship(position: outside, velocity: .zero, heading: heading, angularVelocity: 0)
+        )
+        #expect(state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false) == nil)
+        state.advanceJump()
+        #expect(state.isJumpTransitioning)
+        let before = state.jump
+
+        let accepted = state.setOrder(to: .zero)
+        #expect(!accepted)
+        let order = state.setOrder(to: .zero, system: nil)
+        #expect(order == nil)
+
+        #expect(state.jump == before)
+        #expect(state.autopilot.order == nil)
     }
 
     @Test func reduceMotionShortensTheTransition() throws {

@@ -31,6 +31,9 @@ public struct GameSurfaceView: View {
     /// (029, SKY-55): the loop and logic layer never read accessibility settings.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Key presses reach `onKeyPress` only while the surface holds keyboard focus (029).
+    @FocusState private var surfaceFocused: Bool
+
     public init() {}
 
     public var body: some View {
@@ -66,6 +69,15 @@ public struct GameSurfaceView: View {
             }
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
             .ignoresSafeArea()
+            // The surface takes keyboard focus on appearance and takes it back when the docked
+            // screen closes, whose buttons held it; no focus ring over the game.
+            .focusable()
+            .focusEffectDisabled()
+            .focused($surfaceFocused)
+            .onAppear { surfaceFocused = true }
+            .onChange(of: ready.screenModel.isDocked) { _, isDocked in
+                if !isDocked { surfaceFocused = true }
+            }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
             // (SKY-56) selects a destination: `j` orders a jump to the first lane
             // neighbour; the logic refuses it inside the jump radius or docked.

@@ -23,7 +23,7 @@ iOS and macOS with no frame-time spike beyond budget.
   inside the jump radius, or a jump is already in progress. Rejections are named values.
 - Alignment turns the ship to the map direction with no thrust; drifting back inside the
   radius during alignment cancels the jump. A new move order cancels an aligning jump;
-  a transitioning jump cannot be cancelled.
+  a transitioning jump cannot be cancelled, and move orders given during it are ignored.
 - Transition lasts 60 ticks (1 s); with Reduce Motion 15 ticks and the visual is a fade
   only. The normal visual fades through black with the SKY-87 jump sprite at the ship.
 - Destination selection UI is SKY-56. Until then the interim trigger is the `j` key, which
