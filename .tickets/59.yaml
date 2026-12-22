@@ -10,7 +10,7 @@ description: |
   Done when: headless tests cover absorbing, overflow into the hull,
   recharge delay and rate, and no damage while docked.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58
