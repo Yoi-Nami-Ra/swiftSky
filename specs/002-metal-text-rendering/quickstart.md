@@ -65,6 +65,9 @@ The script is unchanged in how it is used. It now also:
 > a uniformly black surface take `--no-ship --no-debug-overlay`, and the text checks (5 to 11) add
 > `--no-ship`. `--no-ship` is a debug argument, so a Release build always draws the ship (check 13).
 >
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+>
 > **Since 011-draw-allocation-counter**: checks 15 and 16 use 011's "The method"
 > ([quickstart](../011-draw-allocation-counter/quickstart.md)), not Instruments.
 

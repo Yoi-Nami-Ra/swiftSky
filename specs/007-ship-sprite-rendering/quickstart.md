@@ -10,6 +10,9 @@ the reasons in [research.md](./research.md).
 `--no-ship --no-debug-overlay`. 002's text-comparison checks add `--no-ship` too. Release checks that
 expected uniform black now expect black with the ship centred and facing right (spec FR-014, FR-015).
 
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+
 ---
 
 ## Prerequisites

@@ -71,6 +71,9 @@ the iOS simulator, launch via Xcode's scheme arguments or `xcrun simctl launch <
 
 ### Manual (running app, instrumented build)
 
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
+
 | # | Check | Expected | Covers |
 |---|-------|----------|--------|
 | 12 | macOS instrumented build: launch, order the ship right ~500 units, then around the system; resize the window | The star at the origin, the station fixed at (400, 0), the two planets on their orbits; every body above the background and below the ship and the order overlay; sizes constant across resizes (one unit, one point) | SC-001, US1-1, US1-2 |

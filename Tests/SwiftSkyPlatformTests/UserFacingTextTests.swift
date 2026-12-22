@@ -16,6 +16,7 @@ struct UserFacingTextTests {
             (.geometryBufferCreationFailed, "graphics memory"),
             (.shipImageUnavailable(reason: "ship.png is missing"), "ship image (ship.png is missing)"),
             (.bodyImageUnavailable(reason: "star.png is missing"), "body image (star.png is missing)"),
+            (.backgroundImageUnavailable(reason: "space.jpg is missing"), "background image (space.jpg is missing)"),
         ]
     )
     func explanation(error: RendererError, fragment: String) {

@@ -4,7 +4,7 @@
 #
 # Usage: specs/021-ios-gpu-frame-capture/probe-macos.sh
 #   Builds the Debug macOS app, launches it with `open -n`, with
-#   --no-ship --no-debug-overlay, attaches lldb, and prints two parts:
+#   --no-ship --no-debug-overlay --no-background, attaches lldb, and prints two parts:
 #   1. COUNTS: hit counts over 10 s for draws, pipeline bindings, presents, viewport changes and
 #      pipeline-state / buffer creation (creations and viewport changes print a backtrace).
 #   2. SAMPLES: two samples, 5 s apart, of the bound pipeline, the bound vertex buffer (address, label,
@@ -40,7 +40,7 @@ xcodebuild -project "$ROOT/swiftSky.xcodeproj" -scheme "swiftSky (macOS)" -confi
 launch() {
   pkill -f "$BIN" 2>/dev/null || true
   sleep 1
-  open -n "$APP" --args --no-ship --no-debug-overlay || return 1
+  open -n "$APP" --args --no-ship --no-debug-overlay --no-background || return 1
   sleep 4
   pgrep -nf "$BIN"
 }

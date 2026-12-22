@@ -12,7 +12,7 @@ repository (`main`) with `origin` set to `git@github.com:Yoi-Nami-Ra/swiftSky.gi
 "2D Space opera in swift". Machine-specific notes (SSH and `gh` sign-in) go in the
 uncommitted `CLAUDE.local.md`, not here.
 
-Built so far: `specs/001-metal-app-shell` (a black Metal surface on both platforms, three layers,
+Built so far: `specs/001-metal-app-shell` (a Metal surface, black until SKY-35, on both platforms, three layers,
 an off-main frame loop, instrumentation), `specs/002-metal-text-rendering` (Metal-drawn text from
 a glyph atlas), `specs/003-debug-overlay` (live frame statistics drawn on screen in Debug and
 instrumented Release builds), `specs/004-ship-newtonian-motion` (one ship with frictionless Newtonian motion
@@ -77,6 +77,10 @@ tons, overflow-checked — applied through the hold's own add/remove or rejected
 that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
 its trade intents back through the same event queue).
+SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
+fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
+byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
+`--no-background` (instrumented builds) draws plain black again.
 The iOS app icon (SKY-13) is `Apps/iOS/AppIcon.icon`, a layered Icon Composer file whose two layers are
 byte-identical copies of `design/icons/app-icon-ios-{background,foreground}.png` (`verify.sh` checks), wired
 to the iOS target only with `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`; the launch screen stays black.
@@ -241,8 +245,8 @@ artifacts, keep them consistent with these templates.
   points after `poseTick`, the destination), the marker centre and the highlight centre (the sprite's
   whole-pixel centre). `poseTick` is a `render` argument from `FrameLoop`: `tickCount − 1` when
   interpolating, `tickCount` under `--no-interpolation`; `PlannedPath.tick(ofPoint:)` gives each point's
-  tick. Two pipelines share one distance-field fragment shader and blend with `max`, which is right only
-  over the black background. Sizes and colour are `OrderOverlayStyle` (no design yet). Drawn between the
+  tick. Two pipelines share one distance-field fragment shader and blend with `max`, which matches "over" only
+  on black: over the space background a line shows where it is brighter than the image. Sizes and colour are `OrderOverlayStyle` (no design yet). Drawn between the
   background and the ship.
 - The debug overlay's ship and order lines (015), in `DebugOverlay.swift`: `pos`, `vel`, `speed`,
   `heading`, `turn`, then `order   none` or the phase with `dest` and `dist`. `DebugOverlayShip` is taken
@@ -418,9 +422,10 @@ artifacts, keep them consistent with these templates.
   process-wide), and depend on the counter, the rendering and the logic layers to name `RenderSurface`, `Vector2` and
   `SimulationState`. They must never create a Metal device; `verify.sh` enforces this.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
-  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn and
+  and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn,
+  `--no-background` draws plain black instead of the space image (SKY-35) and
   `--no-bodies` stops the star system's bodies (024); together with
-  `--no-debug-overlay` it leaves the uniformly black surface that 001's and 002's visible-output checks
+  `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`

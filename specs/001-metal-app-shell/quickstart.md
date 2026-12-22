@@ -63,6 +63,9 @@ component was found missing on a machine where everything had previously built.
 > **Since 003-debug-overlay**: a Debug or instrumented Release build shows the live debug overlay by default.
 > Launch with `--no-debug-overlay` for every check below that expects a uniformly black surface.
 > Release builds are unaffected.
+>
+> **Since SKY-35**: the space image is the background. Runs that expect a uniformly black surface add
+> `--no-background` (a debug argument); Release builds always draw the image.
 
 | # | Check | Expected | Criterion |
 |---|-------|----------|-----------|

@@ -1,9 +1,10 @@
 // swiftSky shaders.
 //
-// Draws per frame, in one pass and in this order (007 FR-009, 014 FR-009): the black background, the
-// order overlay while an order is flown, the ship, then any text.
+// Draws per frame, in one pass and in this order (007 FR-009, 014 FR-009): the background, the
+// bodies, the order overlay while an order is flown, the ship, then any text.
 //
-// The background is a full-screen quad rendered as a triangle strip, filled black. It is trivial by
+// The background is the space image (SKY-35, `swiftsky_background_fragment`). Under `--no-background`,
+// instrumented builds draw a full-screen quad filled black instead. That quad is trivial by
 // design: the point of 001 FR-002a is that a real draw path exists and is exercised. A pass that merely
 // cleared the surface would leave shader compilation, pipeline-state creation, geometry binding and
 // draw submission untested. Its vertex positions arrive in clip space, so a surface resize changes the
@@ -161,6 +162,16 @@ fragment float4 swiftsky_sprite_fragment(
     return image.sample(trilinear, in.uv);
 }
 
+/// The space background (SKY-35): opaque, drawn with the sprite vertex shader. Clamped to the edge, so
+/// the image's border never mixes with transparent black at the surface's edge.
+fragment float4 swiftsky_background_fragment(
+    swiftsky::SpriteRasterizerData in [[stage_in]],
+    texture2d<float> image [[texture(0)]])
+{
+    constexpr sampler trilinear(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    return image.sample(trilinear, in.uv);
+}
+
 // MARK: - Order overlay (014-order-overlay, 026-dock-order)
 //
 // Instanced draws while an order is flown: the planned path's line, one quad per segment, then the
@@ -173,8 +184,8 @@ fragment float4 swiftsky_sprite_fragment(
 // `[[position]]` gives the fragment shader, so the shape is drawn where the tests put it.
 //
 // Blending is `max`, not "over" (research R5): consecutive capsules overlap at every joint, and "over"
-// would brighten each overlap. The overlay is drawn on the black background only, where `max` and
-// "over" agree.
+// would brighten each overlap. `max` agrees with "over" only on black; over the space background
+// (SKY-35) a line shows where it is brighter than the image.
 
 namespace swiftsky {
 
