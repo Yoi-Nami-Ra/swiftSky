@@ -11,7 +11,7 @@ description: |
   Done when: tests cover the jump-radius rule and the arrival position; a jump
   both ways works on iOS and macOS with no frame-time spike beyond budget.
 platform: macos
-status: in-progress
+status: done
 phase: Phase1
 priority: medium
 parent: 48
