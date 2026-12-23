@@ -48,8 +48,9 @@ jobs:
     needs: scope
     # Runs even if `scope` failed, and then in full: a skipped job would count as a passed required check.
     if: ${{ !cancelled() }}
-    # When only tickets changed, the two macOS scans run no step, on a runner that starts at once. The job
-    # itself still runs, because the ruleset waits for its name. The `actions` scan always runs in full.
+    # When only tickets changed, the two macOS scans only upload an empty result, on a runner that starts at
+    # once. The job itself still runs, because the ruleset waits for its name. The `actions` scan always runs
+    # in full.
     runs-on: ${{ needs.scope.outputs.tickets-only == 'true' && 'ubuntu-latest' || matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -104,4 +105,16 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         if: env.SCAN == 'true'
         with:
+          category: /language:${{ matrix.language }}
+      # Without a result for every configuration on `main`, the CodeQL check is neutral ("configurations not
+      # found") and the ruleset blocks the merge.
+      - name: Write an empty result
+        if: env.SCAN != 'true'
+        run: |
+          echo '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"CodeQL","rules":[]}},"results":[]}]}' \
+            > "$RUNNER_TEMP/empty.sarif"
+      - uses: github/codeql-action/upload-sarif@v4
+        if: env.SCAN != 'true'
+        with:
+          sarif_file: ${{ runner.temp }}/empty.sarif
           category: /language:${{ matrix.language }}
