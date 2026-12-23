@@ -12,8 +12,10 @@ description: |
 
   Design alignment (2026-12-23):
   Surviving loot reflects cargo already damaged through armour penetration
-  (SKY-121). Player destruction and reloading must not erase debt, story
-  progress, hidden-coordinate progress or AI unlock state.
+  (SKY-121). Reloading after the player's destruction must not reset debt,
+  story progress, hidden-coordinate progress or AI unlock state. Open
+  decision: whether changes to them since the last save survive the
+  destruction, or they return to their saved values like the rest.
 platform: macos
 status: refine
 phase: Phase1
