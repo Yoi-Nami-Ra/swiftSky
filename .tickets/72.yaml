@@ -7,6 +7,11 @@ description: |
   Kept readable: no spreadsheet-style tables.
 
   Done when: the trend shows on iOS and macOS and is readable by VoiceOver.
+
+  Design alignment (2026-12-23):
+  Known prices are limited by visited stations, owned charts and faction
+  access. The market must not reveal exact prices for unknown or unreachable
+  systems.
 platform: macos
 status: idea
 phase: Phase2

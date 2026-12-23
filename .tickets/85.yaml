@@ -7,10 +7,16 @@ description: |
   and reputation (SKY-83). Contraband sells at a premium.
 
   Done when: tests cover scan chance, fine and confiscation.
+
+  Design alignment (2026-12-23):
+  Contraband includes unlicensed charts, cracked drive firmware, sealed cargo,
+  hidden compartments and illegal ship AI, not only commodities. Arriving off
+  an approved lane is itself an offence. Scan outcomes may include fines,
+  confiscation and reputation loss.
 platform: macos
 status: idea
 phase: Phase3
 priority: medium
 parent: 82
-blocked_by: [52, 83]
+blocked_by: [52, 83, 118, 124]
 designs: []

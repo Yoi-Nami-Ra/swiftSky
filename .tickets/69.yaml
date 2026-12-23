@@ -8,6 +8,10 @@ description: |
 
   Done when: headless tests cover the price curve; selling a lot at one
   station lowers its price there.
+
+  Design alignment (2026-12-23):
+  Prices may also reflect legality, inspection risk and chart access; a cheap
+  fringe price is not automatically available to a legal trader.
 platform: macos
 status: idea
 phase: Phase2

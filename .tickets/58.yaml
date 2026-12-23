@@ -12,6 +12,12 @@ description: |
 
   Done when every child is done and a fight with one hostile, from targeting
   to collecting the loot, works on iOS and macOS within the frame budget.
+
+  Design alignment (2026-12-23):
+  Combat also includes the agreed ship-energy model (SKY-119), three shield
+  regeneration classes (SKY-120), armour penetration and internal damage
+  (SKY-121), and battery-powered boosters (SKY-126). SKY-59 remains the narrow
+  hull-and-delayed-shield foundation and is not reopened.
 platform: macos
 status: idea
 phase: Phase1

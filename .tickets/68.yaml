@@ -8,6 +8,10 @@ description: |
 
   Done when: headless tests cover a production cycle, starvation and the
   storage limit.
+
+  Design alignment (2026-12-23):
+  Station stock and production must be able to include fuel and other
+  strategic goods whose shortages affect travel, not only trade prices.
 platform: macos
 status: idea
 phase: Phase2

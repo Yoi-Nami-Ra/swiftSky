@@ -19,10 +19,15 @@ description: |
   Done when: a comparison table of the surveyed games is written under
   Findings, with a recommended cargo model (unit, capacity rule, whether
   cargo mass affects flight), and SKY-52 updated or follow-up tickets named.
+
+  Design alignment (2026-12-23):
+  Also compare hidden compartments, sealed cargo, passengers, charts as non-
+  commodity items, cargo damage by hold fullness, and component-size weights
+  for internal damage. The recommendation must support SKY-121 and SKY-85.
 platform: macos
 status: ready
 phase: Phase1
-priority: medium
+priority: high
 parent: null
 blocked_by: []
 designs: []

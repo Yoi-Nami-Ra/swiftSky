@@ -1,0 +1,18 @@
+id: 123
+title: "Add hidden coordinates from Marek"
+type: feature
+description: |
+  Lisia Lapa stores encrypted coordinates from Marek's voyages. A
+  coordinate surfaces when the ship comes near the place he marked, not from
+  a menu. The first cache near Haven Reach contains spare parts, cash,
+  Marek's note and an unlicensed chart fragment.
+
+  Done when: tests cover proximity triggering, one-time discovery and saved
+  progress; the first cache can be found in play.
+platform: macos
+status: refine
+phase: Phase2
+priority: medium
+parent: null
+blocked_by: [57, 117, 122]
+designs: []

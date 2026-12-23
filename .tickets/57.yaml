@@ -9,10 +9,17 @@ description: |
 
   Done when: headless tests round-trip the state and load an older version;
   quitting and relaunching keeps the state on iOS and macOS.
+
+  Design alignment (2026-12-23):
+  The versioned save format must reserve or include fuel, battery and energy
+  state, installed ship components, shield and armour state, owned charts and
+  licences, debt, reputation, story flags, hidden-coordinate progress and the
+  locked or unlocked state of the ship AI. Loading an older save supplies safe
+  defaults for fields added later. Ship state is keyed through SKY-99.
 platform: macos
-status: ready
+status: refine
 phase: Phase1
 priority: medium
 parent: 48
-blocked_by: [53, 55]
+blocked_by: [53, 55, 99]
 designs: []

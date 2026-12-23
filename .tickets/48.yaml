@@ -16,6 +16,13 @@ description: |
 
   Done when every child is done and one full trade run (buy, jump, sell, quit,
   relaunch, credits kept) works on iOS and macOS.
+
+  Design alignment (2026-12-23):
+  This is the generic Phase 1 loop, not the named story opening. The agreed
+  world design adds charted and licensed lanes, jump fuel, ship energy, shield
+  classes, armour penetration, debt, hidden coordinates and the illegal ship
+  AI Ruda. Follow-ups SKY-116 to SKY-126 cover the missing foundations; the
+  named opening and first mission remain later story work.
 platform: macos
 status: idea
 phase: Phase1

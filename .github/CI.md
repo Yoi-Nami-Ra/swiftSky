@@ -51,8 +51,10 @@ requests only:
 2. nothing outside `.tickets/` changed since an earlier commit of the pull request on which every required
    check and `CodeQL` passed.
 
-`verify` then checks only the ticket statuses, and `analyze (c-cpp)` and `analyze (swift)` do nothing.
-`analyze (actions)` and `dependency-review` take seconds and always run. If the earlier checks were red,
+`verify` then checks only the ticket statuses. `analyze (c-cpp)` and `analyze (swift)` upload an empty
+SARIF under their usual categories instead of scanning: no code in those languages changed, and the
+code-scanning rule still sees the configurations it expects from `main`. `analyze (actions)` and
+`dependency-review` take seconds and always run. If the earlier checks were red,
 cancelled or still running, or the script fails, everything runs in full. Pushing before the earlier run
 ends cancels it, so wait for green first. Pushes to `main` always run in full, so code scanning keeps an
 up-to-date baseline.

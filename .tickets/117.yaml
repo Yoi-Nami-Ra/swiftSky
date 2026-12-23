@@ -1,0 +1,19 @@
+id: 117
+title: "Model charted and licensed lanes"
+type: feature
+description: |
+  Follow-up to SKY-55 and SKY-54. Lanes and systems have chart states:
+  unknown, known-unlicensed, licensed and story-hidden. Route finding uses
+  known lanes only and reports whether each leg is legal. New Eden can be
+  visible on old charts while having no reachable route. Wormholes are story
+  events, not ordinary lanes.
+
+  Done when: headless tests cover chart states, legal and unlicensed routes,
+  unknown routes and a visible-but-unreachable system.
+platform: macos
+status: refine
+phase: Phase1
+priority: high
+parent: 48
+blocked_by: [55]
+designs: []

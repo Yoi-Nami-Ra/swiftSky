@@ -10,10 +10,14 @@ description: |
 
   Done when: selection, clearing and the off-screen arrow work on iOS and
   macOS; tests cover the hit test that picks a ship over a move order.
+
+  Design alignment (2026-12-23):
+  The target display includes armour as well as hull and shields. Internal
+  damage may be shown later when SKY-121 exposes it.
 platform: macos
 status: ready
 phase: Phase1
 priority: medium
 parent: 58
-blocked_by: [50, 60]
+blocked_by: [50, 60, 121]
 designs: []

@@ -9,6 +9,11 @@ description: |
   scans (SKY-85), territory on the galaxy map (SKY-86).
 
   Done when every child is done.
+
+  Design alignment (2026-12-23):
+  Supersedes territorial ownership as the only faction model. Factions may
+  hold territory, but may instead exercise authority, influence or services.
+  The Chart Guild and the Quiet Hand need not own systems.
 platform: macos
 status: idea
 phase: Phase3

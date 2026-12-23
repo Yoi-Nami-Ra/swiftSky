@@ -1,0 +1,18 @@
+id: 122
+title: "Define Lisia Lapa starting ship"
+type: feature
+description: |
+  Define the inherited light transport Lisia Lapa as data: cargo and
+  hidden compartment, one light weapon, fuel range, engine, generator,
+  battery, shield class, armour, cracked drive firmware and temperamental
+  jump drive. The ship has a story identity separate from a generic hull.
+
+  Done when: the starting ship loads from data through SKY-99 and tests cover
+  its derived stats.
+platform: macos
+status: refine
+phase: Phase1
+priority: medium
+parent: 73
+blocked_by: [99, 116, 119, 120, 121]
+designs: []

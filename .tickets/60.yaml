@@ -9,10 +9,16 @@ description: |
 
   Done when: headless tests cover fire rate, projectile motion, lifetime
   expiry, hits and the pool limit.
+
+  Design alignment (2026-12-23):
+  Weapon data must include energy cost and damage type from the start.
+  Ballistic weapons use minimal energy; energy weapons draw from the shared
+  ship-energy model in SKY-119. Hit events carry the data SKY-121 needs for
+  armour penetration and internal damage.
 platform: macos
 status: ready
 phase: Phase1
 priority: medium
 parent: 58
-blocked_by: [59]
+blocked_by: [59, 119]
 designs: []

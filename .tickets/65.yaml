@@ -9,6 +9,12 @@ description: |
 
   Done when: tests cover accept, complete and fail (target escaped or the
   player died); one bounty can be done end to end on iOS and macOS.
+
+  Design alignment (2026-12-23):
+  The board is also the future home of delivery, escort, smuggling and story
+  contracts. This ticket may still implement bounties only, but the mission
+  model must not assume that every contract is a kill target. Debt instalments
+  are SKY-125.
 platform: macos
 status: ready
 phase: Phase1

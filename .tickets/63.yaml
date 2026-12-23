@@ -12,10 +12,16 @@ description: |
   Done when: headless tests cover the state transitions and that a docked
   ship is neither targeted nor attacked (SKY-95); a hostile spawns and
   attacks on iOS and macOS.
+
+  Design alignment (2026-12-23):
+  Hostile NPCs use the same energy, shield-class and armour models as the
+  player (SKY-119, SKY-120, SKY-121). Fleeing considers shields, armour and
+  internal damage, not hull alone. The first hostile is the archetype for a
+  lone raider; faction-specific behaviour comes later.
 platform: macos
-status: ready
+status: refine
 phase: Phase1
 priority: medium
 parent: 58
-blocked_by: [60, 87, 99]
+blocked_by: [60, 87, 99, 119, 120, 121]
 designs: []

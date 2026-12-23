@@ -1,0 +1,20 @@
+id: 116
+title: "Add jump fuel and range"
+type: feature
+description: |
+  Follow-up to SKY-55. Ships carry jump fuel and each lane jump consumes
+  fuel based on the route. A jump order is rejected with a named reason when
+  fuel is insufficient. Refuelling is available while docked. Open decisions:
+  fuel cost per lane or distance, tank sizes, whether a jump also drains
+  battery or requires shields to drop, and how a player without enough fuel
+  gets out of a system with nowhere to dock (today only Haven has stations).
+
+  Done when: headless tests cover fuel consumption, insufficient-fuel
+  rejection and refuelling; the player can see remaining jump fuel.
+platform: macos
+status: refine
+phase: Phase1
+priority: high
+parent: 48
+blocked_by: [55, 99]
+designs: []

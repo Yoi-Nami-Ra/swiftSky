@@ -11,6 +11,11 @@ description: |
 
   Done when every child is done and starving a station of an input visibly
   raises its output's price and draws NPC traders to supply it.
+
+  Design alignment (2026-12-23):
+  Design reservation: the living economy is still a draft. If adopted,
+  commodities and chains must include jump fuel, charts and contraband, and
+  NPC movement must obey lanes, fuel and chart legality.
 platform: macos
 status: idea
 phase: Phase2

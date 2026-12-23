@@ -1,0 +1,18 @@
+id: 119
+title: "Simulate ship energy and battery"
+type: feature
+description: |
+  Engine and generator are separate components. The generator produces
+  energy per second, surplus energy charges the battery, and weapons,
+  boosters and shield regeneration draw from the shared energy model.
+  Ballistic weapons use minimal energy.
+
+  Done when: headless tests cover production, battery charging and capacity,
+  energy consumption and insufficient-energy rejection.
+platform: macos
+status: refine
+phase: Phase1
+priority: high
+parent: 58
+blocked_by: [99]
+designs: []

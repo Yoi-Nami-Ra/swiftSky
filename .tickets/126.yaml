@@ -1,0 +1,17 @@
+id: 126
+title: "Add battery-powered boosters"
+type: feature
+description: |
+  Boosters draw energy from the battery and compete with weapons and
+  shield regeneration. Boosting stops or is rejected when energy is
+  insufficient. Exact thrust, duration and heat rules are open for refinement.
+
+  Done when: headless tests cover booster energy drain, insufficient-energy
+  behaviour and the effect on ship motion.
+platform: macos
+status: refine
+phase: Phase1
+priority: medium
+parent: 73
+blocked_by: [119]
+designs: []

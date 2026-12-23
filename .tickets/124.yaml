@@ -1,0 +1,19 @@
+id: 124
+title: "Unlock Ruda ship AI"
+type: feature
+description: |
+  Ship AI is forbidden for civilians and allowed only on military units.
+  Lisia Lapa's illegal AI Ruda is hidden from the start and unlocked by
+  something found in Marek's first cache. She remembers his voyages and helps
+  decrypt hidden coordinates. Detection risk during inspections is handled
+  with SKY-85 and SKY-96.
+
+  Done when: the locked and unlocked states save and load, the cache unlock
+  works, and Ruda can present the next hidden-coordinate clue.
+platform: macos
+status: refine
+phase: Phase2
+priority: medium
+parent: null
+blocked_by: [57, 123]
+designs: []

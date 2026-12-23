@@ -8,6 +8,11 @@ description: |
 
   Done when: tests cover each threshold; a hostile faction refuses docking on
   iOS and macOS.
+
+  Design alignment (2026-12-23):
+  Reputation also affects inspections, chart access, mission access, police
+  response and whether illegal equipment is tolerated, not only hostility,
+  docking and market markup.
 platform: macos
 status: idea
 phase: Phase3
