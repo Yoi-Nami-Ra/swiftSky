@@ -95,6 +95,7 @@ let package = Package(
                 .copy("Resources/star.png"),
                 .copy("Resources/planet.png"),
                 .copy("Resources/station.png"),
+                .copy("Resources/jump.png"),
                 .copy("Resources/space.jpg"),
             ],
             swiftSettings: layerSettings

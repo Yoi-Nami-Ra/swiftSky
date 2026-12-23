@@ -62,9 +62,15 @@ public enum Simulation {
                 // remaining ticks are no-ops, the tick count still advances below.
                 next.dock(at: target)
                 docked = true
+            } else if !docked, next.jump != nil {
+                // A jump flies instead of the autopilot (029 FR-003, FR-004): align,
+                // transition, arrive — the docking check above cannot fire, since a
+                // jump order cleared the move order it reads.
+                next.advanceJump()
             } else if !docked {
                 tick(&next.ship, &next.autopilot)
             }
+            if next.jumpFadeTicksRemaining > 0 { next.jumpFadeTicksRemaining -= 1 }
             // Shields recharge every tick, docked or not: nothing pauses (SKY-59, SKY-95).
             next.ship.health.tick()
         }

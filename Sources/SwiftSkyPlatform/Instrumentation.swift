@@ -278,6 +278,13 @@ struct Instrumentation {
                 reason=invalid-destination
                 """
             )
+        case .jumping:
+            Self.log.notice(
+                """
+                order dropped view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public)) \
+                reason=jumping
+                """
+            )
         }
     }
 

@@ -32,7 +32,7 @@ public struct SimulationState: Sendable, Equatable {
 
     /// The current order's planned path; empty until an order is accepted (010 FR-001). Written only by
     /// `setOrder(to:)`, so no advance can change it (FR-008).
-    public private(set) var plannedPath: PlannedPath
+    public internal(set) var plannedPath: PlannedPath
 
     /// Whether a management screen is open — "docked or not" (025 FR-008). The screen state is a
     /// logic-layer fact: opened only as an initial condition (`init(tickCount:ship:screenOpen:)`,
@@ -76,6 +76,20 @@ public struct SimulationState: Sendable, Equatable {
     /// The setter is module-internal, like the wallet's.
     public internal(set) var tradeReceipt: TradeReceipt
 
+    /// The star system the ship is in, by index into the galaxy (029 FR-001, SKY-55).
+    /// The first system at launch; changed only by a jump's arrival transition.
+    public internal(set) var currentSystemIndex: Int
+
+    /// The jump in progress, if any (029 FR-001). Set only by `setJumpOrder`, cleared
+    /// by arrival, by drifting back inside the jump radius while aligning, or by a
+    /// new move order while aligning.
+    public internal(set) var jump: JumpOrder?
+
+    /// Arrival fade countdown for the renderer (029): ticks left and the total it
+    /// started from, armed at jump arrival, counted down per tick. Zero at launch.
+    public internal(set) var jumpFadeTicksRemaining: Int
+    public internal(set) var jumpFadeTotalTicks: Int
+
     /// The state at launch, before any tick has been advanced, with the launch ship (004 FR-002).
     public init() {
         self.init(tickCount: 0)
@@ -105,6 +119,10 @@ public struct SimulationState: Sendable, Equatable {
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.
+        self.currentSystemIndex = 0
+        self.jump = nil
+        self.jumpFadeTicksRemaining = 0
+        self.jumpFadeTotalTicks = 0
         self.credits = 1_000
         self.marketOpen = false
         self.tradeReceipt = TradeReceipt(
@@ -124,11 +142,13 @@ public struct SimulationState: Sendable, Equatable {
     /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
     /// a no-op when the ship is not docked, so every pre-existing flight is unchanged.
     ///
-    /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite.
+    /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite or a jump
+    ///   is transitioning (029).
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
-        guard let order = MoveOrder(destination: destination) else { return false }
+        guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
         undock()
+        cancelAligningJump()
         autopilot.setOrder(order, for: ship)
         plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
         return true
@@ -147,14 +167,17 @@ public struct SimulationState: Sendable, Equatable {
     ///   - destination: The world point under the tap or click.
     ///   - system: The loaded star system. `nil` — no system, or the load failed — means nothing
     ///     is dockable and every order is a plain move order (the safe degradation, research R6).
-    /// - Returns: The order now flying, or `nil` if the point was rejected — the state unchanged.
+    /// - Returns: The order now flying, or `nil` if the point was rejected or a jump is
+    ///   transitioning (029) — the state unchanged.
     @discardableResult
     public mutating func setOrder(to destination: Vector2, system: StarSystem?) -> MoveOrder? {
+        guard !isJumpTransitioning else { return nil }
         let target = system.flatMap { Docking.dockTarget(under: destination, in: $0) }
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil
         }
         undock()
+        cancelAligningJump()
         autopilot.setOrder(order, for: ship)
         plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
         return order

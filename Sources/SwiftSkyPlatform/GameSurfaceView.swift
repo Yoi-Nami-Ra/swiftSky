@@ -27,6 +27,13 @@ import UIKit
 public struct GameSurfaceView: View {
     @State private var host = LoopHost()
 
+    /// Reduce Motion, read here on the main thread and carried by the jump intent
+    /// (029, SKY-55): the loop and logic layer never read accessibility settings.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Key presses reach `onKeyPress` only while the surface holds keyboard focus (029).
+    @FocusState private var surfaceFocused: Bool
+
     public init() {}
 
     public var body: some View {
@@ -62,6 +69,22 @@ public struct GameSurfaceView: View {
             }
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
             .ignoresSafeArea()
+            // The surface takes keyboard focus on appearance and takes it back when the docked
+            // screen closes, whose buttons held it; no focus ring over the game.
+            .focusable()
+            .focusEffectDisabled()
+            .focused($surfaceFocused)
+            .onAppear { surfaceFocused = true }
+            .onChange(of: ready.screenModel.isDocked) { _, isDocked in
+                if !isDocked { surfaceFocused = true }
+            }
+            // Interim jump trigger (029, SKY-55) until the galaxy map screen
+            // (SKY-56) selects a destination: `j` orders a jump to the first lane
+            // neighbour; the logic refuses it inside the jump radius or docked.
+            .onKeyPress(KeyEquivalent("j")) {
+                host.post(.jumpRequested(reduceMotion: reduceMotion))
+                return .handled
+            }
 
             // The docked screen over the surface (027 FR-001, FR-002, contracts C1, C2, C9,
             // research R1): a plain conditional opaque layer — never a modal presentation, no
@@ -130,7 +153,7 @@ public struct GameSurfaceView: View {
         /// The launch system (024 FR-008, contract C20): the bundled file's first system, loaded once
         /// by `buildSetup()` in every build — plain Release included, because every build draws
         /// bodies (024 contract C32). `nil` when the load failed: the game runs with none.
-        var launchSystem: StarSystem?
+        var galaxy: GalaxyMap?
 
         /// The station market (028 FR-001, contracts/market-data.md C1, C6, research R2): the
         /// launch — drawn — system's stations' price tables, loaded once by `buildSetup()` in
@@ -221,7 +244,7 @@ public struct GameSurfaceView: View {
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
-                launchSystem: setup.launchSystem,
+                galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
                 commodityIDs: setup.commodityIDs,
@@ -234,7 +257,7 @@ public struct GameSurfaceView: View {
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
-                launchSystem: setup.launchSystem,
+                galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel
             )
@@ -288,9 +311,9 @@ public struct GameSurfaceView: View {
             // the instrumentation conditional: every build draws bodies (024 contract C32). A failure
             // is a content bug surfaced by one log line, the commodity precedent's exact shape, and
             // the game runs with no bodies: the empty `DrawnBodies` draws nothing.
-            var launchSystem: StarSystem?
+            var galaxy: GalaxyMap?
             do {
-                launchSystem = try StarSystemList.load().systems.first
+                galaxy = try GalaxyMap.load()
             } catch {
                 Logger(subsystem: "com.swiftsky.app", category: "frame")
                     .error("star system unavailable: \(String(describing: error), privacy: .public)")
@@ -308,7 +331,7 @@ public struct GameSurfaceView: View {
             // prices (C3).
             var marketData: StationMarketData?
             do {
-                let stationIDs = launchSystem?.bodies
+                let stationIDs = galaxy?.systems.first?.system.bodies
                     .filter { $0.kind == .station }
                     .map(\.id) ?? []
                 marketData = try StationMarketData.load(stationIDs: stationIDs)
@@ -372,7 +395,7 @@ public struct GameSurfaceView: View {
                 // it per frame as ever (024 C17–C19).
                 let overlay = DebugOverlay(
                     commodityNames: commodityNames,
-                    bodyNames: launchSystem?.bodies.map(\.name) ?? []
+                    bodyNames: galaxy?.systems.first?.system.bodies.map(\.name) ?? []
                 )
                 overlay.showsCargo = DebugCargoOption(arguments: arguments).showsCargo
                 renderer.debugOverlay = overlay
@@ -383,7 +406,7 @@ public struct GameSurfaceView: View {
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
             renderer.drawsBackground = !DebugBackgroundOption(arguments: arguments).hidesBackground
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
-            setup.launchSystem = launchSystem
+            setup.galaxy = galaxy
             setup.marketData = marketData
             setup.commodityNames = commodityNames
             setup.commodityIDs = commodityIDs
@@ -401,7 +424,7 @@ public struct GameSurfaceView: View {
             return .success(setup)
             #else
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
-            setup.launchSystem = launchSystem
+            setup.galaxy = galaxy
             setup.marketData = marketData
             return .success(setup)
             #endif

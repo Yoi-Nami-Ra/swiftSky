@@ -64,7 +64,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// contract C20, research R4): loaded by the platform layer at launch — the first system in the
     /// file — and never reloaded, mutated or locked. `nil` (a failed or absent load) yields the
     /// empty `DrawnBodies` every frame, and nothing draws. Loop thread only, like `renderer`.
-    private let launchSystem: StarSystem?
+    private let galaxy: GalaxyMap?
+
+    /// The system the ship is currently in (029 FR-005, SKY-55): resolved from the
+    /// state's index into the loaded galaxy, so a jump's arrival swaps bodies,
+    /// orders, market and snapshot resolution together. `nil` when no galaxy loaded.
+    private var currentSystem: StarSystem? {
+        guard let galaxy, galaxy.systems.indices.contains(state.currentSystemIndex) else { return nil }
+        return galaxy.systems[state.currentSystemIndex].system
+    }
 
     /// The station market (028 FR-001, contracts/market-data.md C1, C6, research R2): loaded by
     /// the platform layer at launch — beside the launch system, in every build, because the
@@ -72,7 +80,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// reloaded, mutated or locked. `nil` (a failed or absent load) degrades to the empty data
     /// at the drain: no station has a table, Trade opens nothing and every trade reports
     /// `notDockedAtStation` (C3) — no crash, no partial prices. Loop thread only, like
-    /// `launchSystem`.
+    /// the galaxy.
     private let marketData: StationMarketData?
 
     /// The main-thread screen model (025 FR-007, contract C11, research R6): created once in
@@ -209,13 +217,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     init(
         renderer: Renderer,
         layer: CAMetalLayer,
-        launchSystem: StarSystem?,
+        galaxy: GalaxyMap?,
         marketData: StationMarketData?,
         screenModel: ScreenModel
     ) {
         self.renderer = renderer
         self.layer = layer
-        self.launchSystem = launchSystem
+        self.galaxy = galaxy
         self.marketData = marketData
         self.screenModel = screenModel
         // Assume 60 Hz until the display tells us otherwise.
@@ -250,7 +258,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     convenience init(
         renderer: Renderer,
         layer: CAMetalLayer,
-        launchSystem: StarSystem?,
+        galaxy: GalaxyMap?,
         marketData: StationMarketData?,
         screenModel: ScreenModel,
         commodityIDs: [String],
@@ -259,7 +267,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         self.init(
             renderer: renderer,
             layer: layer,
-            launchSystem: launchSystem,
+            galaxy: galaxy,
             marketData: marketData,
             screenModel: screenModel
         )
@@ -268,7 +276,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         // `debugShipSpin` hand-off shape.
         self.commodityIDs = commodityIDs
         guard startDocked,
-              let system = launchSystem,
+              let system = galaxy?.systems.first?.system,
               let target = Docking.nearestDockTarget(to: state.ship.position, in: system)
         else { return }
         state.docked = target
@@ -450,13 +458,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #endif
             case .moveOrderRequested(let request):
                 #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: launchSystem)
+                let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
                 // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
                 // written after the counted stretch.
                 pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
                 if case .ordered = outcome { arrivalLogged = false }
                 #else
-                _ = request.apply(to: &state, camera: lastDrawnCamera, system: launchSystem)
+                _ = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
                 #endif
             case .screenLeaveRequested:
                 // The leave intent's state effect, a logic-layer transition applied at the boundary:
@@ -488,7 +496,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #if SWIFTSKY_INSTRUMENTATION
                 pendingTradeLines.append(.marketOpen)
                 #endif
-                state.openMarket(markets: marketData ?? .empty, system: launchSystem)
+                state.openMarket(markets: marketData ?? .empty, system: currentSystem)
             case .closeMarketRequested:
                 // The market's back control (028 spec FR-012, contracts/trade.md C12): the
                 // idempotent close transition, applied in queue order like every intent —
@@ -505,11 +513,21 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 // lands in the receipt the publish carries to the screen (FR-015). With the
                 // empty market data every trade reports `notDockedAtStation` (C3).
                 #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, market: marketData ?? .empty, system: launchSystem)
+                let outcome = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
                 pendingTradeLines.append(.trade(request: request, outcome: outcome))
                 #else
-                _ = request.apply(to: &state, market: marketData ?? .empty, system: launchSystem)
+                _ = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
                 #endif
+            case .jumpRequested(let reduceMotion):
+                // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
+                // (SKY-56) selects a destination, the interim trigger jumps to the
+                // first lane neighbour; the logic entry point already takes the
+                // explicit destination and refuses inside the radius, docked, or
+                // mid-jump, changing nothing.
+                if let galaxy,
+                   let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
+                    _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+                }
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
                 break
@@ -569,7 +587,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             // of it (C13) — the way the debug overlay's cargo names resolve (022, C17). Unresolvable
             // only if no system or a stale index, which the docked state cannot produce; the index is
             // the honest fallback either way. All after the counted stretch, like the line itself.
-            let body = launchSystem.flatMap { system in
+            let body = currentSystem.flatMap { system in
                 system.bodies.indices.contains(docked.bodyIndex) ? system.bodies[docked.bodyIndex].name : nil
             } ?? "body \(docked.bodyIndex)"
             instrumentation.recordDocked(body: body, tickCount: docked.tickCount)
@@ -596,7 +614,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             // snapshot builds its market rows only while the state's market-open flag is set, so
             // the closed frame's candidate costs what it did before the feature (C4).
             stateOpen: state.docked != nil,
-            candidate: { ScreenSnapshot(state: state, system: launchSystem, market: marketData ?? .empty) },
+            candidate: { ScreenSnapshot(state: state, system: currentSystem, market: marketData ?? .empty) },
             timestamp: frameTimestamp
         ) else { return }
         let sequence = screenChannel.sequence
@@ -762,7 +780,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         //     `--no-interpolation` ship pose uses — never interpolated (contract C18). Fixed-capacity
         //     stack storage, six cos/sin calls for the launch system, nothing allocated; an absent
         //     system (the load-failed launch, FR-008) is the empty value, which draws nothing.
-        let bodies = launchSystem?.drawnBodies(atTick: state.tickCount) ?? .empty
+        let bodies = currentSystem?.drawnBodies(atTick: state.tickCount) ?? .empty
 
         // 4a. Each arrival is logged once (008 FR-015, SC-007b): one comparison and one flag test, in
         //     debug and profiling builds only. Noted here, written after the counted stretch.

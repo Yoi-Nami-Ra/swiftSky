@@ -49,6 +49,8 @@ public struct MoveOrderRequest: Sendable, Equatable {
     /// research R6, 026 FR-014, contract C19, C21).
     func apply(to state: inout SimulationState, camera: Camera?, system: StarSystem?) -> MoveOrderOutcome {
         guard let camera else { return .noCamera }
+        // Ignored, not merely refused as a bad point, so the log line names the reason (029).
+        guard !state.isJumpTransitioning else { return .jumping }
         let destination = camera.world(fromView: viewPoint)
         guard let order = state.setOrder(to: destination, system: system) else { return .invalidDestination }
         return .ordered(destination: order.destination, dockTarget: order.dockTarget)
@@ -65,4 +67,6 @@ enum MoveOrderOutcome: Equatable {
     case noCamera
     /// The world point was not finite; the state is unchanged.
     case invalidDestination
+    /// A jump is transitioning (029); the state is unchanged.
+    case jumping
 }
