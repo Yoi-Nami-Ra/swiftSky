@@ -1,0 +1,20 @@
+id: 121
+title: "Add armour penetration damage"
+type: feature
+description: |
+  Armour fully protects at first. Penetration chance is
+  (full armour - current armour) / full armour * 2. A penetration has a 70%
+  chance to damage an internal component, weighted by component size. Cargo
+  damage chance depends on how full the hold is. Some components may resist
+  penetration. Open decision: whether 100% penetration at half armour is
+  intended, or the formula needs a cap or softer curve.
+
+  Done when: headless tests cover the formula, internal-component weighting,
+  cargo damage and resistant components.
+platform: macos
+status: refine
+phase: Phase1
+priority: high
+parent: 58
+blocked_by: [99, 120]
+designs: []

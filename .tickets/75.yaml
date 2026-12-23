@@ -8,6 +8,11 @@ description: |
 
   Done when: an outfit can be bought and installed on iOS and macOS, with
   VoiceOver labels on every control.
+
+  Design alignment (2026-12-23):
+  The outfitter shows energy balance, battery, fuel, shield regeneration
+  class, armour and component legality. Cracked firmware and illegal ship AI
+  are unavailable from a legal outfitter.
 platform: macos
 status: idea
 phase: Phase2

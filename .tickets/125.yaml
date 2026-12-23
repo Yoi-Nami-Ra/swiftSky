@@ -1,0 +1,19 @@
+id: 125
+title: "Add debt instalments and collector"
+type: feature
+description: |
+  The player inherits Lisia Lapa with a debt to the Quiet Hand, partly
+  from repairing her after Marek's last expedition. The debt is paid in
+  instalments. Missing a payment brings consequences and visitors, not
+  instant game over. Working for the smugglers can pay faster at a reputation
+  cost.
+
+  Done when: tests cover instalment due dates, payment, missed payment and
+  saved debt state.
+platform: macos
+status: refine
+phase: Phase2
+priority: medium
+parent: null
+blocked_by: [57, 65]
+designs: []

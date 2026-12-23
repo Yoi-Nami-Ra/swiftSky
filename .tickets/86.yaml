@@ -1,5 +1,5 @@
 id: 86
-title: "Show faction territory on the galaxy map"
+title: "Show faction influence on the galaxy map"
 type: feature
 description: |
   Part of SKY-82. The galaxy map (SKY-56) tints each system by the owning
@@ -7,10 +7,15 @@ description: |
 
   Done when: territory and standing show on iOS and macOS and are readable
   without relying on colour alone.
+
+  Design alignment (2026-12-23):
+  Supersedes owner-only territory tinting. The map shows faction authority,
+  influence, services, safety and chart legality, readable without relying on
+  colour alone. Depends on chart states in SKY-117.
 platform: macos
 status: idea
 phase: Phase3
 priority: medium
 parent: 82
-blocked_by: [56, 83]
+blocked_by: [56, 83, 117]
 designs: []

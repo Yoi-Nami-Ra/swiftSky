@@ -6,6 +6,10 @@ description: |
   cycle time (e.g. ore + energy cells to steel). Logic layer only.
 
   Done when: headless tests cover loading recipes and rejecting invalid ones.
+
+  Design alignment (2026-12-23):
+  Recipes and commodity data must be able to represent jump fuel, chart
+  licences or fragments, and contraband, even if those chains arrive later.
 platform: macos
 status: idea
 phase: Phase2

@@ -17,10 +17,17 @@ description: |
   Done when: ship data, cargo included, is held in and read through a keyed
   lookup in the logic layer, headless tests cover lookup, insert and a missing
   key, and the allocation counter still reads allocs=0 on frames without input.
+
+  Design alignment (2026-12-23):
+  Ship data must include hull and class, cargo and hidden cargo, fuel, engine,
+  generator, battery, shield class and state, armour, component size and
+  penetration resistance, firmware state, owner and story identity such as
+  Lisia Lapa. This is a Phase 1 foundation for combat, outfitting, saving and
+  the starting ship.
 platform: macos
 status: refine
 phase: Phase1
-priority: medium
+priority: high
 parent: null
 blocked_by: []
 designs: []

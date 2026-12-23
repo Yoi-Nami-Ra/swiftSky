@@ -11,6 +11,12 @@ description: |
 
   Done when every child is done and an outfit change visibly changes
   acceleration and turn rate.
+
+  Design alignment (2026-12-23):
+  Outfits also include generator, battery, shield generator, armour, firmware,
+  hidden holds and, if adopted, solar charging and a fuel refinery. Engine and
+  generator are separate components. Illegal firmware and ship AI are not
+  ordinary legal outfits.
 platform: macos
 status: idea
 phase: Phase2

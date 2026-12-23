@@ -30,6 +30,12 @@ description: |
 
   Nothing pauses while the player is docked, and a docked ship cannot be
   targeted or damaged (SKY-95).
+
+  Design alignment (2026-12-23):
+  Illegal actions include contraband, unlicensed charts, cracked firmware,
+  illegal ship AI and unauthorised off-lane arrival. The design must cover
+  inspection, police response, hostiles waiting while the player is docked,
+  and vulnerability just after undocking before shields come online.
 platform: macos
 status: refine
 phase: Phase3

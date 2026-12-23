@@ -8,6 +8,12 @@ description: |
 
   Done when: buying a hull changes the drawn ship and its stats on iOS and
   macOS.
+
+  Design alignment (2026-12-23):
+  Supersedes the forced trade-in wording above: buying another hull must not
+  automatically take Lisia Lapa away. Keeping the current ship is allowed; the
+  final keep-forever policy remains open. Hull data includes slots and ship
+  class from SKY-74 and SKY-99.
 platform: macos
 status: idea
 phase: Phase2

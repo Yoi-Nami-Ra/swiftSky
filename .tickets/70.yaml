@@ -8,6 +8,10 @@ description: |
 
   Done when: tests cover route choice; traders are visible docking and
   leaving in the player's system on iOS and macOS within the frame budget.
+
+  Design alignment (2026-12-23):
+  NPC traders obey jump fuel, known charts, drive legality and inspection
+  risk. Smugglers may use unlicensed routes; legal traders may not.
 platform: macos
 status: idea
 phase: Phase2

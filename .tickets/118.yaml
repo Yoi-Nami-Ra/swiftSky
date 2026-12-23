@@ -1,0 +1,18 @@
+id: 118
+title: "Add drive firmware lockout"
+type: feature
+description: |
+  Civilian jump drives are firmware-locked to approved corridors.
+  Cracked firmware permits unlicensed lanes but is illegal and detectable.
+  Legal firmware rejects an unlicensed jump with a named reason. Free jump
+  remains rare late-game technology and is out of scope here.
+
+  Done when: tests cover legal rejection, cracked-firmware travel and the
+  firmware state being visible in ship data.
+platform: macos
+status: refine
+phase: Phase2
+priority: medium
+parent: 48
+blocked_by: [74, 117]
+designs: []

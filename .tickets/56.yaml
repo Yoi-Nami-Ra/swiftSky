@@ -11,10 +11,17 @@ description: |
 
   Done when: the map opens and closes on iOS and macOS, a route can be
   plotted and flown, and the screen works with VoiceOver.
+
+  Design alignment (2026-12-23):
+  The map must distinguish unknown, known-unlicensed, licensed and story-
+  hidden lanes or systems. Route plotting uses known lanes only, marks legal
+  and unlicensed legs differently, and can show New Eden as visible but
+  unreachable. Chart state and legality must be readable with VoiceOver, not
+  by colour alone. Depends on the chart model in SKY-117.
 platform: macos
-status: ready
+status: refine
 phase: Phase1
 priority: medium
 parent: 48
-blocked_by: [54, 55, 89]
+blocked_by: [54, 55, 89, 117]
 designs: []

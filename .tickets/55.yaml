@@ -10,6 +10,12 @@ description: |
 
   Done when: tests cover the jump-radius rule and the arrival position; a jump
   both ways works on iOS and macOS with no frame-time spike beyond budget.
+
+  Design alignment (2026-12-23):
+  Follow-ups: SKY-116 adds jump fuel and range, SKY-117 models charted and
+  licensed lanes, and SKY-118 adds the civilian drive firmware lockout. Jump
+  energy cost and whether shields must drop remain open design decisions; do
+  not expand this completed ticket to cover them.
 platform: macos
 status: done
 phase: Phase1

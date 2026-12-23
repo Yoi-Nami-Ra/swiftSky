@@ -8,6 +8,10 @@ description: |
 
   Done when: projectiles and hits are visible on iOS and macOS; 011's check
   25 stays at zero allocations per frame with 200 projectiles alive.
+
+  Design alignment (2026-12-23):
+  Hit effects distinguish shield hits, armour hits and penetrations into the
+  ship interior, while respecting Reduce Motion.
 platform: macos
 status: ready
 phase: Phase1

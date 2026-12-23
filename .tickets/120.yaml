@@ -1,0 +1,19 @@
+id: 120
+title: "Add three shield regeneration classes"
+type: feature
+description: |
+  Shield generators come in three classes: continuous regeneration,
+  regeneration only after full depletion with a wait, and on-demand
+  regeneration costing battery energy with a cooldown. Shields come online a
+  short time after undocking, and the class rules apply then too. This builds
+  on SKY-59 without reopening it.
+
+  Done when: headless tests cover all three classes, undocking delay and
+  energy costs.
+platform: macos
+status: refine
+phase: Phase1
+priority: high
+parent: 58
+blocked_by: [119]
+designs: []

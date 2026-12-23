@@ -15,6 +15,10 @@ description: |
 
   Done when: tick costs per ship count are recorded, a recommended structure
   is written under Findings, and the follow-up tickets are named.
+
+  Design alignment (2026-12-23):
+  The spike also considers energy, shield and armour ticks, NPC route legality
+  and the cost of keeping distant economy and story state coherent.
 platform: macos
 status: ready
 phase: Phase2

@@ -18,10 +18,17 @@ description: |
 
   Done when: headless tests cover derived stats, slot rules and that more
   mass means less acceleration.
+
+  Design alignment (2026-12-23):
+  Typed slots and derived stats must cover engine and generator separately,
+  battery capacity, energy production and consumption, fuel capacity, shield
+  capacity and regeneration class, armour, firmware lock state, hidden cargo
+  capacity, component size and penetration resistance. Mass and derived stats
+  feed flight, combat and jump checks.
 platform: macos
 status: idea
 phase: Phase2
 priority: medium
 parent: 73
-blocked_by: [52, 59, 60, 99]
+blocked_by: [52, 59, 60, 99, 119, 120, 121]
 designs: []

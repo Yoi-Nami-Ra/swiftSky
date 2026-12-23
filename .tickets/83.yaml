@@ -9,6 +9,11 @@ description: |
 
   Done when: headless tests cover reputation changes, including spill-over to
   allied and enemy factions.
+
+  Design alignment (2026-12-23):
+  Faction data includes authority or influence type, services, relations and
+  chart-licence standing. Reputation changes may spill over to allied and
+  enemy factions. Debt standing is tracked separately in SKY-125.
 platform: macos
 status: idea
 phase: Phase3
