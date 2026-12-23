@@ -10,6 +10,7 @@ phases:                             # urgency order; phase → app version that 
 app-version:                        # how `/tickets start <phase>` reads and bumps the version
   read: ./Scripts/app-version.sh
   bump: ./Scripts/app-version.sh set {version}
+pr-status: done                     # CI lets only idea, refine, ready, dropped and done into main
 start: |                            # prompt run by `/tickets start <key>`
   * check whether {key} needs the speckit flow, and say the verdict in one line
      * a small fix, config or docs change, or a spike does not need it

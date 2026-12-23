@@ -9,7 +9,8 @@ All of it runs on GitHub-hosted runners, which are free for public repositories.
 | Dependency review | `workflows/dependency-review.yml` | `ubuntu-latest` | pull request |
 | Dependabot version updates (actions) | `dependabot.yml` | GitHub | weekly |
 
-`verify.yml` first makes sure the Metal toolchain is there, then runs the script.
+`verify.yml` first checks the ticket statuses (see "Tickets"), makes sure the Metal toolchain is there, then
+runs the script.
 
 CodeQL supports Swift up to 6.3, so its Swift job builds with Xcode 26. The `c-cpp` job traces the same
 build, because the C code compiles only with `SWIFTSKY_INSTRUMENTATION` (set by the Debug build) and needs
@@ -32,10 +33,29 @@ cancelled, queued or missing. GitHub enforces it (SKY-102): the ruleset on `main
 
 Every one of these workflows runs on every pull request against `main` (no path filters), so a required
 check is never missing for a reason other than a failed or unapproved run. A new path filter would make a
-required check wait forever.
+required check wait forever. That is why a ticket-only change skips steps inside the jobs, not the jobs.
 
 A pull request runs its own copy of the workflows and `Scripts/verify.sh`, so read its changes to
 `.github/` and `Scripts/` before trusting its checks.
+
+## Tickets
+
+**Statuses on `main`**: every ticket is `idea`, `refine`, `ready`, `dropped` or `done`. `verify` runs
+`Scripts/check-ticket-statuses.sh` first and fails on any other status, so a ticket's pull request sets it
+to `done` before merging.
+
+**Ticket-only changes skip the build and the macOS scans.** `Scripts/ci-tickets-only.sh` decides, on pull
+requests only:
+
+1. the whole pull request changes nothing outside `.tickets/`, or
+2. nothing outside `.tickets/` changed since an earlier commit of the pull request on which every required
+   check and `CodeQL` passed.
+
+`verify` then checks only the ticket statuses, and `analyze (c-cpp)` and `analyze (swift)` do nothing.
+`analyze (actions)` and `dependency-review` take seconds and always run. If the earlier checks were red,
+cancelled or still running, or the script fails, everything runs in full. Pushing before the earlier run
+ends cancels it, so wait for green first. Pushes to `main` always run in full, so code scanning keeps an
+up-to-date baseline.
 
 ## Repository settings
 

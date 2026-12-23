@@ -441,6 +441,10 @@ artifacts, keep them consistent with these templates.
   build the macOS app (not iOS, not the tests) on `macos-26` with Xcode 26.5 because CodeQL supports
   Swift up to 6.3, so macOS app code must compile with both Xcode 26.5 and Xcode 27.
   Both workflows run on pushes to `main`, pull requests against `main` and by hand, and CodeQL also weekly.
+  A pull request whose changes are only in `.tickets/`, or were since its last fully green commit, skips the
+  build and the macOS scans (`Scripts/ci-tickets-only.sh`). Tickets on `main` may only be `idea`, `refine`,
+  `ready`, `dropped` or `done`: `verify` fails otherwise (`Scripts/check-ticket-statuses.sh`), so set a
+  ticket to `done` in its pull request.
   `dependency-review.yml` runs on those pull requests, and `dependabot.yml` updates the actions weekly.
   **Merge rule**: merge a pull request only when its checks passed for its current head. The ruleset on
   `main` enforces it: a pull request for every change (ticket-only commits too), the required checks
