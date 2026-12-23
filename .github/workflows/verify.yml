@@ -1,6 +1,7 @@
 # CI: runs Scripts/verify.sh on a GitHub-hosted Apple silicon runner (free for public repositories).
 # Spec: specs/018-ci-verify-workflow, amended by SKY-102 (2026-11-26). Notes and merge rule: .github/CI.md.
-# Verification is defined by the script, not here; the other steps only prepare the toolchain.
+# Verification is defined by the script, not here; the other steps check the ticket statuses and prepare
+# the toolchain. When only tickets changed, the statuses are all that is checked (.github/CI.md).
 name: verify
 
 on:
@@ -20,9 +21,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether only tickets changed, so the build can be skipped (.github/CI.md). Pull requests only.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tickets-only: ${{ steps.scope.outputs.tickets-only }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          result=$(./Scripts/ci-tickets-only.sh "$BASE" "$HEAD")
+          echo "tickets-only=$result" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: scope
+    # Runs even if `scope` failed, and then in full: a skipped job would count as a passed required check.
+    if: ${{ !cancelled() }}
     # GitHub-hosted. Never change this to a self-hosted runner: the repository is public (.github/CI.md).
-    runs-on: xcode-27
+    runs-on: ${{ needs.scope.outputs.tickets-only == 'true' && 'ubuntu-latest' || 'xcode-27' }}
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -30,6 +59,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: ./Scripts/check-ticket-statuses.sh
       - name: Ensure the Metal toolchain
+        if: needs.scope.outputs.tickets-only != 'true'
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      - run: ./Scripts/verify.sh
+      - name: Run ./Scripts/verify.sh
+        if: needs.scope.outputs.tickets-only != 'true'
+        run: ./Scripts/verify.sh

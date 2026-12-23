@@ -18,13 +18,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether only tickets changed, so the build can be skipped (.github/CI.md). Pull requests only.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tickets-only: ${{ steps.scope.outputs.tickets-only }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          result=$(./Scripts/ci-tickets-only.sh "$BASE" "$HEAD")
+          echo "tickets-only=$result" >> "$GITHUB_OUTPUT"
+
   analyze:
     name: analyze (${{ matrix.language }})
-    runs-on: ${{ matrix.runner }}
+    needs: scope
+    # Runs even if `scope` failed, and then in full: a skipped job would count as a passed required check.
+    if: ${{ !cancelled() }}
+    # When only tickets changed, the two macOS scans run no step, on a runner that starts at once. The job
+    # itself still runs, because the ruleset waits for its name. The `actions` scan always runs in full.
+    runs-on: ${{ needs.scope.outputs.tickets-only == 'true' && 'ubuntu-latest' || matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
       security-events: write
+    env:
+      SCAN: ${{ matrix.language == 'actions' || needs.scope.outputs.tickets-only != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -44,12 +76,14 @@ jobs:
             build-mode: manual
     steps:
       - uses: actions/checkout@v7
+        if: env.SCAN == 'true'
         with:
           persist-credentials: false
       - name: Select Xcode 26
-        if: matrix.build-mode == 'manual'
+        if: env.SCAN == 'true' && matrix.build-mode == 'manual'
         run: sudo xcode-select -s /Applications/Xcode_26.5.app
       - uses: github/codeql-action/init@v4
+        if: env.SCAN == 'true'
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -61,12 +95,13 @@ jobs:
       # toolchain: on the traced build Xcode failed with "missing Metal Toolchain" even though `metal`
       # itself ran. CodeQL does not scan Metal, and verify.yml still compiles it.
       - name: Build the macOS app
-        if: matrix.build-mode == 'manual'
+        if: env.SCAN == 'true' && matrix.build-mode == 'manual'
         run: |
           xcodebuild build -project swiftSky.xcodeproj -scheme 'swiftSky (macOS)' \
             -configuration Debug -destination 'generic/platform=macOS' ARCHS=arm64 \
             'EXCLUDED_SOURCE_FILE_NAMES=*.metal' \
             -derivedDataPath .build/codeql CODE_SIGNING_ALLOWED=NO -quiet
       - uses: github/codeql-action/analyze@v4
+        if: env.SCAN == 'true'
         with:
           category: /language:${{ matrix.language }}
