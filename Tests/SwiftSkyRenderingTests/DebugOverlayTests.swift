@@ -275,8 +275,8 @@ struct DebugOverlayTests {
         #expect(order.destination == Vector2(x: 300, y: -400))
         #expect(order.phase == state.autopilot.phase)
         #expect(order.distance == state.distanceRemaining)
-        #expect(snapshot.position == state.ship.position)
-        #expect(snapshot.velocity == state.ship.velocity)
+        #expect(snapshot.position == state.playerShip.position)
+        #expect(snapshot.velocity == state.playerShip.velocity)
     }
 
     @Test("An order without a phase, which the autopilot never produces, is treated as no order")

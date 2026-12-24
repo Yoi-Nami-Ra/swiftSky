@@ -199,7 +199,7 @@ struct TradeEntryTests {
 /// private and test-only. The market-open flag is the last element, so a test that expects exactly
 /// that one change can compare the rest without it.
 private func bits(_ state: SimulationState) -> [UInt64] {
-    [state.tickCount] + bits(state.ship) + bits(state.autopilot) + bits(state.plannedPath)
+    [state.tickCount] + bits(state.playerShip) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked) + [state.screenOpen ? 1 : 0]
         + [UInt64(bitPattern: Int64(state.credits))] + bits(state.tradeReceipt)
         + [state.marketOpen ? 1 : 0]

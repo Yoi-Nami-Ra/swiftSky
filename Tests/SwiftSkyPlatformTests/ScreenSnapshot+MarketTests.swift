@@ -85,7 +85,7 @@ struct ScreenSnapshotMarketTests {
     /// An open-market snapshot built from the fixtures, with the hold carrying `tons` of water.
     private func openSnapshot(tonsOfWater: Int = 0) throws -> ScreenSnapshot {
         var state = dockedState(marketOpen: true)
-        _ = state.ship.hold.add(tonsOfWater, of: 0)
+        _ = state.playerShip.hold.add(tonsOfWater, of: 0)
         return ScreenSnapshot(state: state, system: system(), market: try market())
     }
 
@@ -94,7 +94,7 @@ struct ScreenSnapshotMarketTests {
     @Test("An open market carries the wallet, the receipt, both prices per row and the hold facts")
     func openMarketCarriesData() throws {
         var state = dockedState(marketOpen: true)
-        _ = state.ship.hold.add(5, of: 0)
+        _ = state.playerShip.hold.add(5, of: 0)
         state.trade(.buy, commodity: 0, tons: 2, market: try market(), system: system())
         let snapshot = ScreenSnapshot(state: state, system: system(), market: try market())
 
@@ -120,7 +120,7 @@ struct ScreenSnapshotMarketTests {
         var state = dockedState(marketOpen: false)
         // Cargo and a trade exist — and still nothing is carried: a closed market has no
         // consumer, whatever the hold and the receipt hold (FR-017).
-        _ = state.ship.hold.add(5, of: 0)
+        _ = state.playerShip.hold.add(5, of: 0)
         state.trade(.buy, commodity: 0, tons: 1, market: try market(), system: system())
         let snapshot = ScreenSnapshot(state: state, system: system(), market: try market())
 

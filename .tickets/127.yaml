@@ -1,0 +1,39 @@
+id: 127
+title: "Cut SimulationState copying so the ship table can grow"
+type: task
+description: |
+  Follow-up to SKY-99. SKY-99 was refined with an active-ship table of 32
+  slots, but shipped with 8. `ShipTable` is inline storage, so every copy of
+  `SimulationState` carries the whole table: 32 slots made the state about
+  13 KB (it was about 4.2 KB before), and unoptimised Debug code keeps many
+  copies of it in one stack frame.
+
+  Measured in Debug, macOS, 2026-12-24:
+  - 32 slots: the Autopilot, AutopilotRestPhase and Docking suites crashed with
+    "Thread stack size exceeded" on test threads with 544 KB of stack. The
+    largest frame was `DockingTests.dockUndockRedockRoundTrip()` at 656 KB.
+  - 8 slots: the same test still needed 328 KB plus 172 KB in its nested
+    function and crashed, so it now keeps its states in an array.
+    `Simulation.advance` takes 44 KB.
+
+  Scope:
+  1. Measure where the state is copied: `Simulation.advance`, the `playerShip`
+     getter, `setOrder`, the planned-path prediction, and the test helpers.
+  2. Reduce the copies or the state's size, still without per-frame heap
+     allocation (constitution Principle III) and without a `Dictionary` in the
+     state (030 research R1).
+  3. Raise `ShipTable.capacity` as far as the result allows; 32 is the target
+     SKY-99 was refined with. Update 030's spec, contract and research with it.
+
+  Done when: the capacity is 32, or the reason for a smaller one is recorded
+  with measurements; `./Scripts/verify.sh` passes in Debug with no test
+  overflowing its stack; the instrumented build still reads `allocs=0` on
+  frames without input, with no frame-time regression; and behaviour is
+  unchanged bit for bit.
+platform: macos
+status: ready
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: [99]
+designs: []

@@ -27,14 +27,14 @@ struct ShipMotionTests {
     }
 
     static func run(_ ship: Ship, ticks: Int, _ input: ControlInput) -> Ship {
-        Simulation.advance(SimulationState(tickCount: 0, ship: ship), ticks: ticks, input: input).ship
+        Simulation.advance(SimulationState(tickCount: 0, ship: ship), ticks: ticks, input: input).playerShip
     }
 
     // MARK: - Thrust and drift
 
     @Test("The launch ship is at the origin, at rest, facing heading zero, with the default limits")
     func launchShip() {
-        let ship = SimulationState().ship
+        let ship = SimulationState().playerShip
         #expect(ship.position == .zero)
         #expect(ship.velocity == .zero)
         #expect(ship.heading == 0)
@@ -50,13 +50,13 @@ struct ShipMotionTests {
         let start = SimulationState()
 
         let oneCall = Simulation.advance(start, ticks: 10_000)
-        #expect(bits(oneCall.ship) == bits(start.ship))
+        #expect(bits(oneCall.playerShip) == bits(start.playerShip))
 
         var state = start
         for _ in 0..<10_000 {
             state = Simulation.advance(state, ticks: 1, input: .neutral)
         }
-        #expect(bits(state.ship) == bits(start.ship))
+        #expect(bits(state.playerShip) == bits(start.playerShip))
         #expect(state.tickCount == 10_000)
     }
 
@@ -254,10 +254,10 @@ extension ShipMotionTests {
 
         // Sanity: the script really moved and turned the ship, so identity cannot pass trivially.
         #expect(reference.tickCount == 640)
-        #expect(Self.speed(reference.ship) > 1)
-        #expect(reference.ship.position != .zero)
-        #expect(reference.ship.heading != 0)
-        #expect(reference.ship.angularVelocity == -Self.maxRate)
+        #expect(Self.speed(reference.playerShip) > 1)
+        #expect(reference.playerShip.position != .zero)
+        #expect(reference.playerShip.heading != 0)
+        #expect(reference.playerShip.angularVelocity == -Self.maxRate)
     }
 
     @Test("Advancing n ticks at once is byte-identical to n single ticks", arguments: [1, 2, 4, 60])

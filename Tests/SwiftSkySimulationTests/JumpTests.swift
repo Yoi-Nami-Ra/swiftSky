@@ -79,17 +79,17 @@ struct JumpTests {
             originMap: galaxy.systems[0].mapPosition,
             destinationMap: galaxy.systems[1].mapPosition
         )
-        #expect(abs(state.ship.position.x - expected.x) < 0.001)
-        #expect(abs(state.ship.position.y - expected.y) < 0.001)
-        #expect(state.ship.velocity == .zero)
-        #expect(abs(state.ship.heading - Jump.travelHeading(
+        #expect(abs(state.playerShip.position.x - expected.x) < 0.001)
+        #expect(abs(state.playerShip.position.y - expected.y) < 0.001)
+        #expect(state.playerShip.velocity == .zero)
+        #expect(abs(state.playerShip.heading - Jump.travelHeading(
             from: galaxy.systems[0].mapPosition, to: galaxy.systems[1].mapPosition
         )) < 0.001)
 
         // Arrival is exactly on the radius: jumping straight back is refused
         // until the ship flies out again.
         #expect(state.setJumpOrder(to: 0, galaxy: galaxy, reduceMotion: false) == .insideJumpRadius)
-        state.ship.position = Vector2(x: state.ship.position.x * 1.01, y: state.ship.position.y * 1.01)
+        state.playerShip.position = Vector2(x: state.playerShip.position.x * 1.01, y: state.playerShip.position.y * 1.01)
         #expect(state.setJumpOrder(to: 0, galaxy: galaxy, reduceMotion: false) == nil)
         state = Simulation.advance(state, ticks: 1_200)
         #expect(state.currentSystemIndex == 0)

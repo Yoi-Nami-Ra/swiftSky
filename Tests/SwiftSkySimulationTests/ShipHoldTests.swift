@@ -14,12 +14,12 @@ struct ShipHoldTests {
         #expect(ship.hold.free == 20)
     }
 
-    @Test("Adding cargo to state.ship.hold mutates in place")
+    @Test("Adding cargo to state.playerShip.hold mutates in place")
     func mutatesInPlace() {
         var state = SimulationState()
-        #expect(state.ship.hold.add(5, of: 0) == nil)
-        #expect(state.ship.hold.tons(of: 0) == 5)
-        #expect(state.ship.hold.used == 5)
+        #expect(state.playerShip.hold.add(5, of: 0) == nil)
+        #expect(state.playerShip.hold.tons(of: 0) == 5)
+        #expect(state.playerShip.hold.used == 5)
     }
 
     @Test("Ships differing only in hold are not equal")
@@ -35,13 +35,13 @@ struct ShipHoldTests {
     func cargoLeavesMotionAlone() {
         var plain = SimulationState()
         var laden = SimulationState()
-        _ = laden.ship.hold.add(7, of: 1)
+        _ = laden.playerShip.hold.add(7, of: 1)
         _ = plain.setOrder(to: Vector2(x: 300, y: -150))
         _ = laden.setOrder(to: Vector2(x: 300, y: -150))
         let a = Simulation.advance(plain, ticks: 240)
         let b = Simulation.advance(laden, ticks: 240)
         #expect(bits(a) == bits(b))
-        #expect(a.ship.hold != b.ship.hold)
-        #expect(b.ship.hold.tons(of: 1) == 7)
+        #expect(a.playerShip.hold != b.playerShip.hold)
+        #expect(b.playerShip.hold.tons(of: 1) == 7)
     }
 }

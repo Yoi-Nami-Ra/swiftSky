@@ -292,12 +292,12 @@ struct DockingTests {
         #expect(docked.autopilot.order == nil)
         #expect(docked.autopilot.phase == nil)
         #expect(docked.plannedPath == .empty)
-        #expect(bits(docked.ship.velocity) == bits(Vector2.zero))
-        #expect(docked.ship.angularVelocity.bitPattern == 0.0.bitPattern)
+        #expect(bits(docked.playerShip.velocity) == bits(Vector2.zero))
+        #expect(docked.playerShip.angularVelocity.bitPattern == 0.0.bitPattern)
         // The ship is inside the target's zone, at the position the boundary held.
-        #expect(distance(docked.ship.position, (docked.docked ?? cradle).centre)
+        #expect(distance(docked.playerShip.position, (docked.docked ?? cradle).centre)
             <= (docked.docked ?? cradle).dockingRadius)
-        #expect(bits(docked.ship.position) == bits(record.preDock.ship.position))
+        #expect(bits(docked.playerShip.position) == bits(record.preDock.playerShip.position))
         #expect(docked.tickCount == start.tickCount + UInt64(ticks))
     }
 
@@ -351,16 +351,16 @@ struct DockingTests {
         let advanced = Simulation.advance(state, ticks: 1)
         #expect(advanced.docked == cradle)
         #expect(advanced.autopilot.order == nil)
-        #expect(bits(advanced.ship.velocity) == bits(Vector2.zero))
-        #expect(bits(advanced.ship.position) == bits(ship.position))
+        #expect(bits(advanced.playerShip.velocity) == bits(Vector2.zero))
+        #expect(bits(advanced.playerShip.position) == bits(ship.position))
         #expect(advanced.tickCount == 6)
 
         // The remaining ticks of the same advance are no-ops for the ship; the count still
         // advances by all of them (C7).
         let longAdvance = Simulation.advance(state, ticks: 120)
         #expect(longAdvance.tickCount == 125)
-        #expect(bits(longAdvance.ship.position) == bits(ship.position))
-        #expect(bits(longAdvance.ship.velocity) == bits(Vector2.zero))
+        #expect(bits(longAdvance.playerShip.position) == bits(ship.position))
+        #expect(bits(longAdvance.playerShip.velocity) == bits(Vector2.zero))
         #expect(bits(longAdvance) == bits(Simulation.advance(advanced, ticks: 119)))
     }
 
@@ -386,7 +386,7 @@ struct DockingTests {
         // naming `braking`, and the ship was outside the arrival position tolerance (1 unit).
         #expect(record.preDock.autopilot.phase == .braking)
         #expect(record.preDock.autopilot.order?.dockTarget == cradle)
-        let distanceAtDock = distance(record.preDock.ship.position, cradle.centre)
+        let distanceAtDock = distance(record.preDock.playerShip.position, cradle.centre)
         #expect(distanceAtDock > ArrivalTolerances.default.position)
         #expect(distanceAtDock <= cradle.dockingRadius)
         // And the flight never named `arrived` before docking.
@@ -442,10 +442,10 @@ struct DockingTests {
             var state = dockedState(ship, tickCount: 17)
             state.undock()
             #expect(state.docked == nil)
-            #expect(bits(state.ship.position) == bits(placement))
-            #expect(bits(state.ship.velocity) == bits(Vector2.zero))
-            #expect(state.ship.angularVelocity.bitPattern == 0.0.bitPattern)
-            #expect(state.ship.heading.bitPattern == 0.7.bitPattern)
+            #expect(bits(state.playerShip.position) == bits(placement))
+            #expect(bits(state.playerShip.velocity) == bits(Vector2.zero))
+            #expect(state.playerShip.angularVelocity.bitPattern == 0.0.bitPattern)
+            #expect(state.playerShip.heading.bitPattern == 0.7.bitPattern)
             // No order is created and nothing else changes (C8): the tick count included.
             #expect(state.autopilot.order == nil)
             #expect(state.plannedPath == .empty)
@@ -476,8 +476,8 @@ struct DockingTests {
         // Heading zero is +x (004 FR-004): the ray is axial, the placement exact.
         var aheading = dockedState(Ship(position: cradle.centre, velocity: .zero, heading: 0, angularVelocity: 0))
         aheading.undock()
-        #expect(bits(aheading.ship.position) == bits(Vector2(x: 501, y: 0)))
-        #expect(aheading.ship.heading.bitPattern == 0.0.bitPattern)
+        #expect(bits(aheading.playerShip.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(aheading.playerShip.heading.bitPattern == 0.0.bitPattern)
 
         // Any other heading: the ray is the heading's own direction, the contract's formula
         // verbatim (C8) — and the heading survives the transition untouched.
@@ -488,8 +488,8 @@ struct DockingTests {
             x: cradle.centre.x + cos(heading) * (cradle.dockingRadius + Docking.undockMargin),
             y: cradle.centre.y + sin(heading) * (cradle.dockingRadius + Docking.undockMargin)
         )
-        #expect(bits(angled.ship.position) == bits(expected))
-        #expect(angled.ship.heading.bitPattern == heading.bitPattern)
+        #expect(bits(angled.playerShip.position) == bits(expected))
+        #expect(angled.playerShip.heading.bitPattern == heading.bitPattern)
         #expect(angled.docked == nil)
     }
 
@@ -512,7 +512,7 @@ struct DockingTests {
         #expect(flyingAccepted)
         states.append(Simulation.advance(flying, ticks: 10))
 
-        var docking = SimulationState(tickCount: 9, ship: flying.ship)
+        var docking = SimulationState(tickCount: 9, ship: flying.playerShip)
         _ = docking.setOrder(to: cradle.centre, system: haven)
         let midDockFlight = Simulation.advance(docking, ticks: 10)
         #expect(midDockFlight.docked == nil)
@@ -543,13 +543,13 @@ struct DockingTests {
         let order = redock.setOrder(to: cradle.centre, system: haven)
         #expect(order?.dockTarget == cradle)
         #expect(redock.docked == nil)
-        #expect(bits(redock.ship.position) == bits(Vector2(x: 501, y: 0)))
-        #expect(bits(redock.ship.velocity) == bits(Vector2.zero))
-        #expect(redock.ship.heading.bitPattern == 0.7.bitPattern)
+        #expect(bits(redock.playerShip.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(redock.playerShip.velocity) == bits(Vector2.zero))
+        #expect(redock.playerShip.heading.bitPattern == 0.7.bitPattern)
         #expect(redock.autopilot.order?.dockTarget == cradle)
         // The path is predicted from the undocked ship, not the docked one (010 FR-007, C4).
         let expectedPath = PlannedPath(
-            predictingFrom: redock.ship,
+            predictingFrom: redock.playerShip,
             autopilot: redock.autopilot,
             tickCount: 12
         )
@@ -563,9 +563,9 @@ struct DockingTests {
         #expect(moveOrder?.dockTarget == nil)
         #expect(moveOrder?.destination == Vector2(x: -300, y: 500))
         #expect(flying.docked == nil)
-        #expect(bits(flying.ship.position) == bits(Vector2(x: 501, y: 0)))
-        #expect(bits(flying.ship.velocity) == bits(Vector2.zero))
-        let flyingPath = PlannedPath(predictingFrom: flying.ship, autopilot: flying.autopilot, tickCount: 12)
+        #expect(bits(flying.playerShip.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(flying.playerShip.velocity) == bits(Vector2.zero))
+        let flyingPath = PlannedPath(predictingFrom: flying.playerShip, autopilot: flying.autopilot, tickCount: 12)
         #expect(bits(flying.plannedPath) == bits(flyingPath))
         // And it flies: the ship leaves the placement — the autopilot may align first, turning
         // only, so the exit is awaited tick by tick, bounded — and stays undocked.
@@ -573,7 +573,7 @@ struct DockingTests {
         var left = false
         for _ in 0..<10_000 {
             moved = Simulation.advance(moved, ticks: 1)
-            if bits(moved.ship.position) != bits(Vector2(x: 501, y: 0)) {
+            if bits(moved.playerShip.position) != bits(Vector2(x: 501, y: 0)) {
                 left = true
                 break
             }
@@ -586,7 +586,7 @@ struct DockingTests {
         let plainAccepted = plain.setOrder(to: Vector2(x: -300, y: 500))
         #expect(plainAccepted)
         #expect(plain.docked == nil)
-        #expect(bits(plain.ship.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(plain.playerShip.position) == bits(Vector2(x: 501, y: 0)))
         #expect(plain.autopilot.order?.destination == Vector2(x: -300, y: 500))
         #expect(plain.autopilot.order?.dockTarget == nil)
 
@@ -616,10 +616,10 @@ struct DockingTests {
         // The flight did end: arrived, at rest, inside the zone — the condition's own inputs
         // hold, and only the missing dock order keeps the ship undocked (FR-010, C9).
         #expect(current.autopilot.phase == .arrived)
-        #expect(distance(current.ship.position, cradle.centre) < cradle.dockingRadius)
+        #expect(distance(current.playerShip.position, cradle.centre) < cradle.dockingRadius)
         let speed = (
-            current.ship.velocity.x * current.ship.velocity.x
-                + current.ship.velocity.y * current.ship.velocity.y
+            current.playerShip.velocity.x * current.playerShip.velocity.x
+                + current.playerShip.velocity.y * current.playerShip.velocity.y
         ).squareRoot()
         #expect(speed <= Docking.dockSpeed)
 
@@ -632,8 +632,9 @@ struct DockingTests {
     @Test("Dock → undock → re-dock round trips bit-identically (C12)")
     func dockUndockRedockRoundTrip() throws {
         // The whole cycle — a dock order flown to docking, the undock, a second dock order
-        // flown to docking — from the identical start, twice: every stage bit-identical (C12).
-        func roundTrip() throws -> (SimulationState, SimulationState, SimulationState) {
+        // flown to docking — from the identical start, twice: every stage bit-identical (C12). The stages come back in
+        // an array, on the heap: as locals, the states overflow a test thread's stack in Debug (SKY-127).
+        func roundTrip() throws -> [SimulationState] {
             let ship = Ship(
                 position: Vector2(x: -1_500, y: 200),
                 velocity: Vector2(x: 160, y: -20),
@@ -650,25 +651,25 @@ struct DockingTests {
             var second = undocked
             _ = second.setOrder(to: cradle.centre, system: haven)
             let reFlight = try #require(flyToDock(second))
-            return (first.docked, undocked, reFlight.docked)
+            return [first.docked, undocked, reFlight.docked]
         }
 
         let firstRun = try roundTrip()
         let secondRun = try roundTrip()
-        #expect(bits(firstRun.0) == bits(secondRun.0))
-        #expect(bits(firstRun.1) == bits(secondRun.1))
-        #expect(bits(firstRun.2) == bits(secondRun.2))
+        #expect(bits(firstRun[0]) == bits(secondRun[0]))
+        #expect(bits(firstRun[1]) == bits(secondRun[1]))
+        #expect(bits(firstRun[2]) == bits(secondRun[2]))
 
         // The stages are what they claim: docked at Cradle, undocked at exact rest just outside
         // the zone with no order, docked at Cradle again (C7, C8).
-        #expect(firstRun.0.docked == cradle)
-        #expect(firstRun.1.docked == nil)
-        #expect(firstRun.1.autopilot.order == nil)
-        #expect(bits(firstRun.1.ship.velocity) == bits(Vector2.zero))
-        #expect(firstRun.1.tickCount == firstRun.0.tickCount)
-        let offCentre = distance(firstRun.1.ship.position, cradle.centre)
+        #expect(firstRun[0].docked == cradle)
+        #expect(firstRun[1].docked == nil)
+        #expect(firstRun[1].autopilot.order == nil)
+        #expect(bits(firstRun[1].playerShip.velocity) == bits(Vector2.zero))
+        #expect(firstRun[1].tickCount == firstRun[0].tickCount)
+        let offCentre = distance(firstRun[1].playerShip.position, cradle.centre)
         #expect(abs(offCentre - (cradle.dockingRadius + Docking.undockMargin)) < 1e-9)
-        #expect(firstRun.2.docked == cradle)
+        #expect(firstRun[2].docked == cradle)
     }
 
     @Test("The undock placement is pure: identical inputs agree across ten runs (C12)")

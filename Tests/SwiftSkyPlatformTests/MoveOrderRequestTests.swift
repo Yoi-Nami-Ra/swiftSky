@@ -139,12 +139,12 @@ struct MoveOrderRequestTests {
         let surface = surface(widthPoints: 393, heightPoints: 852, scale: 3)
         let camera = try #require(Camera(surface: surface, centre: .zero))
         var state = SimulationState()
-        let here = camera.view(fromWorld: state.ship.position)
+        let here = camera.view(fromWorld: state.playerShip.position)
         let outcome = MoveOrderRequest(viewPoint: here).apply(to: &state, camera: Camera(surface: surface, centre: .zero), system: nil)
         #expect(outcome == .ordered(destination: .zero, dockTarget: nil))
         let later = Simulation.advance(state, ticks: 60)
         #expect(later.autopilot.phase == .arrived)
-        #expect(near(later.ship.position, .zero, within: ArrivalTolerances.default.position))
+        #expect(near(later.playerShip.position, .zero, within: ArrivalTolerances.default.position))
     }
 
     // MARK: - User Story 3

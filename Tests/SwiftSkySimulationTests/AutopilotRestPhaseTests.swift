@@ -25,13 +25,13 @@ struct AutopilotRestPhaseTests {
     /// `state` with a new order to the point 1,000 units from the ship, in the direction of its velocity
     /// turned by `offset` radians. `.pi` is straight behind; `2 * .pi / 3` is 120 degrees off.
     static func reorder(_ state: SimulationState, turnedBy offset: Double) -> SimulationState {
-        let velocity = state.ship.velocity
+        let velocity = state.playerShip.velocity
         let angle = atan2(velocity.y, velocity.x) + offset
         var ordered = state
         ordered.setOrder(
             to: Vector2(
-                x: state.ship.position.x + 1_000 * cos(angle),
-                y: state.ship.position.y + 1_000 * sin(angle)))
+                x: state.playerShip.position.x + 1_000 * cos(angle),
+                y: state.playerShip.position.y + 1_000 * sin(angle)))
         return ordered
     }
 
@@ -39,11 +39,11 @@ struct AutopilotRestPhaseTests {
     func stationKeepingLeftover() {
         let state = Self.stationKept()
         #expect(state.autopilot.phase == .arrived)
-        let current = speed(state.ship)
+        let current = speed(state.playerShip)
         #expect(current > 0 && current <= Autopilot.settleSpeed, "speed \(current)")
         #expect(
-            state.ship.velocity.x.bitPattern == 0x3f50_578f_7e85_aca9
-                && state.ship.velocity.y.bitPattern == 0xbf04_3c4d_bd8f_d4fa)
+            state.playerShip.velocity.x.bitPattern == 0x3f50_578f_7e85_aca9
+                && state.playerShip.velocity.y.bitPattern == 0xbf04_3c4d_bd8f_d4fa)
     }
 
     /// FNV-1a 64 over every tick's control input and resulting ship bits, until the first tick whose phase is
@@ -55,12 +55,12 @@ struct AutopilotRestPhaseTests {
         var ticks = 0
         while ticks < maxTicks {
             var probe = state.autopilot
-            let input = probe.control(for: state.ship)
+            let input = probe.control(for: state.playerShip)
             state = Simulation.advance(state, ticks: 1)
             ticks += 1
             fold(input.thrust.bitPattern)
             fold(input.turn.bitPattern)
-            for word in bits(state.ship) { fold(word) }
+            for word in bits(state.playerShip) { fold(word) }
             if state.autopilot.phase == .arrived { break }
         }
         return (hash, ticks)
@@ -183,7 +183,7 @@ struct AutopilotRestPhaseTests {
         #expect(state.autopilot.phase == .burning)
         state = Simulation.advance(state, ticks: 60, input: ControlInput(thrust: 1, turn: 0))
         var autopilot = state.autopilot
-        let input = autopilot.control(for: state.ship)
+        let input = autopilot.control(for: state.playerShip)
         #expect(input.thrust == 1 && input.turn.bitPattern == 0)
         #expect(autopilot.phase == .burning)
     }
@@ -196,7 +196,7 @@ struct AutopilotRestPhaseTests {
                 ship: Ship(position: .zero, velocity: Vector2(x: s, y: 0), heading: .pi, angularVelocity: 0))
             let angle = 2 * Double.pi / 3
             state.setOrder(to: Vector2(x: 1_000 * cos(angle), y: 1_000 * sin(angle)))
-            _ = state.autopilot.control(for: state.ship)
+            _ = state.autopilot.control(for: state.playerShip)
             return state.autopilot.phase
         }
         #expect(firstPhase(speed: Autopilot.settleSpeed) == .aligning)

@@ -81,7 +81,7 @@ struct OrderOverlay: Sendable {
     /// arrival until docking clears the order), no planned path, or no camera (014 FR-001, FR-015;
     /// 023 FR-005, contract C15; 026 FR-011, C18).
     ///
-    /// - Parameter shipPose: the drawn pose, the one the sprite is drawn at (013), never `state.ship`
+    /// - Parameter shipPose: the drawn pose, the one the sprite is drawn at (013), never `state.playerShip`
     ///   (014 FR-012).
     /// - Parameter poseTick: the latest tick at or behind `shipPose`; planned-path points at or before it
     ///   are reached and not drawn (014 FR-007, contract C4).

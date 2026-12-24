@@ -12,7 +12,7 @@
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
-    [state.tickCount] + bits(state.ship) + bits(state.ship.health) + bits(state.autopilot) + bits(state.plannedPath)
+    [state.tickCount] + bits(state.playerShip) + bits(state.playerShip.health) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]

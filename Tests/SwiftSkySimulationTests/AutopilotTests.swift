@@ -40,7 +40,7 @@ struct AutopilotTests {
         // SC-001
         let ticks = try #require(flight.ticksToArrival)
         #expect(Self.distance(flight.final) <= 1)
-        #expect(speed(flight.final.ship) < 1)
+        #expect(speed(flight.final.playerShip) < 1)
 
         // SC-002
         let reference = referenceTime(distance: distance, angle: abs(Ship.wrapped(angle)), limits: .default)
@@ -83,8 +83,8 @@ struct AutopilotTests {
             #expect(Self.distance(state) <= 1)
             if state.autopilot.phase != .arrived || Self.distance(state) > 1 { return }
         }
-        #expect(speed(state.ship) < 0.01)
-        #expect(state.ship.angularVelocity == 0)
+        #expect(speed(state.playerShip) < 0.01)
+        #expect(state.playerShip.angularVelocity == 0)
 
         // Nudged out of the position tolerance, the manoeuvre resumes and completes again.
         state = Simulation.advance(state, ticks: 30, input: ControlInput(thrust: 1, turn: 0))
@@ -116,7 +116,7 @@ struct AutopilotTests {
 
             #expect(flight.ticksToArrival != nil, "\(label): did not arrive")
             #expect(Self.distance(flight.final) <= 1, "\(label)")
-            #expect(speed(flight.final.ship) < 1, "\(label)")
+            #expect(speed(flight.final.playerShip) < 1, "\(label)")
             #expect(abs(flight.bearingSweep) < 2 * .pi, "\(label): swept \(flight.bearingSweep)")
             #expect(flight.passes <= 2, "\(label): \(flight.passes) passes")
         }
@@ -134,7 +134,7 @@ struct AutopilotTests {
             let flight = fly(Self.moving(velocity, to: destination), maxTicks: 3_600)
             #expect(flight.ticksToArrival != nil, "\(name)")
             #expect(Self.distance(flight.final) <= 1, "\(name)")
-            #expect(speed(flight.final.ship) < 1, "\(name)")
+            #expect(speed(flight.final.playerShip) < 1, "\(name)")
         }
         // Too close to stop: it passes the destination, then comes back — at most once more.
         let tooClose = fly(Self.moving(Vector2(x: 400, y: 0), to: Vector2(x: 20, y: 0)), maxTicks: 3_600)
@@ -161,20 +161,20 @@ struct AutopilotTests {
         // Facing away from the first destination, so the flight starts by aligning.
         let first = Self.ordered(to: Vector2(x: -1_000, y: 0))
         var state = try #require(Self.advance(first, until: phase))
-        let second = Vector2(x: state.ship.position.x, y: state.ship.position.y + 2_000)
+        let second = Vector2(x: state.playerShip.position.x, y: state.playerShip.position.y + 2_000)
         let accepted = state.setOrder(to: second)
         #expect(accepted)
         #expect(state.autopilot.order?.destination == second)
 
         // No dependence on the old destination: the same ship given only the new order ticks identically.
-        var fresh = SimulationState(tickCount: state.tickCount, ship: state.ship)
+        var fresh = SimulationState(tickCount: state.tickCount, ship: state.playerShip)
         fresh.setOrder(to: second)
         #expect(bits(Simulation.advance(state, ticks: 1)) == bits(Simulation.advance(fresh, ticks: 1)))
 
         let flight = fly(state, maxTicks: 3_600)
         #expect(flight.ticksToArrival != nil)
         #expect(Self.distance(flight.final) <= 1)
-        #expect(speed(flight.final.ship) < 1)
+        #expect(speed(flight.final.playerShip) < 1)
     }
 
     @Test("Re-ordering to the same destination carries on; a non-finite order is refused (US3-3, FR-002)")
@@ -229,9 +229,9 @@ struct AutopilotTests {
     func alreadyThere() {
         var state = Self.ordered(to: Vector2(x: 0.5, y: -0.25))
         #expect(state.autopilot.phase == .arrived)
-        let before = bits(state.ship)
+        let before = bits(state.playerShip)
         state = Simulation.advance(state, ticks: 60)
-        #expect(bits(state.ship) == before)
+        #expect(bits(state.playerShip) == before)
         #expect(state.autopilot.phase == .arrived)
     }
 
@@ -250,8 +250,8 @@ struct AutopilotTests {
             state = Simulation.advance(state, ticks: 1)
         }
         let values = [
-            state.ship.position.x, state.ship.position.y, state.ship.velocity.x, state.ship.velocity.y,
-            state.ship.heading, state.ship.angularVelocity,
+            state.playerShip.position.x, state.playerShip.position.y, state.playerShip.velocity.x, state.playerShip.velocity.y,
+            state.playerShip.heading, state.playerShip.angularVelocity,
         ]
         let allFinite = values.allSatisfy(\.isFinite)
         #expect(allFinite)
@@ -263,13 +263,13 @@ struct AutopilotTests {
         let flight = fly(Self.ordered(to: Vector2(x: 1_000_000, y: -1_000_000)), maxTicks: 30_000)
         #expect(flight.ticksToArrival != nil)
         #expect(Self.distance(flight.final) <= 1)
-        #expect(speed(flight.final.ship) < 1)
+        #expect(speed(flight.final.playerShip) < 1)
     }
 
     @Test("Exactly behind, the ship turns counter-clockwise (FR-012)")
     func exactlyBehindTurnsCounterClockwise() {
         let state = Simulation.advance(Self.ordered(to: Vector2(x: -1_000, y: 0)), ticks: 1)
-        #expect(state.ship.angularVelocity > 0)
+        #expect(state.playerShip.angularVelocity > 0)
     }
 
     @Test("Tolerances are sanitised, default to 1 and 1, and looser ones arrive looser and no later (FR-010)")
@@ -287,7 +287,7 @@ struct AutopilotTests {
 
         #expect(looseFlight.ticksToArrival != nil)
         #expect(Self.distance(looseFlight.final) <= 5)
-        #expect(speed(looseFlight.final.ship) < 5)
+        #expect(speed(looseFlight.final.playerShip) < 5)
         #expect((looseFlight.ticksToArrival ?? .max) <= (tight.ticksToArrival ?? 0))
     }
 
@@ -382,13 +382,13 @@ func fly(_ start: SimulationState, maxTicks: Int) -> Flight {
         return Flight(final: start)
     }
     var flight = Flight(final: start)
-    let origin = start.ship.position
+    let origin = start.playerShip.position
     var ux = destination.x - origin.x
     var uy = destination.y - origin.y
     var length = (ux * ux + uy * uy).squareRoot()
     if length == 0 {
-        ux = start.ship.velocity.x
-        uy = start.ship.velocity.y
+        ux = start.playerShip.velocity.x
+        uy = start.playerShip.velocity.y
         length = (ux * ux + uy * uy).squareRoot()
     }
     let measured = length > 0
@@ -398,11 +398,11 @@ func fly(_ start: SimulationState, maxTicks: Int) -> Flight {
     }
 
     func along(_ state: SimulationState) -> Double {
-        (state.ship.position.x - destination.x) * ux + (state.ship.position.y - destination.y) * uy
+        (state.playerShip.position.x - destination.x) * ux + (state.playerShip.position.y - destination.y) * uy
     }
     func offset(_ state: SimulationState) -> (distance: Double, bearing: Double) {
-        let dx = state.ship.position.x - destination.x
-        let dy = state.ship.position.y - destination.y
+        let dx = state.playerShip.position.x - destination.x
+        let dy = state.playerShip.position.y - destination.y
         return ((dx * dx + dy * dy).squareRoot(), atan2(dy, dx))
     }
 
@@ -419,8 +419,8 @@ func fly(_ start: SimulationState, maxTicks: Int) -> Flight {
 
         if flight.phases.last != phase { flight.phases.append(phase) }
         if phase == .flipping, flight.flipStartDistance == nil {
-            let dx = state.ship.position.x - origin.x
-            let dy = state.ship.position.y - origin.y
+            let dx = state.playerShip.position.x - origin.x
+            let dy = state.playerShip.position.y - origin.y
             flight.flipStartDistance = (dx * dx + dy * dy).squareRoot()
         }
         if measured {

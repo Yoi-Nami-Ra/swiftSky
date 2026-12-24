@@ -147,7 +147,7 @@ struct SimulationTests {
         if ticks == 0 {
             #expect(bits(previous) == bits(Self.sentinel))
         } else {
-            #expect(bits(previous) == bits(ShipPose(Simulation.advance(state, ticks: ticks - 1).ship)))
+            #expect(bits(previous) == bits(ShipPose(Simulation.advance(state, ticks: ticks - 1).playerShip)))
         }
     }
 
@@ -162,20 +162,20 @@ struct SimulationTests {
         if ticks == 0 {
             #expect(bits(previous) == bits(Self.sentinel))
         } else {
-            #expect(bits(previous) == bits(ShipPose(Simulation.advance(state, ticks: ticks - 1, input: input).ship)))
+            #expect(bits(previous) == bits(ShipPose(Simulation.advance(state, ticks: ticks - 1, input: input).playerShip)))
         }
     }
 
     @Test("Frame by frame, the previous pose always trails the state by exactly one tick")
     func previousPoseTrailsOneTick() {
         var state = Self.flyingState()
-        var previous = ShipPose(state.ship)
+        var previous = ShipPose(state.playerShip)
         for ticks in [1, 0, 0, 2, 1, 4, 0, 3, 1] {
             let before = state
             state = Simulation.advance(state, ticks: ticks, previousPose: &previous)
             if ticks > 0 {
-                #expect(bits(previous) == bits(ShipPose(Simulation.advance(before, ticks: ticks - 1).ship)))
-                #expect(bits(ShipPose(Simulation.advance(before, ticks: ticks).ship)) == bits(ShipPose(state.ship)))
+                #expect(bits(previous) == bits(ShipPose(Simulation.advance(before, ticks: ticks - 1).playerShip)))
+                #expect(bits(ShipPose(Simulation.advance(before, ticks: ticks).playerShip)) == bits(ShipPose(state.playerShip)))
             }
         }
     }
@@ -198,7 +198,7 @@ struct SimulationTests {
         }
         return [state.tickCount, destination == nil ? 0 : 1,
                 destination?.x.bitPattern ?? 0, destination?.y.bitPattern ?? 0, phaseCode]
-            + bits(state.ship) + bits(state.plannedPath)
+            + bits(state.playerShip) + bits(state.plannedPath)
     }
 
     @Test("A dock order flies bit-identically to the same flight as a plain move order, until it docks")
@@ -253,12 +253,12 @@ struct SimulationTests {
 
         // Further autopilot-flown advances are no-ops for the ship — velocity exactly zero,
         // neutral input, the bits unchanged — while `tickCount` advances by all requested ticks.
-        let atRest = docked.ship
+        let atRest = docked.playerShip
         let stillDocked = Simulation.advance(docked, ticks: 600)
         #expect(stillDocked.tickCount == docked.tickCount + 600)
         #expect(stillDocked.docked == cradle)
-        #expect(bits(stillDocked.ship) == bits(atRest))
-        #expect(bits(stillDocked.ship.velocity) == bits(Vector2.zero))
+        #expect(bits(stillDocked.playerShip) == bits(atRest))
+        #expect(bits(stillDocked.playerShip.velocity) == bits(Vector2.zero))
         #expect(stillDocked.autopilot.order == nil)
         #expect(stillDocked.plannedPath == .empty)
 
@@ -266,7 +266,7 @@ struct SimulationTests {
         var stepwise = docked
         for _ in 0..<10 {
             stepwise = Simulation.advance(stepwise, ticks: 1)
-            #expect(bits(stepwise.ship) == bits(atRest))
+            #expect(bits(stepwise.playerShip) == bits(atRest))
         }
         #expect(stepwise.tickCount == docked.tickCount + 10)
     }
@@ -298,7 +298,7 @@ struct SimulationTests {
         let frozen = Simulation.advance(docked, ticks: ticks, input: input)
         #expect(frozen.tickCount == docked.tickCount + UInt64(ticks))
         #expect(frozen.docked == cradle)
-        #expect(bits(frozen.ship) == bits(docked.ship))
+        #expect(bits(frozen.playerShip) == bits(docked.playerShip))
         #expect(frozen.autopilot.order == nil)
         #expect(frozen.plannedPath == .empty)
 
@@ -306,7 +306,7 @@ struct SimulationTests {
         // docked, so the renderer's blending draws the moored ship exactly where it is.
         var previous = Self.sentinel
         _ = Simulation.advance(docked, ticks: ticks, input: input, previousPose: &previous)
-        #expect(bits(previous) == bits(ShipPose(docked.ship)))
+        #expect(bits(previous) == bits(ShipPose(docked.playerShip)))
     }
 
     @Test("The ship flies normally again the tick after undocking (C10, FR-009)")
@@ -316,7 +316,7 @@ struct SimulationTests {
         var undocked = docked
         undocked.undock()
         #expect(undocked.docked == nil)
-        #expect(bits(undocked.ship.velocity) == bits(Vector2.zero))
+        #expect(bits(undocked.playerShip.velocity) == bits(Vector2.zero))
         #expect(undocked.tickCount == docked.tickCount)
 
         // The frozen rule is gone the same tick: under an explicit input the undocked ship
@@ -324,18 +324,18 @@ struct SimulationTests {
         // by hand, the frozen branch behind it.
         let input = ControlInput(thrust: 1, turn: 0.5)
         let flown = Simulation.advance(undocked, ticks: 25, input: input)
-        var manual = undocked.ship
+        var manual = undocked.playerShip
         for _ in 0..<25 {
             manual.step(input)
         }
-        #expect(bits(flown.ship) == bits(manual))
+        #expect(bits(flown.playerShip) == bits(manual))
         #expect(flown.tickCount == undocked.tickCount + 25)
-        #expect(bits(flown.ship.position) != bits(undocked.ship.position))
+        #expect(bits(flown.playerShip.position) != bits(undocked.playerShip.position))
 
         // And exactly as a ship that was never docked: the same ship handed to the same
         // advance in a state with no docking history is bit-identical end to end — the
         // docked past leaves no trace in the flight (C10's second clause).
-        let neverDocked = SimulationState(tickCount: undocked.tickCount, ship: undocked.ship)
+        let neverDocked = SimulationState(tickCount: undocked.tickCount, ship: undocked.playerShip)
         let identically = Simulation.advance(neverDocked, ticks: 25, input: input)
         #expect(bits(flown) == bits(identically))
     }

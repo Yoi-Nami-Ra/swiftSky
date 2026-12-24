@@ -1,7 +1,9 @@
 /// What the renderer should currently draw — the single typed hand-off across the layer boundary
 /// (FR-012, FR-012a).
 ///
-/// It holds the tick count, the one ship (004 FR-001) and its autopilot — the current move order and
+/// It holds the tick count, the active ships by `ShipID` (030, SKY-99 — the player's ship is
+/// the one `playerShipID` names, flown exactly as the one ship of 004 FR-001 was) and its
+/// autopilot — the current move order and
 /// the autopilot's memory between ticks — so that a copy of the state, advanced on its own, flies
 /// exactly the same path as the original (006 FR-003, FR-014), plus that order's planned path (010
 /// FR-001), since 025 the screen state — whether a management screen is up (025 FR-008) — and since
@@ -19,13 +21,39 @@
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
-/// path's inline points it is about 4.2 KB, still with nothing on the heap (010 research R2).
+/// path's inline points and the 8-slot ship table it is about 7 KB, still with nothing on the
+/// heap (010 research R2, 030 research R2).
 public struct SimulationState: Sendable, Equatable {
     /// Total fixed-timestep ticks advanced since launch. Monotonically non-decreasing (SC-020).
     public var tickCount: UInt64
 
-    /// The one ship the simulation moves (004 FR-001).
-    public var ship: Ship
+    /// The active ships, by `ShipID` (030 FR-001). Written only by `insertShip`,
+    /// `removeShip` and the player-slot mutations the transitions below make.
+    public internal(set) var ships: ShipTable
+
+    /// Which active ship is the player's (030 FR-001): the one motion, autopilot,
+    /// jumping, docking and trade act on, and the one the renderer draws. Changed only
+    /// by `selectPlayerShip`, and only to an active ship, so it always resolves.
+    public internal(set) var playerShipID: ShipID
+
+    /// The next unused `ShipID` (030 FR-001): advanced by every accepted insert, never
+    /// by a rejected one, and never backwards — SKY-57 preserves it in the save so IDs
+    /// are not reused across sessions either.
+    public internal(set) var nextShipID: ShipID
+
+    /// The slot `playerShipID` occupies in `ships`, cached so the tick path reaches the
+    /// player's ship without a lookup (030 research R3). Derived state: kept in step by
+    /// `selectPlayerShip`, the one transition that can change it — insert never moves a
+    /// ship and the player's ship cannot be removed.
+    var playerShipSlot: Int
+
+    /// The player's ship (030 FR-006): a copy of the value in the player slot, written
+    /// back whole on assignment — the cross-layer read and the tests' write path. The
+    /// tick path mutates the slot in place instead (research R4).
+    public var playerShip: Ship {
+        get { ships[playerShipSlot] }
+        set { ships[playerShipSlot] = newValue }
+    }
 
     /// The ship's pilot: the current move order, if any, and its phase (006 FR-003). No order at launch.
     public var autopilot: Autopilot
@@ -112,7 +140,12 @@ public struct SimulationState: Sendable, Equatable {
     /// quiet twin), parsed in the platform layer; in every other build the state starts closed.
     public init(tickCount: UInt64 = 0, ship: Ship = Ship(), screenOpen: Bool) {
         self.tickCount = tickCount
-        self.ship = ship
+        // The launch ship is ID 1 and the only active ship, selected as the player's;
+        // the next insert mints ID 2 (030 FR-002).
+        self.ships = ShipTable(playerID: ShipID(rawValue: 1), ship: ship)
+        self.playerShipID = ShipID(rawValue: 1)
+        self.nextShipID = ShipID(rawValue: 2)
+        self.playerShipSlot = 0
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
@@ -130,11 +163,65 @@ public struct SimulationState: Sendable, Equatable {
         )
     }
 
+    /// The active ship stored under `id`, cargo hold included, or `nil` when no active
+    /// ship holds it (030 FR-004).
+    public func ship(withID id: ShipID) -> Ship? {
+        ships.ship(withID: id)
+    }
+
+    /// Adds `ship` to the active table under a fresh `ShipID` (030 FR-003): the next
+    /// unused ID, advanced past on acceptance so it is never minted again. A full table
+    /// (or the reserved maximum ID) rejects by name, changing nothing and consuming no
+    /// ID. The new ship is stored, not simulated — only the player's ship flies until
+    /// SKY-63 gives the others behaviour.
+    ///
+    /// - Returns: the new ship's ID, or the rejection.
+    @discardableResult
+    public mutating func insertShip(_ ship: Ship) -> Result<ShipID, ShipInsertRejection> {
+        guard nextShipID.rawValue != UInt64.max else { return .failure(.idExhausted) }
+        let id = nextShipID
+        guard ships.insert(id: id, ship: ship) else { return .failure(.full) }
+        nextShipID = ShipID(rawValue: id.rawValue + 1)
+        return .success(id)
+    }
+
+    /// Removes the active ship under `id` from the table (030 FR-005), freeing its slot
+    /// for a later insert under a new ID — the removed ID is never reused. The player's
+    /// ship cannot be removed until another active ship is selected; a missing ID is
+    /// rejected by name. Either rejection changes nothing.
+    ///
+    /// - Returns: the rejection, or `nil` when the ship was removed.
+    @discardableResult
+    public mutating func removeShip(_ id: ShipID) -> ShipRemovalRejection? {
+        if id == playerShipID { return .playerShip }
+        return ships.remove(id) ? nil : .notFound
+    }
+
+    /// Makes the active ship under `id` the player's ship (030 FR-005): motion,
+    /// autopilot, jumping, docking and trade act on it from the next transition on.
+    ///
+    /// The docking, jump, move order and planned path belong to the ship they were made for,
+    /// so none carries over: selecting another ship is refused while docked or jumping, and
+    /// otherwise clears the move order and its path. A missing ID or a refusal changes
+    /// nothing, and neither does selecting the ship that is already the player's.
+    ///
+    /// - Returns: whether `id` is now the player's ship.
+    @discardableResult
+    public mutating func selectPlayerShip(_ id: ShipID) -> Bool {
+        if id == playerShipID { return true }
+        guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
+        autopilot.clearOrder()
+        plannedPath = .empty
+        playerShipID = id
+        playerShipSlot = slot
+        return true
+    }
+
     /// Damages the ship: shields first, the rest into the hull (SKY-59). A docked ship takes no
     /// damage from any source (SKY-95). Every source of damage comes through here.
     public mutating func damage(_ amount: Double) {
         guard docked == nil else { return }
-        ship.health.damage(amount)
+        ships[playerShipSlot].health.damage(amount)
     }
 
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
@@ -149,8 +236,8 @@ public struct SimulationState: Sendable, Equatable {
         guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
         undock()
         cancelAligningJump()
-        autopilot.setOrder(order, for: ship)
-        plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
+        autopilot.setOrder(order, for: playerShip)
+        plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
         return true
     }
 
@@ -178,8 +265,8 @@ public struct SimulationState: Sendable, Equatable {
         }
         undock()
         cancelAligningJump()
-        autopilot.setOrder(order, for: ship)
-        plannedPath = PlannedPath(predictingFrom: ship, autopilot: autopilot, tickCount: tickCount)
+        autopilot.setOrder(order, for: playerShip)
+        plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
         return order
     }
 
@@ -193,9 +280,10 @@ public struct SimulationState: Sendable, Equatable {
     /// intents-and-verification.md L2, C19).
     public mutating func undock() {
         guard let target = docked else { return }
-        ship.position = Docking.undockPlacement(ship: ship, target: target)
-        ship.velocity = .zero
-        ship.angularVelocity = 0
+        let placement = Docking.undockPlacement(ship: playerShip, target: target)
+        ships[playerShipSlot].position = placement
+        ships[playerShipSlot].velocity = .zero
+        ships[playerShipSlot].angularVelocity = 0
         docked = nil
         // The market closes with the docking it belongs to (028 spec FR-012, contracts/trade.md
         // C12): the undock transition also clears the market-open flag, so no screen outlives its
@@ -214,8 +302,8 @@ public struct SimulationState: Sendable, Equatable {
     mutating func dock(at target: DockTarget) {
         autopilot.clearOrder()
         plannedPath = .empty
-        ship.velocity = .zero
-        ship.angularVelocity = 0
+        ships[playerShipSlot].velocity = .zero
+        ships[playerShipSlot].angularVelocity = 0
         docked = target
     }
 
@@ -234,8 +322,8 @@ public struct SimulationState: Sendable, Equatable {
     /// (006 FR-003).
     public var distanceRemaining: Double? {
         guard let destination = autopilot.order?.destination else { return nil }
-        let dx = destination.x - ship.position.x
-        let dy = destination.y - ship.position.y
+        let dx = destination.x - playerShip.position.x
+        let dy = destination.y - playerShip.position.y
         return (dx * dx + dy * dy).squareRoot()
     }
 }

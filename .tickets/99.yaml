@@ -4,28 +4,57 @@ type: feature
 description: |
   Split out of SKY-52 while answering its clarify questions. SKY-52 gives the
   one ship a simple cargo hold (whole tons, default capacity 20, commodity list
-  from a bundled data file in the logic target). The user wants ship data,
-  with the cargo hold inside it, reached through a keyed lookup rather than a
-  single hard-wired ship, but not as part of SKY-52.
+  from a bundled data file in the logic target). Ship data, with the cargo hold
+  inside it, is reached through a keyed lookup rather than a single hard-wired
+  ship. Later tickets that need more than one ship (SKY-63, SKY-74, SKY-78)
+  build on this foundation.
 
-  Scope to settle in refinement: what the key is (a ship id), where the table
-  lives (SimulationState), how it stays free of per-tick heap allocation
-  (constitution Principle III; a Dictionary in the state may allocate), and how
-  the debug overlay keeps showing the current ship's cargo through it. Later
-  tickets that need more than one ship (SKY-63, SKY-74, SKY-78) would build on it.
+  Already in place:
+  `SimulationState` holds one `Ship` value with motion, limits, cargo hold and
+  health. Motion, autopilot, jumping, docking, trade, the market snapshot and
+  the debug overlay all read or mutate that one ship. `CargoHold` already uses
+  inline storage, and the state is copied across the layer boundary without
+  heap storage.
 
-  Done when: ship data, cargo included, is held in and read through a keyed
-  lookup in the logic layer, headless tests cover lookup, insert and a missing
-  key, and the allocation counter still reads allocs=0 on frames without input.
+  Scope:
+  1. Add a persistent `ShipID`, assigned once and never reused. The simulation
+     state stores the next unused ID so SKY-57 can preserve it in a save.
+  2. Store active ships in a fixed-capacity table of 8 ships in
+     `SimulationState`, backed by `InlineArray`, not `Dictionary`. (Refined
+     as 32; cut to 8 because the larger state overflowed the test threads'
+     stack in Debug. SKY-127 follows up.) The limit is
+     for fully simulated ships in the current system, not for every ship in the
+     world or the player's fleet.
+  3. Add only `ShipID` and `playerShipID` as new identity metadata. The
+     existing `Ship` value keeps its motion, limits, cargo hold and health.
+  4. Inserting a ship returns its new ID, or an explicit rejection when the
+     active table is full. Looking up a missing ID returns no ship rather than
+     crashing.
+  5. Removing a ship from the active table does not erase its identity or make
+     its ID available again. The player's ship cannot be removed until another
+     active ship has been selected through `playerShipID`.
+  6. Move every current use of the one hard-wired ship to the ship identified
+     by `playerShipID`, including motion, autopilot, jumping, docking, trade,
+     the market snapshot and the debug overlay.
+  7. Preserve all visible behaviour.
 
-  Design alignment (2026-12-23):
-  Ship data must include hull and class, cargo and hidden cargo, fuel, engine,
-  generator, battery, shield class and state, armour, component size and
-  penetration resistance, firmware state, owner and story identity such as
-  Lisia Lapa. This is a Phase 1 foundation for combat, outfitting, saving and
-  the starting ship.
+  Out of scope:
+  Jump fuel belongs to SKY-116; energy and battery to SKY-119; shield classes
+  to SKY-120; armour and internal components to SKY-121; hull class and
+  outfitting to SKY-74; owner and faction to SKY-82 and SKY-83; Lisia Lapa's
+  story identity and starting data to SKY-122; saving and loading to SKY-57.
+  Those tickets add their fields to the ship identified here instead of
+  SKY-99 defining a full future ship model in advance.
+
+  Done when:
+  Headless tests cover unique, never-reused IDs; lookup; insertion into a full
+  table; a missing ID; removal; and protection of the player's ship. Existing
+  motion, autopilot, jump, docking, trade, market-snapshot and debug-overlay
+  tests still pass without behaviour changes. Lookup and ticking allocate
+  nothing on the heap, and the allocation counter still reads allocs=0 on
+  frames without input.
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: high
 parent: null

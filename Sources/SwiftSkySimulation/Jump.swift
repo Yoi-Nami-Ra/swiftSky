@@ -115,7 +115,7 @@ extension SimulationState {
             return .notNeighbour
         }
         if docked != nil { return .docked }
-        guard Jump.isOutsideJumpRadius(ship.position) else { return .insideJumpRadius }
+        guard Jump.isOutsideJumpRadius(playerShip.position) else { return .insideJumpRadius }
         let heading = Jump.travelHeading(
             from: galaxy.systems[currentSystemIndex].mapPosition,
             to: galaxy.systems[destinationIndex].mapPosition
@@ -145,25 +145,25 @@ extension SimulationState {
         guard var order = jump else { return }
         switch order.phase {
         case .aligning:
-            guard Jump.isOutsideJumpRadius(ship.position) else {
+            guard Jump.isOutsideJumpRadius(playerShip.position) else {
                 jump = nil
                 return
             }
-            let difference = Ship.wrapped(order.heading - ship.heading)
+            let difference = Ship.wrapped(order.heading - playerShip.heading)
             if abs(difference) <= Jump.alignmentTolerance {
                 let total = order.reduceMotion
                     ? Jump.reduceMotionTransitionTicks
                     : Jump.transitionTicks
                 order.phase = .transitioning(ticksRemaining: total, totalTicks: total)
                 jump = order
-                ship.velocity = .zero
-                ship.angularVelocity = 0
+                ships[playerShipSlot].velocity = .zero
+                ships[playerShipSlot].angularVelocity = 0
                 return
             }
             // Turn-only input: the target turn rate that would close the gap in
             // about a quarter second, clamped by ControlInput itself.
-            let turn = difference / (ship.limits.maxAngularSpeed * 0.25)
-            ship.step(ControlInput(thrust: 0, turn: turn))
+            let turn = difference / (playerShip.limits.maxAngularSpeed * 0.25)
+            ships[playerShipSlot].step(ControlInput(thrust: 0, turn: turn))
             jump = order
         case .transitioning(let remaining, let total):
             if remaining > 1 {
@@ -175,10 +175,10 @@ extension SimulationState {
             // The edge point comes from the stored heading alone — opposite the
             // travel direction at the jump radius, `Jump.arrivalPosition`'s value.
             currentSystemIndex = order.destinationIndex
-            ship.position = Vector2(x: -cos(order.heading), y: -sin(order.heading)) * Jump.jumpRadius
-            ship.velocity = .zero
-            ship.heading = order.heading
-            ship.angularVelocity = 0
+            ships[playerShipSlot].position = Vector2(x: -cos(order.heading), y: -sin(order.heading)) * Jump.jumpRadius
+            ships[playerShipSlot].velocity = .zero
+            ships[playerShipSlot].heading = order.heading
+            ships[playerShipSlot].angularVelocity = 0
             jumpFadeTicksRemaining = total
             jumpFadeTotalTicks = total
             jump = nil

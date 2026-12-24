@@ -143,7 +143,7 @@ struct TradeTests {
     ) {
         #expect(outcome == .rejected(reason))
         #expect(applied.credits == before.credits)
-        #expect(applied.ship == before.ship)
+        #expect(applied.playerShip == before.playerShip)
         #expect(bitsExcludingReceipt(applied) == bitsExcludingReceipt(before))
         #expect(applied.tradeReceipt.seq == before.tradeReceipt.seq + 1)
         #expect(applied.tradeReceipt.accepted == false)
@@ -165,9 +165,9 @@ struct TradeTests {
         // Exactly 5 × 10 out of the wallet, exactly 5 t into the hold — whole-credit integer
         // arithmetic, exact by construction (FR-006).
         #expect(state.credits == 950)
-        #expect(state.ship.hold.tons(of: 0) == 5)
-        #expect(state.ship.hold.used == 5)
-        #expect(state.ship.hold.free == 15)
+        #expect(state.playerShip.hold.tons(of: 0) == 5)
+        #expect(state.playerShip.hold.used == 5)
+        #expect(state.playerShip.hold.free == 15)
         // The receipt records the acceptance with seq + 1 (C3, R6) and everything else is
         // untouched: the docked fact, the tick, the market-open flag, the ship's flight state.
         #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 1)
@@ -189,7 +189,7 @@ struct TradeTests {
 
         #expect(outcome == .accepted)
         #expect(state.credits == 0)
-        #expect(state.ship.hold.tons(of: 1) == 5)
+        #expect(state.playerShip.hold.tons(of: 1) == 5)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
     }
@@ -205,8 +205,8 @@ struct TradeTests {
 
         #expect(outcome == .accepted)
         #expect(state.credits == 800)
-        #expect(state.ship.hold.used == 20)
-        #expect(state.ship.hold.free == 0)
+        #expect(state.playerShip.hold.used == 20)
+        #expect(state.playerShip.hold.free == 0)
         #expect(state.tradeReceipt.accepted == true)
     }
 
@@ -225,7 +225,7 @@ struct TradeTests {
         // Nothing but the receipt: the wallet, the hold, the docked fact, the tick — all
         // bit-for-bit the launch values (022 FR-006's precedent).
         #expect(state.credits == before.credits)
-        #expect(state.ship == before.ship)
+        #expect(state.playerShip == before.playerShip)
         #expect(bitsExcludingReceipt(state) == bitsExcludingReceipt(before))
         // The receipt is the one change: seq + 1, an accepted trade of 0 t.
         #expect(state.tradeReceipt.seq == 1)
@@ -402,7 +402,7 @@ struct TradeTests {
         var spent = dockedState()
         #expect(spent.trade(.buy, commodity: 1, tons: 5, market: market, system: system) == .accepted)
         #expect(spent.credits == 0)
-        #expect(spent.ship.hold.free == 15)
+        #expect(spent.playerShip.hold.free == 15)
         before = spent
         outcome = spent.trade(.buy, commodity: 0, tons: 21, market: market, system: system)
         expectRejection(outcome, .notEnoughHoldSpace, applied: spent, before: before)
@@ -442,9 +442,9 @@ struct TradeTests {
         // Exactly 2 × 8 into the wallet, exactly 2 t out of the hold — the buy maths' mirror,
         // whole-credit integer arithmetic, exact by construction (FR-007).
         #expect(state.credits == before.credits + 16)
-        #expect(state.ship.hold.tons(of: 0) == 3)
-        #expect(state.ship.hold.used == 3)
-        #expect(state.ship.hold.free == 17)
+        #expect(state.playerShip.hold.tons(of: 0) == 3)
+        #expect(state.playerShip.hold.used == 3)
+        #expect(state.playerShip.hold.free == 17)
         // The receipt records the acceptance with seq + 1 (C7, R6) and everything else is
         // untouched: the docked fact, the tick, the market-open flag, the ship's flight state.
         #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 1)
@@ -467,8 +467,8 @@ struct TradeTests {
 
         #expect(outcome == .accepted)
         #expect(state.credits == 1_360)
-        #expect(state.ship.hold.tons(of: 1) == 0)
-        #expect(state.ship.hold.used == 6)
+        #expect(state.playerShip.hold.tons(of: 1) == 0)
+        #expect(state.playerShip.hold.used == 6)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
     }
@@ -486,7 +486,7 @@ struct TradeTests {
         // Nothing but the receipt: the wallet, the hold and its stock, the docked fact, the
         // tick — all bit-for-bit the crafted values (FR-008's sell side, C6).
         #expect(state.credits == before.credits)
-        #expect(state.ship == before.ship)
+        #expect(state.playerShip == before.playerShip)
         #expect(bitsExcludingReceipt(state) == bitsExcludingReceipt(before))
         // The receipt is the one change: seq + 1, an accepted sell of 0 t.
         #expect(state.tradeReceipt.seq == 1)
@@ -573,7 +573,7 @@ struct TradeTests {
         let outcome = state.trade(.sell, commodity: 3, tons: 1, market: market, system: system)
         #expect(outcome == .accepted)
         #expect(state.credits == Int.max)
-        #expect(state.ship.hold.tons(of: 3) == 0)
+        #expect(state.playerShip.hold.tons(of: 3) == 0)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
 
@@ -647,13 +647,13 @@ struct TradeTests {
             var slot = 0
             var sum = 0
             while slot < CargoHold.maxCommodities {
-                let tonsHeld = state.ship.hold.tons(of: slot)
+                let tonsHeld = state.playerShip.hold.tons(of: slot)
                 #expect(tonsHeld >= 0)
                 sum += tonsHeld
                 slot += 1
             }
-            #expect(sum == state.ship.hold.used)
-            #expect(state.ship.hold.used <= state.ship.hold.capacity)
+            #expect(sum == state.playerShip.hold.used)
+            #expect(state.playerShip.hold.used <= state.playerShip.hold.capacity)
 
             switch outcome {
             case .accepted:
@@ -663,7 +663,7 @@ struct TradeTests {
                 // SC-002's exact scope: every rejection leaves wallet and hold bit-equal —
                 // the whole state but the receipt.
                 #expect(state.credits == before.credits)
-                #expect(state.ship.hold == before.ship.hold)
+                #expect(state.playerShip.hold == before.playerShip.hold)
                 #expect(bitsExcludingReceipt(state) == bitsExcludingReceipt(before))
             }
             // R6: every applied trade, accepted or rejected, advances the sequence exactly once.
@@ -714,7 +714,7 @@ struct TradeTests {
             #expect(state.trade(.sell, commodity: index, tons: 1, market: market, system: system) == .accepted)
             #expect(state.credits == start - both.buy + both.sell)
             #expect(state.credits < start)
-            #expect(state.ship.hold.used == 0)
+            #expect(state.playerShip.hold.used == 0)
             index += 1
         }
     }
@@ -745,7 +745,7 @@ struct TradeTests {
         let buy = market.prices(ofStation: "station")![commodity].buy
         #expect(state.trade(.buy, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
         #expect(state.credits == before - buy)
-        #expect(state.ship.hold.tons(of: commodity) == 1)
+        #expect(state.playerShip.hold.tons(of: commodity) == 1)
 
         // …the ship flies to Forge — headlessly, the docked fact names Forge's body now —…
         state.docked = forge
@@ -756,7 +756,7 @@ struct TradeTests {
         #expect(state.trade(.sell, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
         #expect(state.credits == before - buy + sell)
         #expect(state.credits > before)
-        #expect(state.ship.hold.used == 0)
+        #expect(state.playerShip.hold.used == 0)
         #expect(state.tradeReceipt.seq == 2)
         #expect(state.tradeReceipt.accepted == true)
     }
