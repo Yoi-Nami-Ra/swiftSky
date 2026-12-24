@@ -67,26 +67,28 @@ struct EngineFlamePlacementTests {
     }
 
     @Test(
-        "Counter-clockwise acceleration fires nose-left and tail-right, jets outward",
+        "Counter-clockwise acceleration fires nose-right and tail-left, jets outward",
         arguments: [1.0, 2.0, 3.0]
     )
     func counterClockwisePair(scale: Double) throws {
+        // Exhaust outward, reaction inward: the nose-right jet pushes the nose
+        // left and the tail-left jet pushes the tail right — counter-clockwise.
         let placed = try placement(
             scale: scale, activity: EngineActivity(thrust: 0, angularAcceleration: 2 * .pi)
         )
         #expect(placed.count == 2)
         let nose = try #require(placed.flames[0])
         let tail = try #require(placed.flames[1])
-        #expect(nose.kind == .noseLeft)
-        #expect(tail.kind == .tailRight)
-        // Nose: 0.28 lengths forward, 0.30 left (screen-up at heading zero).
+        #expect(nose.kind == .noseRight)
+        #expect(tail.kind == .tailLeft)
+        // Nose: 0.28 lengths forward, 0.30 right (screen-down at heading zero).
         #expect(abs(nose.origin.x - (400 + 11.2) * scale) < 1e-9)
-        #expect(abs(nose.origin.y - (300 - 12) * scale) < 1e-9)
-        #expect(nose.direction == Vector2(x: 0, y: -1))
-        // Tail: 0.30 lengths back, 0.36 right (screen-down).
+        #expect(abs(nose.origin.y - (300 + 12) * scale) < 1e-9)
+        #expect(nose.direction == Vector2(x: 0, y: 1))
+        // Tail: 0.30 lengths back, 0.36 left (screen-up).
         #expect(abs(tail.origin.x - (400 - 12) * scale) < 1e-9)
-        #expect(abs(tail.origin.y - (300 + 14.4) * scale) < 1e-9)
-        #expect(tail.direction == Vector2(x: 0, y: 1))
+        #expect(abs(tail.origin.y - (300 - 14.4) * scale) < 1e-9)
+        #expect(tail.direction == Vector2(x: 0, y: -1))
         #expect(nose.intensity == 1)
     }
 
@@ -96,10 +98,10 @@ struct EngineFlamePlacementTests {
             scale: 2, activity: EngineActivity(thrust: 0, angularAcceleration: -2 * .pi)
         )
         #expect(placed.count == 2)
-        #expect(placed.flames[0]?.kind == .noseRight)
-        #expect(placed.flames[1]?.kind == .tailLeft)
-        #expect(placed.flames[0]?.direction == Vector2(x: 0, y: 1))
-        #expect(placed.flames[1]?.direction == Vector2(x: 0, y: -1))
+        #expect(placed.flames[0]?.kind == .noseLeft)
+        #expect(placed.flames[1]?.kind == .tailRight)
+        #expect(placed.flames[0]?.direction == Vector2(x: 0, y: -1))
+        #expect(placed.flames[1]?.direction == Vector2(x: 0, y: 1))
     }
 
     @Test("Main plume and a thruster pair together place three flames")

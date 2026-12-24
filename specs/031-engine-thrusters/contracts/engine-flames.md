@@ -6,8 +6,8 @@
   input; both record angular acceleration actually applied.
 - C3 No-order, docked and jump-transition ticks record `.zero`; jump alignment
   records its turn-only activity.
-- C4 Angular acceleration > 0 selects nose-left + tail-right, < 0 nose-right +
-  tail-left, = 0 neither. Thrust = 0 draws no main plume.
+- C4 Angular acceleration > 0 (counter-clockwise) selects nose-right + tail-left,
+  < 0 nose-left + tail-right, = 0 neither. Thrust = 0 draws no main plume.
 - C5 Flame origins derive from the same blended pose and whole-pixel centre as the
   sprite; lengths and widths scale with backing scale (1x/2x/3x).
 - C6 Drawing allocates nothing per frame: one pipeline built once, stack instances

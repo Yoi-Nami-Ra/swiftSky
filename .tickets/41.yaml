@@ -51,7 +51,7 @@ description: |
   - 011's check 25 still reports zero allocations per frame on both
     platforms, and frame times stay within budget.
 platform: macos
-status: in-progress
+status: ready
 phase: Phase1
 priority: medium
 parent: null

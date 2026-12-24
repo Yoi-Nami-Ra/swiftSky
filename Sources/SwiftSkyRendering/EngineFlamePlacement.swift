@@ -9,8 +9,8 @@ import SwiftSkySimulation
 /// hull can never drift apart. Nozzle positions are fractions of
 /// `GameSpace.shipLength` in ship axes (forward, left), matched to `ship.png` by
 /// eye: the main engine at the tail, rotation thrusters nose-left/right and
-/// tail-left/right. A counter-clockwise angular acceleration fires nose-left and
-/// tail-right, clockwise the mirrored pair, jets pointing outward (research R3);
+/// tail-left/right. A counter-clockwise angular acceleration fires nose-right and
+/// tail-left, clockwise the mirrored pair, jets pointing outward (research R3);
 /// zero fires neither, so a steady turn and station-keeping stay quiet.
 ///
 /// At most three flames — main plus one pair — in fixed inline storage. Building
@@ -94,12 +94,16 @@ struct EngineFlamePlacement: Sendable, Equatable {
             let intensity = maxAngularAcceleration > 0
                 ? min(abs(acceleration) / maxAngularAcceleration, 1)
                 : 1
-            // Counter-clockwise: nose-left and tail-right. Clockwise: mirrored.
-            let noseSide = acceleration > 0 ? Self.noseLeft : -Self.noseLeft
-            let tailSide = acceleration > 0 ? -Self.tailLeft : Self.tailLeft
+            // Counter-clockwise: nose-right and tail-left. Clockwise: mirrored.
+            // The exhaust points outward, so the reaction pushes the nose
+            // toward the opposite side: a nose-right jet shoves the nose left
+            // and a tail-left jet shoves the tail right, a counter-clockwise
+            // couple (research R3).
+            let noseSide = acceleration > 0 ? -Self.noseLeft : Self.noseLeft
+            let tailSide = acceleration > 0 ? Self.tailLeft : -Self.tailLeft
             let jetLength = length * 0.28 * (0.4 + 0.6 * intensity)
             flames[count] = Flame(
-                kind: acceleration > 0 ? .noseLeft : .noseRight,
+                kind: acceleration > 0 ? .noseRight : .noseLeft,
                 origin: Self.nozzle(centre: centre, forwardAxis: forward, leftAxis: left, length: length, forward: Self.noseForward, left: noseSide),
                 direction: Vector2(
                     x: left.x * (noseSide > 0 ? 1 : -1),
@@ -111,7 +115,7 @@ struct EngineFlamePlacement: Sendable, Equatable {
             )
             count += 1
             flames[count] = Flame(
-                kind: acceleration > 0 ? .tailRight : .tailLeft,
+                kind: acceleration > 0 ? .tailLeft : .tailRight,
                 origin: Self.nozzle(centre: centre, forwardAxis: forward, leftAxis: left, length: length, forward: Self.tailForward, left: tailSide),
                 direction: Vector2(
                     x: left.x * (tailSide > 0 ? 1 : -1),

@@ -32,8 +32,11 @@ burn, flip and brake can be read at a glance.
 - FR-002: The main nozzle is at the tail; four rotation nozzles sit nose-left,
   nose-right, tail-left and tail-right, positioned as fractions of ship length in
   GameSpace and matched to `ship.png` by eye.
-- FR-003: Counter-clockwise angular acceleration fires nose-left and tail-right;
-  clockwise fires nose-right and tail-left; zero fires neither pair.
+- FR-003: Counter-clockwise angular acceleration fires nose-right and tail-left;
+  clockwise fires nose-left and tail-right; zero fires neither pair. The jets
+  point outward, so the reaction pushes each end toward the opposite side: a
+  nose-right jet shoves the nose left and a tail-left jet shoves the tail right,
+  which is the counter-clockwise couple (research R3).
 - FR-004: Flames are drawn with the ship from the same blended pose as the sprite.
   Main plume length and brightness follow thrust; thruster jets follow the magnitude
   of angular acceleration and are quiet at zero.
