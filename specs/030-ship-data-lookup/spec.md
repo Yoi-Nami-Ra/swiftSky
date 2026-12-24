@@ -27,6 +27,8 @@ nothing on the heap and `allocs=0` holds on frames without input.
   consumes no ID. Looking up a missing ID returns no ship, never a crash.
 - The player's ship cannot be removed until another active ship is selected through
   `playerShipID`; selecting a missing ID changes nothing.
+- Docking, jump, move order and planned path never carry over to another ship: selecting one
+  is refused while docked or jumping, and otherwise clears the order and its path.
 - Only the player's ship is flown, damaged, traded with and drawn, exactly as today. Other
   active ships are stored and looked up, not simulated — NPC behaviour is SKY-63's.
 

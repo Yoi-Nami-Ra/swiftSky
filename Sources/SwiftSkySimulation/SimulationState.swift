@@ -199,12 +199,19 @@ public struct SimulationState: Sendable, Equatable {
 
     /// Makes the active ship under `id` the player's ship (030 FR-005): motion,
     /// autopilot, jumping, docking and trade act on it from the next transition on.
-    /// A missing ID changes nothing.
     ///
-    /// - Returns: whether the selection was made.
+    /// The docking, jump, move order and planned path belong to the ship they were made for,
+    /// so none carries over: selecting another ship is refused while docked or jumping, and
+    /// otherwise clears the move order and its path. A missing ID or a refusal changes
+    /// nothing, and neither does selecting the ship that is already the player's.
+    ///
+    /// - Returns: whether `id` is now the player's ship.
     @discardableResult
     public mutating func selectPlayerShip(_ id: ShipID) -> Bool {
-        guard let slot = ships.slot(of: id) else { return false }
+        if id == playerShipID { return true }
+        guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
+        autopilot.clearOrder()
+        plannedPath = .empty
         playerShipID = id
         playerShipSlot = slot
         return true

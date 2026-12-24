@@ -9,7 +9,7 @@ Shapes in [data-model.md](../data-model.md), reasons in [research.md](../researc
 
 ```swift
 public struct ShipID: Sendable, Equatable, Hashable { public let rawValue: UInt64 }
-public enum ShipInsertRejection: Sendable, Equatable { case full, idExhausted }
+public enum ShipInsertRejection: Error, Sendable, Equatable { case full, idExhausted }
 public enum ShipRemovalRejection: Sendable, Equatable { case notFound, playerShip }
 
 public struct ShipTable: Sendable, Equatable {
@@ -41,5 +41,6 @@ extension SimulationState {
 | C5 | a removed ship's slot reused by a later insert | the new ship's ID differs from the removed one's; IDs are never reused (FR-003, FR-005) |
 | C6 | removal of `playerShipID` | rejected `.playerShip`, nothing changes; after `selectPlayerShip` to another active ship the old player ship removes cleanly (FR-005) |
 | C7 | `selectPlayerShip` with a missing ID | answers `false`, selection unchanged; with an active ID, `playerShip` is that ship (FR-005, FR-006) |
+| C7a | `selectPlayerShip` with another active ship's ID | while docked or jumping: answers `false`, nothing changes; otherwise the move order and planned path, made for the old ship, are cleared (FR-005) |
 | C8 | any advance, order, jump, dock, trade, snapshot or overlay read | it acts on the ship `playerShipID` names, bit-identical to the pre-030 behaviour for the launch ship (FR-006) |
 | C9 | lookup, insert, remove, select, and every tick | no heap allocation; the player ship is mutated in its slot (FR-007) |

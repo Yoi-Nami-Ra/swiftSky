@@ -26,7 +26,7 @@ public struct ShipID: Sendable, Equatable, Hashable {
 
 /// Why inserting a ship was refused (030 FR-003). A refusal changes nothing and
 /// consumes no ID.
-public enum ShipInsertRejection: Sendable, Equatable {
+public enum ShipInsertRejection: Error, Sendable, Equatable {
     /// The active table already holds `ShipTable.capacity` ships.
     case full
     /// The next unused ID is the reserved maximum; no ID can be minted without reuse.

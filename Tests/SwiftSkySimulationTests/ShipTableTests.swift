@@ -103,7 +103,7 @@ struct ShipTableTests {
 
         let other = insertedID(state.insertShip(Ship(
             position: Vector2(x: 500, y: 0), velocity: .zero, heading: 0, angularVelocity: 0)))!
-        #expect(state.selectPlayerShip(other))
+        #expect(state.selectPlayerShip(other) == true)
         #expect(state.playerShipID == other)
         #expect(state.playerShip.position == Vector2(x: 500, y: 0))
         #expect(state.ship(withID: state.playerShipID) == state.playerShip)
@@ -111,6 +111,52 @@ struct ShipTableTests {
         #expect(state.removeShip(launchID) == nil)
         #expect(state.ship(withID: launchID) == nil)
         #expect(state.ships.count == 1)
+    }
+
+    @Test("Selecting another ship clears the move order and planned path made for the old one")
+    func selectionClearsOrder() {
+        var state = SimulationState()
+        let other = insertedID(state.insertShip(Ship()))!
+        #expect(state.setOrder(to: Vector2(x: 300, y: -150)) == true)
+        #expect(state.selectPlayerShip(other) == true)
+        #expect(state.autopilot.order == nil)
+        #expect(state.autopilot.phase == nil)
+        #expect(state.plannedPath == .empty)
+        let flown = Simulation.advance(state, ticks: 60)
+        #expect(flown.playerShip.position == .zero)
+    }
+
+    @Test("Selecting the current player ship keeps its order")
+    func reselectionKeepsOrder() {
+        var state = SimulationState()
+        #expect(state.setOrder(to: Vector2(x: 300, y: -150)) == true)
+        let before = state
+        #expect(state.selectPlayerShip(state.playerShipID) == true)
+        #expect(state == before)
+    }
+
+    @Test("Selecting another ship while docked is refused, changing nothing")
+    func selectionRefusedWhileDocked() {
+        var state = SimulationState()
+        let other = insertedID(state.insertShip(Ship()))!
+        state.docked = DockTarget(bodyIndex: 3, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
+        let before = state
+        #expect(state.selectPlayerShip(other) == false)
+        #expect(state == before)
+        state.undock()
+        #expect(state.selectPlayerShip(other) == true)
+    }
+
+    @Test("Selecting another ship while jumping is refused, changing nothing")
+    func selectionRefusedWhileJumping() throws {
+        let galaxy = try GalaxyMap.load()
+        var state = SimulationState()
+        let other = insertedID(state.insertShip(Ship()))!
+        state.playerShip.position = Vector2(x: Jump.jumpRadius + 100, y: 0)
+        #expect(state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false) == nil)
+        let before = state
+        #expect(state.selectPlayerShip(other) == false)
+        #expect(state == before)
     }
 
     @Test("Writing playerShip writes through to the table entry playerShipID names")
