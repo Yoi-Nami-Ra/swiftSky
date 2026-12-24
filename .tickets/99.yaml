@@ -54,7 +54,7 @@ description: |
   nothing on the heap, and the allocation counter still reads allocs=0 on
   frames without input.
 platform: macos
-status: in-progress
+status: done
 phase: Phase1
 priority: high
 parent: null
