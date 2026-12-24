@@ -17,27 +17,27 @@ struct ShipHealthTests {
     func absorbing() {
         var state = SimulationState()
         state.damage(30)
-        #expect(state.ship.health.shields == 70)
-        #expect(state.ship.health.hull == 100)
+        #expect(state.playerShip.health.shields == 70)
+        #expect(state.playerShip.health.hull == 100)
     }
 
     @Test("Damage past the shields goes into the hull, which stops at zero")
     func overflow() {
         var state = SimulationState()
         state.damage(130)
-        #expect(state.ship.health.shields == 0)
-        #expect(state.ship.health.hull == 70)
-        #expect(!state.ship.health.isDestroyed)
+        #expect(state.playerShip.health.shields == 0)
+        #expect(state.playerShip.health.hull == 70)
+        #expect(!state.playerShip.health.isDestroyed)
         state.damage(500)
-        #expect(state.ship.health.hull == 0)
-        #expect(state.ship.health.isDestroyed)
+        #expect(state.playerShip.health.hull == 0)
+        #expect(state.playerShip.health.isDestroyed)
     }
 
     @Test("Damage that is not a positive finite number does nothing", arguments: [0, -5, .infinity, Double.nan])
     func badAmount(amount: Double) {
         var state = SimulationState()
         state.damage(amount)
-        #expect(state.ship.health == .launch)
+        #expect(state.playerShip.health == .launch)
     }
 
     @Test("Shields wait out the delay, then recharge at the rate up to the maximum")
@@ -45,11 +45,11 @@ struct ShipHealthTests {
         var state = SimulationState()
         state.damage(50)
         state = Simulation.advance(state, ticks: ShipHealth.rechargeDelayTicks)
-        #expect(state.ship.health.shields == 50)
+        #expect(state.playerShip.health.shields == 50)
         state = Simulation.advance(state, ticks: FixedTimestep.tickRate)
-        #expect(abs(state.ship.health.shields - 60) < 1e-9)
+        #expect(abs(state.playerShip.health.shields - 60) < 1e-9)
         state = Simulation.advance(state, ticks: 10 * FixedTimestep.tickRate)
-        #expect(state.ship.health.shields == 100)
+        #expect(state.playerShip.health.shields == 100)
     }
 
     @Test("New damage restarts the delay")
@@ -59,17 +59,17 @@ struct ShipHealthTests {
         state = Simulation.advance(state, ticks: ShipHealth.rechargeDelayTicks - 1)
         state.damage(10)
         state = Simulation.advance(state, ticks: ShipHealth.rechargeDelayTicks)
-        #expect(state.ship.health.shields == 40)
+        #expect(state.playerShip.health.shields == 40)
     }
 
     @Test("The hull does not recharge, and a destroyed ship's shields do not either")
     func noHullRecovery() {
         var damaged = SimulationState()
         damaged.damage(130)
-        #expect(Simulation.advance(damaged, ticks: 1000).ship.health.hull == 70)
+        #expect(Simulation.advance(damaged, ticks: 1000).playerShip.health.hull == 70)
         var destroyed = SimulationState()
         destroyed.damage(500)
-        #expect(Simulation.advance(destroyed, ticks: 1000).ship.health.shields == 0)
+        #expect(Simulation.advance(destroyed, ticks: 1000).playerShip.health.shields == 0)
     }
 
     @Test("Explicit-input advances recharge the same as autopilot ones, in one call or tick by tick")
@@ -81,8 +81,8 @@ struct ShipHealthTests {
         for _ in 0..<300 {
             stepped = Simulation.advance(stepped, ticks: 1)
         }
-        #expect(once.ship.health == stepped.ship.health)
-        #expect(once.ship.health.shields > 50)
+        #expect(once.playerShip.health == stepped.playerShip.health)
+        #expect(once.playerShip.health.shields > 50)
     }
 
     @Test("A docked ship takes no damage, and can again after undocking")
@@ -90,10 +90,10 @@ struct ShipHealthTests {
         var state = SimulationState()
         state.dock(at: station)
         state.damage(500)
-        #expect(state.ship.health == .launch)
+        #expect(state.playerShip.health == .launch)
         state.undock()
         state.damage(10)
-        #expect(state.ship.health.shields == 90)
+        #expect(state.playerShip.health.shields == 90)
     }
 
     @Test("Shields keep recharging while docked")
@@ -101,7 +101,7 @@ struct ShipHealthTests {
         var state = SimulationState()
         state.damage(50)
         state.dock(at: station)
-        #expect(Simulation.advance(state, ticks: 2000).ship.health.shields == 100)
-        #expect(Simulation.advance(state, ticks: 2000, input: .neutral).ship.health.shields == 100)
+        #expect(Simulation.advance(state, ticks: 2000).playerShip.health.shields == 100)
+        #expect(Simulation.advance(state, ticks: 2000, input: .neutral).playerShip.health.shields == 100)
     }
 }

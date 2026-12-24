@@ -131,8 +131,8 @@ struct DebugOverlayCargoTests {
 
     @Test("Cargo snapshots differing in any field are not equal")
     func cargoEquality() {
-        let base = DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.ship.hold)
-        #expect(base == DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.ship.hold))
+        let base = DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.playerShip.hold)
+        #expect(base == DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.playerShip.hold))
         var amount = base
         amount.amounts[2] = 4
         #expect(amount != base)

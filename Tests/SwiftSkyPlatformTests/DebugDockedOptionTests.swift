@@ -61,24 +61,24 @@ struct DebugDockedOptionTests {
 
     @Test("The launch position the nearest-dockable walk measures from is the origin")
     func launchPositionIsTheOrigin() {
-        #expect(SimulationState().ship.position == Vector2(x: 0, y: 0))
+        #expect(SimulationState().playerShip.position == Vector2(x: 0, y: 0))
     }
 
     @Test("A crafted system with the planet at the origin docks there")
     func docksAtThePlanetAtTheOrigin() {
-        let target = Docking.nearestDockTarget(to: SimulationState().ship.position, in: planetAtOrigin)
+        let target = Docking.nearestDockTarget(to: SimulationState().playerShip.position, in: planetAtOrigin)
         #expect(target == DockTarget(bodyIndex: 1, centre: Vector2(x: 0, y: 0), dockingRadius: 150))
     }
 
     @Test("A crafted system with a station nearer than the planet docks at the station")
     func docksAtTheNearerStation() {
-        let target = Docking.nearestDockTarget(to: SimulationState().ship.position, in: stationNearer)
+        let target = Docking.nearestDockTarget(to: SimulationState().playerShip.position, in: stationNearer)
         #expect(target == DockTarget(bodyIndex: 2, centre: Vector2(x: 150, y: 0), dockingRadius: 100))
     }
 
     @Test("A system with no dockable body docks nothing — the ship starts flying")
     func noDockableBodyStartsFlying() {
-        #expect(Docking.nearestDockTarget(to: SimulationState().ship.position, in: undockable) == nil)
+        #expect(Docking.nearestDockTarget(to: SimulationState().playerShip.position, in: undockable) == nil)
     }
 
     // MARK: - The crafted systems

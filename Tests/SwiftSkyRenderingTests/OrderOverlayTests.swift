@@ -52,7 +52,7 @@ struct OrderOverlayTests {
         let camera = Camera(surface: surface, centre: centre)
         return OrderOverlay(
             state: state,
-            shipPose: pose ?? ShipPose(state.ship),
+            shipPose: pose ?? ShipPose(state.playerShip),
             poseTick: poseTick ?? state.tickCount - 1,
             camera: camera,
             surface: surface
@@ -98,7 +98,7 @@ struct OrderOverlayTests {
         #expect(
             OrderOverlay(
                 state: state,
-                shipPose: ShipPose(state.ship),
+                shipPose: ShipPose(state.playerShip),
                 poseTick: state.tickCount - 1,
                 camera: nil,
                 surface: Self.surface

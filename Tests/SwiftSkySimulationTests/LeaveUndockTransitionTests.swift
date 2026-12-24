@@ -65,10 +65,10 @@ struct LeaveUndockTransitionTests {
         let applied = appliedLeave(state)
 
         // Specs/026 FR-009's postconditions, exactly:
-        #expect(bits(applied.ship.position) == bits(placement))
-        #expect(bits(applied.ship.velocity) == bits(Vector2.zero))
-        #expect(applied.ship.angularVelocity.bitPattern == 0.0.bitPattern)
-        #expect(applied.ship.heading.bitPattern == 0.7.bitPattern)
+        #expect(bits(applied.playerShip.position) == bits(placement))
+        #expect(bits(applied.playerShip.velocity) == bits(Vector2.zero))
+        #expect(applied.playerShip.angularVelocity.bitPattern == 0.0.bitPattern)
+        #expect(applied.playerShip.heading.bitPattern == 0.7.bitPattern)
         // No order is created and nothing else changes (L2): the tick count included.
         #expect(applied.autopilot.order == nil)
         #expect(applied.autopilot.phase == nil)
@@ -91,14 +91,14 @@ struct LeaveUndockTransitionTests {
         let state = dockedState(Ship(position: Vector2(x: 430, y: 40), velocity: .zero, heading: 0, angularVelocity: 0))
         let applied = appliedLeave(state)
         let ray = Vector2(x: 30, y: 40)
-        let offset = Vector2(x: applied.ship.position.x - cradle.centre.x, y: applied.ship.position.y - cradle.centre.y)
+        let offset = Vector2(x: applied.playerShip.position.x - cradle.centre.x, y: applied.playerShip.position.y - cradle.centre.y)
         let cross = offset.x * ray.y - offset.y * ray.x
         #expect(abs(cross) < 1e-12)
         #expect(offset.x * ray.x + offset.y * ray.y > 0)
-        #expect(abs(distance(applied.ship.position, cradle.centre) - (cradle.dockingRadius + Docking.undockMargin)) < 1e-12)
+        #expect(abs(distance(applied.playerShip.position, cradle.centre) - (cradle.dockingRadius + Docking.undockMargin)) < 1e-12)
         #expect(applied.docked == nil)
-        #expect(bits(applied.ship.velocity) == bits(Vector2.zero))
-        #expect(applied.ship.heading.bitPattern == 0.0.bitPattern)
+        #expect(bits(applied.playerShip.velocity) == bits(Vector2.zero))
+        #expect(applied.playerShip.heading.bitPattern == 0.0.bitPattern)
     }
 
     @Test("A leave applied while docked exactly at the body's centre undocks along the ship's heading — the degenerate ray (FR-009)")
@@ -107,8 +107,8 @@ struct LeaveUndockTransitionTests {
         let aheading = appliedLeave(
             dockedState(Ship(position: cradle.centre, velocity: .zero, heading: 0, angularVelocity: 0))
         )
-        #expect(bits(aheading.ship.position) == bits(Vector2(x: 501, y: 0)))
-        #expect(aheading.ship.heading.bitPattern == 0.0.bitPattern)
+        #expect(bits(aheading.playerShip.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(aheading.playerShip.heading.bitPattern == 0.0.bitPattern)
         #expect(aheading.docked == nil)
 
         // Any other heading: the ray is the heading's own direction, the contract's formula
@@ -121,8 +121,8 @@ struct LeaveUndockTransitionTests {
             x: cradle.centre.x + cos(heading) * (cradle.dockingRadius + Docking.undockMargin),
             y: cradle.centre.y + sin(heading) * (cradle.dockingRadius + Docking.undockMargin)
         )
-        #expect(bits(angled.ship.position) == bits(expected))
-        #expect(angled.ship.heading.bitPattern == heading.bitPattern)
+        #expect(bits(angled.playerShip.position) == bits(expected))
+        #expect(angled.playerShip.heading.bitPattern == heading.bitPattern)
         #expect(angled.docked == nil)
     }
 
@@ -148,7 +148,7 @@ struct LeaveUndockTransitionTests {
         #expect(flyingAccepted)
         states.append(Simulation.advance(flying, ticks: 10))
 
-        var docking = SimulationState(tickCount: 9, ship: flying.ship)
+        var docking = SimulationState(tickCount: 9, ship: flying.playerShip)
         _ = docking.setOrder(to: cradle.centre)
         let midDockFlight = Simulation.advance(docking, ticks: 10)
         #expect(midDockFlight.docked == nil)
@@ -170,9 +170,9 @@ struct LeaveUndockTransitionTests {
         )
         let first = appliedLeave(state)
         #expect(first.docked == nil)
-        #expect(bits(first.ship.position) == bits(Vector2(x: 501, y: 0)))
-        #expect(bits(first.ship.velocity) == bits(Vector2.zero))
-        #expect(first.ship.heading.bitPattern == 0.7.bitPattern)
+        #expect(bits(first.playerShip.position) == bits(Vector2(x: 501, y: 0)))
+        #expect(bits(first.playerShip.velocity) == bits(Vector2.zero))
+        #expect(first.playerShip.heading.bitPattern == 0.7.bitPattern)
         #expect(first.autopilot.order == nil)
         #expect(first.plannedPath == .empty)
 

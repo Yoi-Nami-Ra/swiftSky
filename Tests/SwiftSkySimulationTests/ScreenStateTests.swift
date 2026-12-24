@@ -25,7 +25,7 @@ struct ScreenStateTests {
         #expect(bitsBesideScreen(open) == bitsBesideScreen(closed))
         #expect(bits(open) != bits(closed))
         #expect(open.tickCount == closed.tickCount)
-        #expect(open.ship == closed.ship)
+        #expect(open.playerShip == closed.playerShip)
         #expect(open.autopilot == closed.autopilot)
         #expect(open.plannedPath == closed.plannedPath)
     }
@@ -54,7 +54,7 @@ struct ScreenStateTests {
         #expect(after.last == 0)
         #expect(before.last == 1)
         // The ship, its order, its autopilot and its hold are untouched (FR-009).
-        #expect(state.ship == SimulationState(tickCount: 12).ship)
+        #expect(state.playerShip == SimulationState(tickCount: 12).playerShip)
         #expect(state.autopilot.phase != nil)
     }
 
@@ -87,7 +87,7 @@ struct ScreenStateTests {
         #expect(ship.hold.add(2, of: 3) == nil)
         var state = SimulationState(tickCount: 40, ship: ship, screenOpen: true)
         state.setOrder(to: Vector2(x: -250, y: 180))
-        let holdBefore = state.ship.hold
+        let holdBefore = state.playerShip.hold
         let before = bits(state)
         #expect(before.last == 1)
         state.closeScreen()
@@ -98,8 +98,8 @@ struct ScreenStateTests {
         #expect(after.dropLast() == before.dropLast())
         #expect(after.last == 0)
         // The ship, its order, its autopilot and its hold are bit-identical (FR-009's "nothing else").
-        #expect(state.ship.hold == holdBefore)
-        #expect(state.ship.hold.used == 7)
+        #expect(state.playerShip.hold == holdBefore)
+        #expect(state.playerShip.hold.used == 7)
         #expect(state.autopilot.phase != nil)
     }
 
@@ -113,6 +113,6 @@ struct ScreenStateTests {
         state.closeScreen()
         #expect(!state.screenOpen)
         #expect(bits(state) == before)
-        #expect(state.ship.hold == ship.hold)
+        #expect(state.playerShip.hold == ship.hold)
     }
 }

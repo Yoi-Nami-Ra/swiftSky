@@ -153,16 +153,16 @@ extension SimulationState {
         // 5. Per direction: the amount-only constraint first, the money constraint second, so
         //    the order a test pins is stable whichever side a crafted case violates (R4).
         if direction == .buy {
-            if tons > ship.hold.free {
+            if tons > playerShip.hold.free {
                 return reject(.notEnoughHoldSpace, direction: direction, commodity: commodity, tons: tons)
             }
             if amount > credits {
                 return reject(.notEnoughCredits, direction: direction, commodity: commodity, tons: tons)
             }
             credits -= amount
-            _ = ship.hold.add(tons, of: commodity)
+            _ = ships[playerShipSlot].hold.add(tons, of: commodity)
         } else {
-            if tons > ship.hold.tons(of: commodity) {
+            if tons > playerShip.hold.tons(of: commodity) {
                 return reject(.notEnoughCargoHeld, direction: direction, commodity: commodity, tons: tons)
             }
             // The grown wallet is bounded by `Int.max` (R14): proceeds that stay within it but
@@ -172,7 +172,7 @@ extension SimulationState {
                 return reject(.amountOverflow, direction: direction, commodity: commodity, tons: tons)
             }
             credits = grown
-            _ = ship.hold.remove(tons, of: commodity)
+            _ = ships[playerShipSlot].hold.remove(tons, of: commodity)
         }
         record(receiptFor: direction, commodity: commodity, tons: tons, rejection: nil)
         return .accepted

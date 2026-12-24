@@ -39,7 +39,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
 
     /// The ship's pose one tick before `state`, for drawing between the two (013 FR-005). The initial
     /// pose until the first tick.
-    private var previousPose = ShipPose(SimulationState().ship)
+    private var previousPose = ShipPose(SimulationState().playerShip)
     private var accumulator = TimeAccumulator()
     private var surface = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 1)
     private var instrumentation: Instrumentation
@@ -277,7 +277,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         self.commodityIDs = commodityIDs
         guard startDocked,
               let system = galaxy?.systems.first?.system,
-              let target = Docking.nearestDockTarget(to: state.ship.position, in: system)
+              let target = Docking.nearestDockTarget(to: state.playerShip.position, in: system)
         else { return }
         state.docked = target
     }
@@ -761,7 +761,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #else
         let interpolates = true
         #endif
-        let tickPose = ShipPose(state.ship)
+        let tickPose = ShipPose(state.playerShip)
         let shipPose = interpolates
             ? ShipPose.blended(from: previousPose, to: tickPose, fraction: accumulator.tickFraction)
             : tickPose
@@ -790,7 +790,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #if SWIFTSKY_INSTRUMENTATION
         if state.autopilot.phase == .arrived {
             if !arrivalLogged {
-                pendingArrival = (state.ship.position, state.tickCount)
+                pendingArrival = (state.playerShip.position, state.tickCount)
                 arrivalLogged = true
             }
         } else {

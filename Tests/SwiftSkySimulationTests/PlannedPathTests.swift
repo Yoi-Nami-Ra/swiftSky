@@ -57,7 +57,7 @@ struct PlannedPathTests {
         #expect(path.count == 1)
         #expect(path.startTick == path.endTick)
         #expect(path.reachesArrival)
-        #expect(bits(path[0]) == bits(state.ship.position))
+        #expect(bits(path[0]) == bits(state.playerShip.position))
         expectPathIsTheRealFlight(state, "already there")
     }
 
@@ -160,7 +160,7 @@ struct PlannedPathTests {
         #expect(path.count == 226)
         #expect(path.spacing == 16)
         let last = try #require(path.last)
-        #expect(bits(last) == bits(real.ship.position))
+        #expect(bits(last) == bits(real.playerShip.position))
         #expect(path.tick(ofPoint: path.count - 1) == path.endTick)
         #expect(path.tick(ofPoint: path.count - 2) == path.startTick + UInt64((path.count - 2) * path.spacing))
     }
@@ -187,18 +187,18 @@ struct PlannedPathTests {
         let old = bits(state.plannedPath)
         let destination = Vector2(x: -500, y: 300)
         state.setOrder(to: destination)
-        let predicted = PlannedPath(predictingFrom: state.ship, autopilot: state.autopilot, tickCount: state.tickCount)
+        let predicted = PlannedPath(predictingFrom: state.playerShip, autopilot: state.autopilot, tickCount: state.tickCount)
         #expect(bits(state.plannedPath) == bits(predicted))
         #expect(bits(state.plannedPath) != old)
         #expect(state.plannedPath.startTick == 120)
-        #expect(bits(state.plannedPath[0]) == bits(state.ship.position))
+        #expect(bits(state.plannedPath[0]) == bits(state.playerShip.position))
         expectPathIsTheRealFlight(state, "re-ordered mid-flight")
 
         // The same destination again, later: predicted afresh from the ship as it is then.
         state = Simulation.advance(state, ticks: 60)
         state.setOrder(to: destination)
         #expect(state.plannedPath.startTick == 180)
-        #expect(bits(state.plannedPath[0]) == bits(state.ship.position))
+        #expect(bits(state.plannedPath[0]) == bits(state.playerShip.position))
         expectPathIsTheRealFlight(state, "re-ordered to the same destination")
     }
 
@@ -229,9 +229,9 @@ struct PlannedPathTests {
         var viaState = before
         viaState.setOrder(to: destination)
         var direct = before
-        direct.autopilot.setOrder(try #require(MoveOrder(destination: destination)), for: direct.ship)
+        direct.autopilot.setOrder(try #require(MoveOrder(destination: destination)), for: direct.playerShip)
 
-        #expect(bits(viaState.ship) == bits(direct.ship))
+        #expect(bits(viaState.playerShip) == bits(direct.playerShip))
         #expect(bits(viaState.autopilot) == bits(direct.autopilot))
         #expect(viaState.tickCount == direct.tickCount)
     }
@@ -256,7 +256,7 @@ struct RealFlight {
 /// `PlannedPath.maxFlightTicks` ticks pass, recording the ship's position after every tick.
 func realFlight(_ start: SimulationState) -> RealFlight {
     var state = start
-    var flight = RealFlight(positions: [state.ship.position])
+    var flight = RealFlight(positions: [state.playerShip.position])
     if state.autopilot.phase == .arrived {
         flight.arrivalTick = state.tickCount
         return flight
@@ -264,7 +264,7 @@ func realFlight(_ start: SimulationState) -> RealFlight {
     flight.positions.reserveCapacity(PlannedPath.maxFlightTicks + 1)
     for _ in 0..<PlannedPath.maxFlightTicks {
         state = Simulation.advance(state, ticks: 1)
-        flight.positions.append(state.ship.position)
+        flight.positions.append(state.playerShip.position)
         if state.autopilot.phase == .arrived {
             flight.arrivalTick = state.tickCount
             return flight
@@ -284,7 +284,7 @@ func expectPathIsTheRealFlight(_ state: SimulationState, _ label: String) {
     #expect(path.startTick == state.tickCount, "\(label)")
     // The work bound (SC-004): no prediction flies more than the cap.
     #expect(path.endTick - path.startTick <= UInt64(PlannedPath.maxFlightTicks), "\(label): predicted past the cap")
-    #expect(bits(path[0]) == bits(state.ship.position), "\(label): first point")
+    #expect(bits(path[0]) == bits(state.playerShip.position), "\(label): first point")
 
     guard let arrivalTick = flight.arrivalTick else {
         Issue.record("\(label): the real flight did not arrive within the cap")

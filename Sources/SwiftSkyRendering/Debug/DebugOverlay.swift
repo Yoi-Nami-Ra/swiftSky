@@ -170,7 +170,7 @@ public struct DebugOverlayShip: Sendable, Equatable {
     /// produces, is treated as no order. The dock facts map straight across (026 C17): `dock` on the
     /// order while a dock order is active, the docked body's index while docked. Allocates nothing.
     public init(_ state: SimulationState) {
-        let ship = state.ship
+        let ship = state.playerShip
         position = ship.position
         velocity = ship.velocity
         heading = ship.heading

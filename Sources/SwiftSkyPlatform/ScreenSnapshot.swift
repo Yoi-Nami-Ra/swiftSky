@@ -203,17 +203,20 @@ public struct ScreenSnapshot: Sendable, Equatable {
         self.tradeReceipt = state.tradeReceipt
         var rows = InlineArray<16, MarketPriceRow>(repeating: MarketPriceRow(buy: 0, sell: 0))
         var tons = InlineArray<16, Int>(repeating: 0)
+        // The player ship's hold, copied once (030): `playerShip` is a value copy out of
+        // the table, so the loop reads the hold, not the ship, per commodity.
+        let hold = state.playerShip.hold
         var index = 0
         while index < prices.count {
             rows[index] = MarketPriceRow(buy: prices[index].buy, sell: prices[index].sell)
-            tons[index] = state.ship.hold.tons(of: index)
+            tons[index] = hold.tons(of: index)
             index += 1
         }
         self.marketPrices = rows
         self.marketPriceCount = prices.count
         self.holdTons = tons
-        self.holdUsed = state.ship.hold.used
-        self.holdCapacity = state.ship.hold.capacity
+        self.holdUsed = hold.used
+        self.holdCapacity = hold.capacity
     }
 
     /// Equal when every field is — exact, no tolerances (FR-003), the market's rows and hold

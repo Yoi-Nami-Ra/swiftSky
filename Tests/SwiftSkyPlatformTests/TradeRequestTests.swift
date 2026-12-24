@@ -143,7 +143,7 @@ struct TradeRequestTests {
             #expect(outcome == .rejected(.unknownCommodity))
             // The wallet and hold are unchanged and the receipt records the rejection.
             #expect(state.credits == before.credits)
-            #expect(state.ship == before.ship)
+            #expect(state.playerShip == before.playerShip)
             #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 1)
             #expect(state.tradeReceipt.rejection == .unknownCommodity)
         }
@@ -162,7 +162,7 @@ struct TradeRequestTests {
         let first = TradeRequest(direction: .buy, commodityIndex: 0, tons: 20)
         #expect(first.apply(to: &state, market: market, system: system) == .accepted)
         #expect(state.credits == 800)
-        #expect(state.ship.hold.used == 20)
+        #expect(state.playerShip.hold.used == 20)
         #expect(state.tradeReceipt.seq == 1)
 
         // The second request — the same one again, the stale-screen double-tap: against the
@@ -171,7 +171,7 @@ struct TradeRequestTests {
         let second = TradeRequest(direction: .buy, commodityIndex: 0, tons: 20)
         #expect(second.apply(to: &state, market: market, system: system) == .rejected(.notEnoughHoldSpace))
         #expect(state.credits == 800)
-        #expect(state.ship.hold.used == 20)
+        #expect(state.playerShip.hold.used == 20)
         #expect(state.tradeReceipt.seq == 2)
         #expect(state.tradeReceipt.rejection == .notEnoughHoldSpace)
 
@@ -232,7 +232,7 @@ struct TradeRequestTests {
         let tap = TradeRequest(direction: .buy, commodityIndex: 1, tons: 5)
         #expect(tap.apply(to: &state, market: market, system: system) == .accepted)
         #expect(state.credits == 0)
-        #expect(state.ship.hold.used == 5)
+        #expect(state.playerShip.hold.used == 5)
         #expect(state.tradeReceipt.seq == 1)
 
         let staleTap = TradeRequest(direction: .buy, commodityIndex: 1, tons: 5)
@@ -240,7 +240,7 @@ struct TradeRequestTests {
         // The wallet and hold are exactly what the first tap left; the receipt is the one
         // change, and it still publishes (seq 2, R6).
         #expect(state.credits == 0)
-        #expect(state.ship.hold.used == 5)
+        #expect(state.playerShip.hold.used == 5)
         #expect(state.tradeReceipt.seq == 2)
         #expect(state.tradeReceipt.accepted == false)
         #expect(state.tradeReceipt.rejection == .notEnoughCredits)
@@ -257,13 +257,13 @@ struct TradeRequestTests {
         let tap = TradeRequest(direction: .sell, commodityIndex: 1, tons: 3)
         #expect(tap.apply(to: &state, market: market, system: system) == .accepted)
         #expect(state.credits == 1_360)
-        #expect(state.ship.hold.tons(of: 1) == 0)
+        #expect(state.playerShip.hold.tons(of: 1) == 0)
         #expect(state.tradeReceipt.seq == 1)
 
         let staleTap = TradeRequest(direction: .sell, commodityIndex: 1, tons: 3)
         #expect(staleTap.apply(to: &state, market: market, system: system) == .rejected(.notEnoughCargoHeld))
         #expect(state.credits == 1_360)
-        #expect(state.ship.hold.tons(of: 1) == 0)
+        #expect(state.playerShip.hold.tons(of: 1) == 0)
         #expect(state.tradeReceipt.seq == 2)
         #expect(state.tradeReceipt.rejection == .notEnoughCargoHeld)
     }

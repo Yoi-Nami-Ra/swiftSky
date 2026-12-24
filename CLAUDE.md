@@ -76,7 +76,10 @@ on the simulation state, 1,000 credits at launch; the atomic trade rule — dock
 tons, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
 that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
-its trade intents back through the same event queue).
+its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
+never-reused `ShipID` through a 32-slot fixed-capacity table in `SimulationState` — no
+`Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
+`nextShipID` is kept for SKY-57's save; stored ships are not simulated yet, SKY-63).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
 byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
@@ -180,6 +183,12 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Text/`, and the test pattern and debug overlay (Debug and instrumented Release only)
   are in `Sources/SwiftSkyRendering/Debug/`. The overlay's measurement (one-second frame-time
   window, 4 Hz refresh) sits beside `Instrumentation.swift` in the platform layer.
+- `Sources/SwiftSkySimulation/ShipTable.swift` (030, SKY-99) — `ShipID` (persistent, never
+  reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (32 inline slots, lookup by
+  scan, the player slot mutated in place through an internal `_modify` subscript), and on
+  `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
+  (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
+  the player's ship is flown, damaged, traded with or drawn; other active ships are stored.
 - `Sources/SwiftSkySimulation/Ship.swift` and `ShipMotion.swift` — the ship, its limits, the control
   input and the per-tick rule. `ShipMotion.swift` imports
   `Darwin` for `cos`/`sin`; `Commodity.swift` is the one file that imports `Foundation`. Angles are radians in code; tests compare states bit for bit with
