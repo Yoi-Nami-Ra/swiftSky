@@ -4,14 +4,14 @@
 and platform only change which accessor they read (`playerShip` for `ship`). Tests
 headless in the simulation suite. No per-frame allocation: fixed-capacity inline storage,
 linear lookup off the tick path, the player ship mutated in its slot (research R1, R3,
-R4). The state grows by roughly 9 KB of inline table (research R2) — the one deliberate
+R4). The state grows by roughly 2 KB of inline table (research R2) — the one deliberate
 footprint change, measured by the frame summaries in the quickstart. No new abstraction
 beyond the table the ticket names; no fields for mechanics that have their own tickets.
 
 ## Design
 
 - `ShipTable.swift` (new, simulation layer): `ShipID`, the two rejection enums, and
-  `ShipTable` — `InlineArray<32, Entry>`, count, lookup by scan, internal slot subscript
+  `ShipTable` — `InlineArray<8, Entry>`, count, lookup by scan, internal slot subscript
   with `_modify`, insert/remove by slot. Equality compares count and every slot.
 - `SimulationState`: `ship` replaced by `ships`, `playerShipID`, `nextShipID` and the
   cached player slot; `playerShip` computed get/set; `ship(withID:)`, `insertShip`,

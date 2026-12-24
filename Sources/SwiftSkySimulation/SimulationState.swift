@@ -21,7 +21,7 @@
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
-/// path's inline points and the 32-slot ship table it is about 13 KB, still with nothing on the
+/// path's inline points and the 8-slot ship table it is about 7 KB, still with nothing on the
 /// heap (010 research R2, 030 research R2).
 public struct SimulationState: Sendable, Equatable {
     /// Total fixed-timestep ticks advanced since launch. Monotonically non-decreasing (SC-020).

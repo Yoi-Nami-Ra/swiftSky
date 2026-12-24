@@ -19,8 +19,10 @@ description: |
   Scope:
   1. Add a persistent `ShipID`, assigned once and never reused. The simulation
      state stores the next unused ID so SKY-57 can preserve it in a save.
-  2. Store active ships in a fixed-capacity table of 32 ships in
-     `SimulationState`, backed by `InlineArray`, not `Dictionary`. The limit is
+  2. Store active ships in a fixed-capacity table of 8 ships in
+     `SimulationState`, backed by `InlineArray`, not `Dictionary`. (Refined
+     as 32; cut to 8 because the larger state overflowed the test threads'
+     stack in Debug. SKY-127 follows up.) The limit is
      for fully simulated ships in the current system, not for every ship in the
      world or the player's fleet.
   3. Add only `ShipID` and `playerShipID` as new identity metadata. The

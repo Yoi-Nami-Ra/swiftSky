@@ -33,7 +33,7 @@
 
 - All items pass on the first validation pass. The source ticket (SKY-99) was refined with
   the user on 2026-12-23 and settles every open choice — persistent never-reused `ShipID`,
-  a 32-ship fixed-capacity table, only `ShipID`/`playerShipID` as new metadata, mechanic
+  an 8-ship fixed-capacity table, only `ShipID`/`playerShipID` as new metadata, mechanic
   fields in their own tickets — so no [NEEDS CLARIFICATION] markers were needed and the
   clarify-auto pass had nothing to ask.
 - Type and field names (`ShipID`, `playerShipID`, `SimulationState`) appear because the

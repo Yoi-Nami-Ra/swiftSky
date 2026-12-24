@@ -632,8 +632,9 @@ struct DockingTests {
     @Test("Dock → undock → re-dock round trips bit-identically (C12)")
     func dockUndockRedockRoundTrip() throws {
         // The whole cycle — a dock order flown to docking, the undock, a second dock order
-        // flown to docking — from the identical start, twice: every stage bit-identical (C12).
-        func roundTrip() throws -> (SimulationState, SimulationState, SimulationState) {
+        // flown to docking — from the identical start, twice: every stage bit-identical (C12). The stages come back in
+        // an array, on the heap: as locals, the states overflow a test thread's stack in Debug (SKY-127).
+        func roundTrip() throws -> [SimulationState] {
             let ship = Ship(
                 position: Vector2(x: -1_500, y: 200),
                 velocity: Vector2(x: 160, y: -20),
@@ -650,25 +651,25 @@ struct DockingTests {
             var second = undocked
             _ = second.setOrder(to: cradle.centre, system: haven)
             let reFlight = try #require(flyToDock(second))
-            return (first.docked, undocked, reFlight.docked)
+            return [first.docked, undocked, reFlight.docked]
         }
 
         let firstRun = try roundTrip()
         let secondRun = try roundTrip()
-        #expect(bits(firstRun.0) == bits(secondRun.0))
-        #expect(bits(firstRun.1) == bits(secondRun.1))
-        #expect(bits(firstRun.2) == bits(secondRun.2))
+        #expect(bits(firstRun[0]) == bits(secondRun[0]))
+        #expect(bits(firstRun[1]) == bits(secondRun[1]))
+        #expect(bits(firstRun[2]) == bits(secondRun[2]))
 
         // The stages are what they claim: docked at Cradle, undocked at exact rest just outside
         // the zone with no order, docked at Cradle again (C7, C8).
-        #expect(firstRun.0.docked == cradle)
-        #expect(firstRun.1.docked == nil)
-        #expect(firstRun.1.autopilot.order == nil)
-        #expect(bits(firstRun.1.playerShip.velocity) == bits(Vector2.zero))
-        #expect(firstRun.1.tickCount == firstRun.0.tickCount)
-        let offCentre = distance(firstRun.1.playerShip.position, cradle.centre)
+        #expect(firstRun[0].docked == cradle)
+        #expect(firstRun[1].docked == nil)
+        #expect(firstRun[1].autopilot.order == nil)
+        #expect(bits(firstRun[1].playerShip.velocity) == bits(Vector2.zero))
+        #expect(firstRun[1].tickCount == firstRun[0].tickCount)
+        let offCentre = distance(firstRun[1].playerShip.position, cradle.centre)
         #expect(abs(offCentre - (cradle.dockingRadius + Docking.undockMargin)) < 1e-9)
-        #expect(firstRun.2.docked == cradle)
+        #expect(firstRun[2].docked == cradle)
     }
 
     @Test("The undock placement is pure: identical inputs agree across ten runs (C12)")

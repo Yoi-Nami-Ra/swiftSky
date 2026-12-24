@@ -77,7 +77,7 @@ tons, overflow-checked — applied through the hold's own add/remove or rejected
 that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
-never-reused `ShipID` through a 32-slot fixed-capacity table in `SimulationState` — no
+never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState` — no
 `Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
 `nextShipID` is kept for SKY-57's save; stored ships are not simulated yet, SKY-63).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
@@ -184,7 +184,7 @@ artifacts, keep them consistent with these templates.
   are in `Sources/SwiftSkyRendering/Debug/`. The overlay's measurement (one-second frame-time
   window, 4 Hz refresh) sits beside `Instrumentation.swift` in the platform layer.
 - `Sources/SwiftSkySimulation/ShipTable.swift` (030, SKY-99) — `ShipID` (persistent, never
-  reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (32 inline slots, lookup by
+  reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (8 inline slots, lookup by
   scan, the player slot mutated in place through an internal `_modify` subscript), and on
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only

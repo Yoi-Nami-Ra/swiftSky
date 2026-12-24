@@ -15,7 +15,7 @@ nothing on the heap and `allocs=0` holds on frames without input.
 - Identity is a persistent `ShipID`, assigned once and never reused — not a slot index and
   not a name, class or owner. The state stores the next unused ID so SKY-57 can preserve it
   in a save; removing a ship from the active table never makes its ID available again.
-- The active table holds at most **32** fully simulated ships (the current system's ships,
+- The active table holds at most **8** fully simulated ships (the current system's ships,
   not every ship in the world or the player's fleet), in fixed-capacity inline storage —
   no `Dictionary`, whose copy-on-write could allocate when the copied state is mutated.
 - Only `ShipID` and `playerShipID` are new identity metadata. The existing `Ship` value
@@ -39,7 +39,7 @@ nothing on the heap and `allocs=0` holds on frames without input.
 - FR-002: The launch state holds exactly one ship — the launch ship, as today — selected
   as the player's, and the next unused ID is the one after it.
 - FR-003: Inserting a ship assigns the next unused ID, advances it by one and returns the
-  ID; at 32 active ships the insert is rejected by name, changes nothing and consumes no ID.
+  ID; at 8 active ships the insert is rejected by name, changes nothing and consumes no ID.
 - FR-004: Lookup by ID returns the ship stored under it, cargo hold included, or `nil` for
   an ID no active ship holds (never assigned, or removed).
 - FR-005: Removing an active non-player ship frees its slot for a later insert under a new

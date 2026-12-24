@@ -48,10 +48,11 @@ public enum ShipRemovalRejection: Sendable, Equatable {
 /// which reaches the player's ship through the slot the state caches (research R3).
 /// Ships other than the player's are stored and looked up, not simulated (SKY-63).
 public struct ShipTable: Sendable, Equatable {
-    /// The most ships active at once: the player, an escort wing, traders, a patrol and
-    /// raiders in one system. Not a limit on the world or the player's fleet — distant
-    /// ships stay abstract until their tickets simulate them (research R2).
-    public static let capacity = 32
+    /// The most ships active at once: the player and a few others in one
+    /// system. Not a limit on the world or the player's fleet — distant
+    /// ships stay abstract until their tickets simulate them. Small because every copy of
+    /// the state carries the whole table; SKY-127 is to make room for more (research R2).
+    public static let capacity = 8
 
     /// One slot: the ID of the ship it holds, or `nil` when empty. Empty slots hold the
     /// launch ship value, reset on removal, so equality over every slot is exact.
@@ -60,7 +61,7 @@ public struct ShipTable: Sendable, Equatable {
         var ship: Ship
     }
 
-    private var entries: InlineArray<32, Entry>
+    private var entries: InlineArray<8, Entry>
 
     /// How many slots are occupied.
     public private(set) var count: Int

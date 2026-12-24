@@ -1,7 +1,7 @@
 # Tasks: Ship Data Lookup by Key (030, SKY-99)
 
 ## Phase 1: Logic
-- [x] T001 `ShipTable.swift`: `ShipID`, rejection enums, 32-slot inline table, lookup,
+- [x] T001 `ShipTable.swift`: `ShipID`, rejection enums, 8-slot inline table, lookup,
   slot subscript with `_modify`
 - [x] T002 `SimulationState`: table + `playerShipID` + `nextShipID` + cached player slot,
   `playerShip`, insert/remove/select transitions; internal uses through the player slot

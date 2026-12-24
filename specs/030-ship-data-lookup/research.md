@@ -6,13 +6,15 @@
   shares it — a per-frame heap allocation in the hot path (constitution Principle III,
   `allocs=0`). Fixed-capacity `InlineArray` storage is the house pattern instead:
   `CargoHold` (022), `PlannedPath` (010), `DrawnBodies` (024).
-- R2. Capacity 32 was settled in refinement: enough for the player, an escort wing,
-  traders, a patrol and raiders in one system; distant economy ships stay abstract
-  (SKY-88's spike owns that simulation). A `Ship` with its hold is ~264 bytes, so the
-  table adds roughly 9 KB to a state that is ~4.2 KB today, most of it the planned path.
-  The copy is a flat value copy with no heap; the frame summaries on the Mac are the
-  evidence (quickstart), and the constant can change without changing `ShipID`.
-- R3. Lookup is a linear scan of at most 32 slots comparing `UInt64` IDs — no hashing, no
+- R2. Capacity is 8. Refinement settled on 32 (the player, an escort wing, traders, a
+  patrol and raiders in one system; distant economy ships stay abstract, SKY-88's spike
+  owns that simulation), but a `Ship` with its hold is ~264 bytes, so 32 slots took the
+  ~4.2 KB state to ~13 KB, and unoptimised Debug code keeps so many copies of it that
+  test suites overflowed the 544 KB stack of a test thread. 8 slots add roughly 2 KB.
+  SKY-127 cuts the copying so the table can grow again. The copy is a flat value copy with
+  no heap; the frame summaries on the Mac are the evidence (quickstart), and the constant
+  can change without changing `ShipID`.
+- R3. Lookup is a linear scan of at most 8 slots comparing `UInt64` IDs — no hashing, no
   allocation, and only on insert/remove/select/lookup, never per tick: the state caches
   the player ship's slot beside `playerShipID`, so the tick path touches the slot
   directly. The cache is derived state kept in step by the three transitions that can
