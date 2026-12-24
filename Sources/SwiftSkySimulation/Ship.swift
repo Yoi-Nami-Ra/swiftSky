@@ -66,6 +66,28 @@ public struct ControlInput: Sendable, Equatable {
     }
 }
 
+/// What the player's engines did on the last tick (031 FR-001, SKY-41): the main
+/// engine's thrust and the signed angular acceleration the rotation thrusters
+/// applied. Recorded by `Simulation.advance` on the state for the renderer, which
+/// draws the flames from it; the logic layer itself never reads it back.
+public struct EngineActivity: Sendable, Equatable {
+    /// Main-engine thrust as a fraction of full, 0...1 — the tick's input thrust.
+    public let thrust: Double
+
+    /// Angular acceleration actually applied, rad/s², positive counter-clockwise.
+    /// The real change in turn rate over the tick, so it is zero in a steady turn
+    /// and smaller than the limit on the tick that snaps onto the target rate.
+    public let angularAcceleration: Double
+
+    public init(thrust: Double, angularAcceleration: Double) {
+        self.thrust = thrust
+        self.angularAcceleration = angularAcceleration
+    }
+
+    /// Nothing fired: launch, no order, docked, jump transition (031 contract C3).
+    public static let zero = EngineActivity(thrust: 0, angularAcceleration: 0)
+}
+
 /// The one body the simulation moves (004 FR-001).
 ///
 /// A plain value, copied across the layer boundary with the rest of `SimulationState`
