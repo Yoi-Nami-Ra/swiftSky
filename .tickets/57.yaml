@@ -2,24 +2,80 @@ id: 57
 title: "Save and load the game"
 type: feature
 description: |
-  Part of SKY-48. Persist the player state (current system, ship position and
-  velocity, credits, cargo) as Codable data, saved automatically on docking
-  and when the app goes to the background, and loaded at launch. A versioned
-  format so later fields (outfits, fleet, reputation) can be added.
+  Part of SKY-48. Save the player's game and load it at launch on iOS and
+  macOS, so quitting and relaunching keeps the state and an interrupted trip
+  resumes.
 
-  Done when: headless tests round-trip the state and load an older version;
-  quitting and relaunching keeps the state on iOS and macOS.
+  Already in place
+  Nothing is persisted: there is no saved model, save file, save hook or
+  new-game path. The state to save exists in the logic layer (SKY-53 wallet
+  and cargo, SKY-55 current system and jump, SKY-59 hull and shields, docking
+  and the move order). SKY-99 adds the ship table, `playerShipID` and
+  `nextShipID`. iOS has no background hook (the surface only reports whether
+  it has a window); macOS has only the quit notification.
 
-  Design alignment (2026-12-23):
-  The versioned save format must reserve or include fuel, battery and energy
-  state, installed ship components, shield and armour state, owned charts and
-  licences, debt, reputation, story flags, hidden-coordinate progress and the
-  locked or unlocked state of the ship AI. Loading an older save supplies safe
-  defaults for fields added later. Ship state is keyed through SKY-99.
+  Scope
+  1. A versioned save model, encoded as JSON, in the logic layer. Version 1
+  stores only what exists in code: tick count (it drives the orbits), current
+  system, credits, the player's ship (position, velocity, heading, turn rate,
+  cargo capacity and hold, hull, shields and shield recharge delay),
+  `playerShipID`, `nextShipID`, the docked body, the move or dock order and
+  the jump in progress. Systems, bodies and commodities are stored by their
+  ids, not by array position. Only the player's ship is stored, since nothing
+  else creates ships yet. Each later ticket adds its own fields with a safe
+  default and a test; SKY-64, SKY-83, SKY-123, SKY-124 and SKY-125 build on
+  this.
+  2. Two slots in Application Support, each written atomically. The resume
+  save is written on docking, on leaving the dock, on quit, and when iOS goes
+  to the background or the macOS app stops being active; launch loads it. The
+  docked checkpoint is written only on docking and leaving the dock; SKY-64
+  returns the player to it, so this ticket writes it and gives the logic and
+  platform code a tested way to read it back.
+  3. File access lives in the platform layer. Writing happens outside the
+  frame's counted stretch, so frames without input stay at allocs=0. Quit and
+  background wait for the write to finish.
+  4. Loading resumes the trip. A move or dock order is issued again from the
+  saved ship. A jump that was still aligning is ordered again. A jump already
+  in transition loads as arrived in the destination system. A docked save
+  opens the docked screen with the market closed.
+  5. A corrupt, unknown-id or newer-version file is renamed aside with one log
+  line, never silently overwritten. If it is the resume save, a new game
+  starts and any checkpoint from the old game is renamed aside too.
+  6. Instrumented builds get `--no-save` (neither loads nor writes) and
+  `--reset-save` (removes both slots at launch, then saves as usual;
+  `--no-save` wins over it). `--debug-docked`, `--debug-docked-quiet` and
+  `--debug-ship-spin` imply `--no-save`, and the capture probe scripts pass
+  `--no-save`. Plain Release has none of these arguments.
+
+  Out of scope
+  An in-game "New game" control (a later ticket, not yet filed). Returning to
+  the checkpoint on destruction, and what survives it (SKY-64). Saving ships
+  other than the player's (SKY-63, SKY-78). Cloud sync and multiple named
+  save slots. Fields for systems that do not exist yet, each added by its
+  owner: jump fuel (SKY-116), energy and battery (SKY-119), shield class
+  (SKY-120), armour and component damage (SKY-121), installed components
+  (SKY-74), firmware lockout (SKY-118), boosters (SKY-126), charts and
+  licences (SKY-117), debt (SKY-125), reputation (SKY-83), hidden-coordinate
+  progress (SKY-123), the ship AI lock (SKY-124) and story flags (later story
+  work, no ticket yet).
+
+  Done when
+  - Headless tests round-trip the whole version-1 state, including a move
+  order, a dock order, an aligning jump, a transitioning jump and a docked
+  ship.
+  - A checked-in version-1 file holding only the essential keys loads with
+  defaults for the rest; later versions must keep loading it.
+  - Tests cover a corrupt file, an unknown id and a newer version (renamed
+  aside, new game), and that the checkpoint changes only on docking and
+  leaving the dock.
+  - The allocation counter still reads allocs=0 on frames without input.
+  - On both iOS and macOS, quitting and relaunching keeps the state, docked
+  and mid-flight; `verify.sh` passes.
 platform: macos
-status: refine
+status: ready
 phase: Phase1
 priority: medium
 parent: 48
 blocked_by: [53, 55, 99]
 designs: []
+quest: main
