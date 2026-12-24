@@ -1,430 +1,430 @@
 # SKY-93 — Spike: how similar games handle cargo units
 
-**Status:** draft po przeglądzie Rudy (rekomendacja przyjęta, 8 komentarzy
-review w PR #50 adresowanych w tej wersji). Czeka na approve reviewerów;
-wynik spike'a ma trafić jako Findings do ticketu SKY-93 wraz z follow-up
-ticketami. Nie jest to jeszcze specyfikacja wykonawcza.
+**Status:** draft after Ruda's review (recommendation accepted, the 8 review
+comments on PR #50 addressed in this version). Waiting for the reviewers' approval;
+the spike's result is to land as Findings in ticket SKY-93, together with follow-up
+tickets. This is not an implementation specification yet.
 
-**Pytanie spike'a:** jaki model jednostek cargo powinien przyjąć swiftSky, żeby
-handel był czytelny, dawał sensowne decyzje ekonomiczne i nie kosztował
-nieproporcjonalnie dużo w logice oraz UI?
+**The spike's question:** which cargo unit model should swiftSky adopt so that
+trading is easy to read, gives meaningful economic decisions and does not cost
+disproportionately much in logic and UI?
 
-**Kontekst swiftSky:** gra 2D space opera w Swift/Metal/SwiftUI; na `main`
-istnieją już ładownia, lista towarów z danych JSON, dokowanie, rynek stacji,
-portfel i atomowa reguła handlu. SKY-99 (spec 030, na `main`) daje trwałe
-`ShipID` i lookup statku wraz z cargo, więc ładownia jest własnością
-konkretnego statku, a nie globalnym licznikiem gracza. Obecny `CargoHold`
-(spec 022, SKY-52) trzyma ilości w inline storage
-(`InlineArray<16, Int>`, max 16 towarów, pojemność startowa 20) i nie zna
-listy towarów — rekomendacja poniżej jest deltą względem tego kodu, nie
-projektem od zera.
+**swiftSky context:** a 2D space opera game in Swift/Metal/SwiftUI; `main`
+already has a cargo hold, a commodity list from JSON data, docking, a station market,
+a wallet and an atomic trade rule. SKY-99 (spec 030, on `main`) provides a persistent
+`ShipID` and a lookup of a ship together with its cargo, so the hold belongs to
+a specific ship and is not a global player counter. The current `CargoHold`
+(spec 022, SKY-52) keeps amounts in inline storage
+(`InlineArray<16, Int>`, at most 16 commodities, starting capacity 20) and does not know
+the commodity list — the recommendation below is a delta against that code, not
+a design from scratch.
 
-## Krótka rekomendacja
+## Short recommendation
 
-Przyjąć **jedną abstrakcyjną jednostkę ładowni (cargo unit, CU)** oraz
-**całkowity rozmiar towaru w CU** jako pole danych towaru:
+Adopt **one abstract cargo hold unit (cargo unit, CU)** and
+**an integer commodity size in CU** as a field of the commodity data:
 
-- większość towarów ma `size = 1 CU`;
-- nieliczne towary masowe/objętościowe mają `size = 2–5 CU`;
-- statek ma jedną pojemność `cargoCapacity` w CU;
-- towary tego samego typu stackują się bez limitu liczby stacków;
-- zakup/sprzedaż nadal jest atomowa: transakcja przechodzi w całości albo
-  wcale, po sprawdzeniu pieniędzy i wolnego miejsca (zapas stacji jeszcze
-  nie istnieje — spec 028 zostawia go SKY-68/SKY-69, patrz „Reguły handlu”);
-- UI pokazuje samo `37 / 60 cargo`; skrót CU zostaje w dokumentacji,
-  a nie w interfejsie. Przy towarze widać rozmiar sztuki i maksymalną
-  liczbę sztuk możliwą do kupienia;
-- na tym etapie **nie** wprowadzać osobnych ładowni container/solid/liquid,
-  osobnej masy cargo ani przeciążenia z karami;
-- pasażerów i amunicję trzymać poza cargo;
-- paliwo rozdzielić: paliwo w baku (SKY-116) jest osobnym zasobem statku,
-  ale paliwo przewożone jako towar zajmuje miejsce w ładowni jak każdy
-  inny towar (SKY-67/SKY-68 wymagają, by dane towarów i zapasy stacji
-  umiały reprezentować paliwo);
-- cargo nie wnosi masy do lotu — to świadoma decyzja, nie przeoczenie
-  (patrz „Masa cargo a SKY-74”).
+- most commodities have `size = 1 CU`;
+- a few bulk/bulky commodities have `size = 2–5 CU`;
+- a ship has one capacity, `cargoCapacity`, in CU;
+- commodities of the same type stack with no limit on the number of stacks;
+- buying/selling stays atomic: a transaction goes through whole or
+  not at all, after checking money and free space (station stock does not
+  exist yet — spec 028 leaves it to SKY-68/SKY-69, see "Trade rules");
+- the UI shows just `37 / 60 cargo`; the abbreviation CU stays in the documentation,
+  not in the interface. Next to a commodity the player sees the size of one item and
+  the maximum number of items they can buy;
+- at this stage do **not** introduce separate container/solid/liquid holds,
+  a separate cargo mass, or overloading with penalties;
+- keep passengers and ammunition outside cargo;
+- split fuel: fuel in the tank (SKY-116) is a separate ship resource,
+  but fuel carried as a commodity takes up hold space like any
+  other commodity (SKY-67/SKY-68 require commodity data and station stock
+  to be able to represent fuel);
+- cargo adds no mass to flight — this is a deliberate decision, not an oversight
+  (see "Cargo mass and SKY-74").
 
-To jest model bliski Endless Sky i Star Traders: Frontiers, z jednym tanim
-rozszerzeniem znanym z EVE/X4 — towary mogą zajmować różną ilość miejsca.
-Daje to decyzję „wartość na jednostkę ładowni”, bez kosztów pełnej symulacji
-objętości, typów ładowni i masy.
+This model is close to Endless Sky and Star Traders: Frontiers, with one cheap
+extension known from EVE/X4 — commodities can take up different amounts of space.
+It provides the "value per unit of hold space" decision without the cost of a full
+simulation of volume, hold types and mass.
 
-## Porównanie gier
+## Game comparison
 
-| Gra | Jednostka i pojemność | Stackowanie i limity | Rynek / UI | Głębia symulacji | Koszt implementacji |
+| Game | Unit and capacity | Stacking and limits | Market / UI | Simulation depth | Implementation cost |
 |---|---|---|---|---|---|
-| **Endless Sky** (duchowy następca Escape Velocity) | Pojemność statku w tonach cargo; typowy towar handlowy zajmuje 1 t. Osobne limity: paliwo, miejsca dla załogi/pasażerów (`bunks`), przestrzeń wyposażenia. Wyposażenie może zwiększać cargo kosztem outfit space. | Stacki towarów; ograniczeniem jest suma ton. Misje cargo i pasażerskie konkurują o osobne zasoby. | Bardzo czytelne: cena, ilość, wolne tony. Gracz szybko liczy zysk na tonę i trasę. | Niska–średnia. Głębia pochodzi z cen regionalnych, misji, ryzyka i wyboru statku/wyposażenia, nie z fizyki cargo. | **Niski.** Jedna liczba pojemności, jedna liczba zajętości, proste walidacje. |
-| **Starsector** | Abstrakcyjne jednostki cargo sumowane dla całej floty. Osobne pojemności paliwa i załogi. Supplies, fuel jako towar, heavy machinery, crew i inne zasoby logistyczne zajmują właściwe pule. | Stacki zasobów i towarów. Przekroczenie pojemności jest możliwe, ale generuje kary logistyczne, m.in. dodatkowe zużycie supplies. | UI pokazuje kilka pasków logistyki floty; decyzja to nie tylko handel, lecz także zasięg, utrzymanie i gotowość bojowa. | Wysoka. Cargo jest częścią ekonomii ekspedycji: zapasy, paliwo, załoga, naprawy i łupy konkurują ze sobą. | **Średni–wysoki.** Sam licznik jest prosty, ale kary, zużycie w czasie i agregacja floty dokładają reguł i UI. |
-| **Elite Dangerous** | Tony. Pojemność wynika z zainstalowanych cargo racks; rozmiary racków rosną wykładniczo (np. size 5 = 32 t, size 6 = 64 t). Towar to zwykle 1-tonowy kanister. | Stacki towarów; limpety również zajmują cargo. Specjalne corrosive-resistant racks dla niebezpiecznego ładunku. Masa ładunku wpływa na osiągi/skok. | Czytelny rynek komoditowy, ale decyzja handlowa łączy się z outfittingiem, masą, zasięgiem i ryzykiem piractwa. | Średnia. Głębia głównie z outfittingu, masy, tras i ekonomii stacji. | **Średni.** Racki i masa są proste rachunkowo, ale wymagają UI wyposażenia i przeliczania osiągów. |
-| **EVE Online** | Objętość w m³. Każdy przedmiot ma objętość; statki mają dodatkowo packaged volume. Poza główną ładownią istnieją wyspecjalizowane holdy, np. mining/ore, fuel, fleet hangar i ship maintenance bay. | Stacki identycznych przedmiotów; limit to suma objętości. Wyspecjalizowane holdy przyjmują tylko określone kategorie. | Bardzo bogaty rynek i UI; gracz porównuje wartość na m³, dostępność i logistykę. Dla nowej gry łatwo o przytłoczenie. | Bardzo wysoka. Produkcja, transport, packaged/unpackaged, specjalne holdy i ekonomia graczy tworzą osobną grę logistyczną. | **Wysoki.** Wymaga objętości każdego przedmiotu, kategorii holdów, wyjątków i rozbudowanego UI sortowania/filtrowania. |
-| **X4: Foundations** | Objętość w m³, przy czym towary mają wyraźnie różne rozmiary, np. Energy Cells 1 m³, Ore 10 m³, Advanced Composites 32 m³. Cargo ma typy: container, solid, liquid i condensate. | Stacki towarów; statek lub magazyn stacji przyjmuje tylko obsługiwane typy cargo. Produkcja i handel są połączone łańcuchami dostaw. | UI ekonomiczne pokazuje objętość, zapasy, produkcję i popyt. Decyzje są strategiczne, nie tylko „kup tanio, sprzedaj drogo”. | Bardzo wysoka. Cargo jest krwiobiegiem symulacji fabryk, kopalń, stacji i flot NPC. | **Wysoki.** Typy cargo mnożą walidacje, dane statków/towarów, UI rynku i testy brzegowe. |
-| **Star Traders: Frontiers** | Abstrakcyjne jednostki cargo. Pojemność budują komponenty statku zajmujące sloty; niektóre holdy dodają też paliwo albo pancerz. Paliwo i załoga/pasażerowie są osobnymi zasobami. | Stacki towarów. Ograniczeniem jest suma jednostek; wartość decyzji wzmacniają permity handlowe, legalność towarów i rare trade goods. | Czytelne liczby cargo, ale rynek wymaga wiedzy o typie świata, permitach, frakcjach i ryzyku. | Średnia–wysoka. Głębia pochodzi z komponentów statku, permitów, legalności, kontaktów i ekonomii regionów. | **Średni.** Jednostka jest prosta; koszt rośnie dopiero przy systemie komponentów i regułach rynku. |
+| **Endless Sky** (spiritual successor to Escape Velocity) | Ship capacity in tons of cargo; a typical trade commodity takes 1 t. Separate limits: fuel, crew/passenger berths (`bunks`), outfit space. Outfits can increase cargo at the expense of outfit space. | Stacks of commodities; the limit is the sum of tons. Cargo and passenger missions compete for separate resources. | Very readable: price, amount, free tons. The player quickly works out profit per ton and per route. | Low–medium. Depth comes from regional prices, missions, risk and the choice of ship/outfits, not from cargo physics. | **Low.** One capacity number, one usage number, simple validation. |
+| **Starsector** | Abstract cargo units summed over the whole fleet. Separate fuel and crew capacities. Supplies, fuel as a commodity, heavy machinery, crew and other logistics resources take up their respective pools. | Stacks of resources and commodities. Exceeding capacity is possible but brings logistics penalties, including extra supplies consumption. | The UI shows several fleet logistics bars; the decision is not only about trade but also range, upkeep and combat readiness. | High. Cargo is part of the expedition economy: supplies, fuel, crew, repairs and loot compete with each other. | **Medium–high.** The counter itself is simple, but penalties, consumption over time and fleet aggregation add rules and UI. |
+| **Elite Dangerous** | Tons. Capacity comes from the installed cargo racks; rack sizes grow exponentially (e.g. size 5 = 32 t, size 6 = 64 t). A commodity is usually a 1-ton canister. | Stacks of commodities; limpets take up cargo too. Special corrosive-resistant racks for dangerous cargo. Cargo mass affects performance/jump. | A readable commodity market, but the trade decision is tied to outfitting, mass, range and piracy risk. | Medium. Depth mainly from outfitting, mass, routes and the station economy. | **Medium.** Racks and mass are simple arithmetic, but need an outfitting UI and performance recalculation. |
+| **EVE Online** | Volume in m³. Every item has a volume; ships additionally have a packaged volume. Besides the main hold there are specialised holds, e.g. mining/ore, fuel, fleet hangar and ship maintenance bay. | Stacks of identical items; the limit is the sum of volumes. Specialised holds accept only certain categories. | A very rich market and UI; the player compares value per m³, availability and logistics. For a new game this can easily overwhelm. | Very high. Production, transport, packaged/unpackaged, special holds and the player economy form a logistics game of their own. | **High.** Needs a volume for every item, hold categories, exceptions and an extensive sorting/filtering UI. |
+| **X4: Foundations** | Volume in m³, with clearly different commodity sizes, e.g. Energy Cells 1 m³, Ore 10 m³, Advanced Composites 32 m³. Cargo has types: container, solid, liquid and condensate. | Stacks of commodities; a ship or station storage accepts only the cargo types it supports. Production and trade are linked by supply chains. | The economy UI shows volume, stock, production and demand. Decisions are strategic, not just "buy low, sell high". | Very high. Cargo is the lifeblood of the simulation of factories, mines, stations and NPC fleets. | **High.** Cargo types multiply validation, ship/commodity data, market UI and edge-case tests. |
+| **Star Traders: Frontiers** | Abstract cargo units. Capacity is built from ship components that take up slots; some holds also add fuel or armour. Fuel and crew/passengers are separate resources. | Stacks of commodities. The limit is the sum of units; trade permits, commodity legality and rare trade goods add weight to the decision. | Readable cargo numbers, but the market requires knowledge of world type, permits, factions and risk. | Medium–high. Depth comes from ship components, permits, legality, contacts and regional economies. | **Medium.** The unit is simple; cost grows only with the component system and market rules. |
 
-### Źródła do tabeli
+### Sources for the table
 
-- Endless Sky — przykładowe pojemności cargo statków i rozróżnienie cargo,
-  bunks, paliwa oraz outfit space (wiki gry):
+- Endless Sky — example ship cargo capacities and the distinction between cargo,
+  bunks, fuel and outfit space (game wiki):
   <https://endless-sky.fandom.com/wiki/Ibis>
-- Endless Sky — atrybut wyposażenia `cargo space`:
+- Endless Sky — the `cargo space` outfit attribute:
   <https://raw.githubusercontent.com/tibetiroka/endless-sky-wiki/5d46d1b34224f88285cd29f62ba18bbd4ffb5fa4/wiki/CreatingOutfits.md>
-- Starsector — cargo/fuel capacity statków logistycznych i hullmod
-  zwiększający pojemność cargo (wiki gry):
+- Starsector — cargo/fuel capacity of logistics ships and the hullmod
+  that increases cargo capacity (game wiki):
   <https://starsector.fandom.com/wiki/Expanded_Cargo_Holds>
-- Starsector — kary za przekroczenie pojemności crew/cargo/fuel:
+- Starsector — penalties for exceeding crew/cargo/fuel capacity:
   <https://starsector.gamewikihub.com/beginner-guides/beginner-survival-guide/>
-- Elite Dangerous — cargo racks, ich rozmiary i pojemności w tonach
-  (wiki gry):
+- Elite Dangerous — cargo racks, their sizes and capacities in tons
+  (game wiki):
   <https://elite-dangerous.fandom.com/wiki/Cargo_Rack>
-- EVE Online — wyspecjalizowane holdy odrębne od general cargo i ich
-  pojemności w m³ (EVE University Wiki):
+- EVE Online — specialised holds separate from general cargo and their
+  capacities in m³ (EVE University Wiki):
   <https://wiki.eveuniversity.org/index.php?title=Haulers&direction=prev&oldid=217840&mobileaction=toggle_view_mobile>
-- X4: Foundations — typy storage container/liquid/solid/condensate:
+- X4: Foundations — container/liquid/solid/condensate storage types:
   <https://x4-foundations-wiki.fandom.com/wiki/Modules>
-- X4: Foundations — objętości i typy poszczególnych wares:
+- X4: Foundations — volumes and types of individual wares:
   <https://www.qsna.eu/x4/wares>
-- Star Traders: Frontiers — Cargo Hold 7 jako komponent o pojemności
-  70 jednostek cargo (oficjalne ogłoszenie aktualizacji):
+- Star Traders: Frontiers — Cargo Hold 7 as a component with a capacity of
+  70 cargo units (official update announcement):
   <https://steamcommunity.com/games/335620/announcements/detail/3846698443463678825>
 
-## Analiza kryteriów
+## Criteria analysis
 
-### 1. Czytelność dla gracza
+### 1. Readability for the player
 
-Najczytelniejsze są modele z **jedną pulą miejsca** i małymi liczbami:
-Endless Sky, Star Traders oraz — po opanowaniu logistyki floty — Starsector.
-Gracz widzi jedną decyzję: „ile miejsca mi zostało i ile zarobię na jednostce
-miejsca?”.
+The most readable models have **one pool of space** and small numbers:
+Endless Sky, Star Traders and — once fleet logistics are mastered — Starsector.
+The player sees one decision: "how much space do I have left, and how much will I earn
+per unit of space?".
 
-EVE i X4 są czytelne dla doświadczonych graczy, ale wymagają rozumienia
-objętości każdego przedmiotu, kategorii holdów i wyjątków. W swiftSky, gdzie
-rynek jest dopiero rozwijany, taki koszt poznawczy nie kupuje jeszcze
-proporcjonalnej zabawy.
+EVE and X4 are readable for experienced players, but require understanding
+the volume of every item, hold categories and exceptions. In swiftSky, where
+the market is only being developed, that cognitive cost does not yet buy
+a proportional amount of fun.
 
-Wniosek dla UI swiftSky:
+Conclusion for swiftSky's UI:
 
-- jeden pasek/licznik `37 / 60 cargo` (bez skrótu CU w UI);
-- przy towarze: cena, posiadana ilość, rozmiar sztuki (np. `rozmiar: 3`);
-- przy zakupie: maksymalna ilość wynikająca z pieniędzy i wolnego miejsca
-  (ograniczenie zapasem stacji dojdzie dopiero ze stockiem SKY-68);
-- po transakcji natychmiastowa informacja o nowym stanie cargo i portfela;
-- sortowanie/filtrowanie rynku dopiero, gdy liczba towarów realnie tego
-  wymaga.
+- one bar/counter `37 / 60 cargo` (without the CU abbreviation in the UI);
+- next to a commodity: price, amount owned, size of one item (e.g. `size: 3`);
+- when buying: the maximum amount given by money and free space
+  (the station stock limit comes only with SKY-68's stock);
+- after a transaction, immediate feedback on the new cargo and wallet state;
+- market sorting/filtering only once the number of commodities really
+  requires it.
 
-### 2. Głębia symulacji
+### 2. Simulation depth
 
-Sama jednostka cargo nie tworzy głębi. Głębia bierze się z tego, **z czym cargo
-konkuruje** i **jak zmieniają się ceny**:
+A cargo unit alone creates no depth. Depth comes from **what cargo
+competes with** and **how prices change**:
 
-- Endless Sky: konkurencja z wyposażeniem, misjami i wyborem statku.
-- Starsector: konkurencja z zapasami, paliwem, załogą i utrzymaniem floty.
-- Elite: konkurencja z modułami wewnętrznymi i masą statku.
-- EVE/X4: łańcuchy produkcji, wyspecjalizowane statki i logistyka skali.
-- Star Traders: permity, legalność, frakcje i komponenty statku.
+- Endless Sky: competition with outfits, missions and the choice of ship.
+- Starsector: competition with supplies, fuel, crew and fleet upkeep.
+- Elite: competition with internal modules and ship mass.
+- EVE/X4: production chains, specialised ships and logistics at scale.
+- Star Traders: permits, legality, factions and ship components.
 
-Dla swiftSky najtańsze źródła głębi to:
+For swiftSky the cheapest sources of depth are:
 
-1. różne ceny i zapasy między stacjami/układami;
-2. towary o różnej wartości na CU (`size` większy niż 1 dla ładunków
-   masowych);
-3. misje cargo konkurujące z handlem o tę samą ładownię;
-4. statki o wyraźnie różnych pojemnościach;
-5. opcjonalnie później: towary nielegalne/ryzykowne, psujące się, wymagające
-   chłodzenia albo osobnego pozwolenia — jako flagi towaru, nie osobne holdy.
+1. different prices and stock between stations/systems;
+2. commodities with different value per CU (`size` greater than 1 for bulk
+   cargo);
+3. cargo missions competing with trade for the same hold;
+4. ships with clearly different capacities;
+5. optionally later: commodities that are illegal/risky, perishable, or need
+   cooling or a separate permit — as commodity flags, not separate holds.
 
-Nie warto zaczynać od typów container/solid/liquid. To decyzja, która
-natychmiast dzieli statki i towary na klasy kompatybilności, a jej wartość
-pojawia się dopiero przy kopalnictwie, produkcji i wyspecjalizowanych flotach.
+It is not worth starting with container/solid/liquid types. That decision
+immediately splits ships and commodities into compatibility classes, and its value
+appears only with mining, production and specialised fleets.
 
-### 3. Koszt implementacji w logice
+### 3. Implementation cost in logic
 
-Najtańszy model zgodny z istniejącym kodem: obecny `CargoHold` z inline
-storage slotów indeksowych (`InlineArray<16, Int>`), pojemność w CU
-i `used = Σ quantity × size` liczone na tych slotach. Słownik
-`[CommodityID: Int]` odpada: stan symulacji jest kopiowany co klatkę
-i mutowany po skopiowaniu, więc copy-on-write słownika mógłby alokować
-w pętli klatek (`ShipTable.swift` wprost wyklucza `Dictionary` z tego
-powodu).
+The cheapest model consistent with the existing code: the current `CargoHold` with
+inline storage of indexed slots (`InlineArray<16, Int>`), capacity in CU
+and `used = Σ quantity × size` computed over those slots. A dictionary
+`[CommodityID: Int]` is ruled out: the simulation state is copied every frame
+and mutated after copying, so a dictionary's copy-on-write could allocate
+inside the frame loop (`ShipTable.swift` explicitly rules out `Dictionary` for that
+reason).
 
-Koszty rosną w tej kolejności:
+Costs grow in this order:
 
-1. **Jedna pula, rozmiar 1 dla wszystkiego** — najprostsze, ale wszystkie
-   towary są logistycznie identyczne.
-2. **Jedna pula, całkowity `size` towaru** — nadal prosta arytmetyka,
-   lepsze decyzje ekonomiczne. **Rekomendowane.**
-3. **Osobne zasoby** (pasażerowie, paliwo, amunicja) — umiarkowany koszt,
-   sensowny, bo te zasoby mają inne reguły niż handel.
-4. **Masa cargo wpływająca na lot** — wymaga powiązania ekonomii z fizyką,
-   autopilotem i balansem statków.
-5. **Typy cargo i wyspecjalizowane holdy** — mnożą walidacje i przypadki
-   brzegowe w handlu, misjach, łupach, zapisie gry i UI.
-6. **Przeciążenie z karami** — wymaga reguł czasowych, komunikatów i decyzji,
-   co dzieje się przy utracie pojemności; Starsector pokazuje, że działa to
-   dobrze dopiero jako część większej symulacji logistyki.
+1. **One pool, size 1 for everything** — the simplest, but all
+   commodities are logistically identical.
+2. **One pool, integer commodity `size`** — still simple arithmetic,
+   better economic decisions. **Recommended.**
+3. **Separate resources** (passengers, fuel, ammunition) — moderate cost,
+   sensible because these resources follow different rules than trade.
+4. **Cargo mass affecting flight** — requires tying the economy to physics,
+   the autopilot and ship balance.
+5. **Cargo types and specialised holds** — multiply validation and edge
+   cases in trade, missions, loot, saves and UI.
+6. **Overloading with penalties** — requires time-based rules, messages and decisions
+   about what happens when capacity is lost; Starsector shows that this works
+   well only as part of a larger logistics simulation.
 
-### 4. Koszt implementacji w UI
+### 4. Implementation cost in UI
 
-Jedna pula CU pozwala użyć istniejącego ekranu rynku i dodać tylko:
+One CU pool lets us use the existing market screen and add only:
 
-- istniejący licznik zajętości ładowni (dziś „Hold: x / y tons”) po zmianie
-  jednostki na cargo;
-- rozmiar towaru;
-- ograniczenie steppera zakupu do realnego maksimum;
-- komunikat przyczyny, gdy zakup jest niemożliwy: brak pieniędzy albo brak
-  miejsca (brak zapasu dojdzie ze stockiem SKY-68).
+- the existing hold usage counter (today "Hold: x / y tons") after changing
+  the unit to cargo;
+- the commodity's size;
+- limiting the purchase stepper to the real maximum;
+- a message giving the reason when a purchase is impossible: not enough money or not enough
+  space (out of stock comes with SKY-68's stock).
 
-Typy cargo wymagałyby dodatkowo ikon/etykiet kategorii, osobnych pasków
-pojemności, filtrowania towarów niekompatybilnych ze statkiem i wyjaśniania,
-dlaczego statek z wolnym miejscem nie może przyjąć towaru. To duży koszt
-czytelności na obecnym etapie.
+Cargo types would additionally require category icons/labels, separate capacity
+bars, filtering of commodities incompatible with the ship, and explaining
+why a ship with free space cannot take a commodity. That is a large
+readability cost at the current stage.
 
-## Rekomendowany model dla swiftSky
+## Recommended model for swiftSky
 
-### Dane
+### Data
 
-Delta względem istniejącego kodu (spec 022/028/030), nie nowy model:
+A delta against the existing code (specs 022/028/030), not a new model:
 
 ```swift
 struct Commodity {
     let id: String
     let name: String
     let basePrice: Int
-    let size: Int          // CU na sztukę, >= 1; brak w JSON = 1
+    let size: Int          // CU per item, >= 1; missing in JSON = 1
 }
 
 struct CargoHold {
     let capacity: Int               // CU
-    let commodityCount: Int         // 0...16, jak dziś
-    private var amounts: InlineArray<16, Int>   // ilości per slot, jak dziś
-    private(set) var used: Int      // CU, utrzymywane przyrostowo
+    let commodityCount: Int         // 0...16, as today
+    private var amounts: InlineArray<16, Int>   // amounts per slot, as today
+    private(set) var used: Int      // CU, maintained incrementally
 
-    var free: Int { capacity - used }   // może być ujemne, patrz niżej
+    var free: Int { capacity - used }   // can be negative, see below
 
     mutating func add(_ quantity: Int, of index: Int, size: Int) -> CargoRejection?
     mutating func remove(_ quantity: Int, of index: Int, size: Int) -> CargoRejection?
 }
 ```
 
-Uwagi:
+Notes:
 
-- `size` jest liczbą całkowitą; ułamki CU utrudniają UI i testy. Brak `size`
-  w danych JSON oznacza domyślnie `1`, więc obecny format towarów zostaje
-  kompatybilny. Ilości ujemne i `size < 1` są odrzucane przy ładowaniu danych.
-- Ładownia nadal nie zna listy towarów (jak dziś): rozmiar sztuki przekazuje
-  wywołujący — handel/rynek, który ma `CommodityList` — jako parametr
-  `size` w `add`/`remove`. Alternatywa (inline tabela rozmiarów w ładowni)
-  dublowałaby dane towarów w stanie statku i komplikowała zapis gry, więc
-  jej nie rekomenduję. Koszt tej decyzji: sygnatury `add`/`remove` i ich
-  wywołania zmieniają się o jeden parametr; jest to policzone w ticketach
-  wykonawczych poniżej.
-- `used` jest utrzymywane przyrostowo (`+= quantity × size` przy przyjętej
-  transakcji), więc odczyt `used`/`free` nie wymaga rozmiarów ani listy
-  towarów i nie alokuje. Równość ładowni obejmuje `used`.
-- Cargo należy do statku wskazywanego przez `ShipID` (spec 030); nie ma
-  jednego globalnego cargo gracza.
+- `size` is an integer; fractions of a CU complicate the UI and tests. A missing `size`
+  in the JSON data defaults to `1`, so the current commodity format stays
+  compatible. Negative amounts and `size < 1` are rejected when the data is loaded.
+- The hold still does not know the commodity list (as today): the item size is passed by
+  the caller — the trade/market code, which has the `CommodityList` — as the
+  `size` parameter of `add`/`remove`. The alternative (an inline table of sizes in the hold)
+  would duplicate commodity data in the ship's state and complicate saves, so
+  I do not recommend it. The cost of this decision: the `add`/`remove` signatures and their
+  call sites change by one parameter; this is counted in the implementation
+  tickets below.
+- `used` is maintained incrementally (`+= quantity × size` on an accepted
+  transaction), so reading `used`/`free` needs neither sizes nor the commodity
+  list and does not allocate. Hold equality includes `used`.
+- Cargo belongs to the ship identified by a `ShipID` (spec 030); there is no
+  single global player cargo.
 
-### Reguły handlu
+### Trade rules
 
-- Kupno `n` sztuk wymaga jednocześnie:
+- Buying `n` items requires both:
   - `n × price <= wallet`;
   - `n × size <= cargo.free`.
-- Sprzedaż `n` sztuk wymaga `n <= cargo.amounts[commodity]`.
-- Transakcja jest atomowa; częściowa realizacja tylko wtedy, gdy gracz sam
-  wybrał mniejszą ilość w UI. Atomowy handel sprawdzający kredyty i miejsce
-  już istnieje (spec 028) — zmienia się tylko rachunek miejsca z ton
-  na `n × size` CU.
-- Maksimum w UI to minimum ograniczeń pieniędzy i miejsca.
-- **Zapas stacji nie jest dziś ograniczeniem.** Spec 028 wprost zostawia
-  per-station stock poza zakresem: stacja kupuje i sprzedaje bez limitu po
-  stałych cenach. Stock wprowadza SKY-68 (zapasy i produkcja stacji),
-  a ceny z podaży/popytu SKY-69. Dopiero wtedy do reguł i maksimum w UI
-  dochodzi `n <= stationStock`, a test „brak zapasu” da się napisać.
-  Ten spike nie zakłada stocku w żadnej regule obowiązującej od razu.
-- Cena jest ceną za sztukę towaru, nie za CU; UI może dodatkowo pokazywać
-  wartość na CU, jeśli testy grywalności pokażą, że gracze tego potrzebują.
+- Selling `n` items requires `n <= cargo.amounts[commodity]`.
+- A transaction is atomic; partial fulfilment happens only when the player
+  chose a smaller amount in the UI. The atomic trade that checks credits and space
+  already exists (spec 028) — only the space accounting changes, from tons
+  to `n × size` CU.
+- The maximum in the UI is the minimum of the money and space limits.
+- **Station stock is not a limit today.** Spec 028 explicitly leaves
+  per-station stock out of scope: a station buys and sells without limit at
+  fixed prices. Stock is introduced by SKY-68 (station stock and production),
+  and supply/demand prices by SKY-69. Only then does `n <= stationStock` join
+  the rules and the UI maximum, and only then can an "out of stock" test be written.
+  This spike assumes no stock in any rule that applies immediately.
+- The price is per item of the commodity, not per CU; the UI can additionally show
+  value per CU if playtests show that players need it.
 
-### Ładownia już przepełniona
+### A hold that is already over capacity
 
-Twardy limit obowiązuje przy dodawaniu, ale stan `used > capacity` może
-powstać bez zakupu: zapis gry wczytany po zmianie `size` towaru w danych
-(SKY-57), albo outfit obniżający pojemność (SKY-74). Przykład: 20 sztuk
-rudy zapisanych w ładowni 20 CU po nadaniu rudzie `size = 3` daje
-60 / 20 cargo i `free = -40`.
+The hard limit applies when adding, but the state `used > capacity` can
+arise without a purchase: a save loaded after a commodity's `size` changed in the data
+(SKY-57), or an outfit that lowers capacity (SKY-74). Example: 20 items
+of ore saved in a 20 CU hold, after ore is given `size = 3`, make
+60 / 20 cargo and `free = -40`.
 
-Reguła: **cargo zostaje, niczego nie kasujemy automatycznie.** Dopóki
-`free < 0`, dodawanie czegokolwiek jest odrzucane (`overCapacity`),
-a sprzedaż i usuwanie działają normalnie, więc gracz sam schodzi poniżej
-limitu. UI pokazuje przepełnienie wprost (np. `60 / 20 cargo`), bez
-ujemnego „wolnego miejsca”. Przypadek ma być pokryty testami ticketu 2.
+The rule: **cargo stays, we delete nothing automatically.** As long as
+`free < 0`, adding anything is rejected (`overCapacity`),
+while selling and removing work normally, so the player gets back under
+the limit themselves. The UI shows the overfill directly (e.g. `60 / 20 cargo`), without
+negative "free space". The case is to be covered by ticket 2's tests.
 
-### Masa cargo a SKY-74
+### Cargo mass and SKY-74
 
-CU nie jest ani masą, ani objętością, więc z CU nie da się wyprowadzić masy
-cargo. SKY-74 planuje masę statku (kadłub + outfity) zasilającą lot, walkę
-i skoki. **Decyzja: cargo nie wnosi masy do lotu.** Masa z SKY-74 pochodzi
-wyłącznie z kadłuba i outfitów; pełna i pusta ładownia latają tak samo.
-To świadomy wybór czytelności (jak w Endless Sky, gdzie cargo nie zmienia
-osiągów), a nie luka do załatania przy SKY-74. Gdyby kiedyś masa cargo
-miała wejść, dodaje się osobne pole masy towaru w danych — model CU
-i rachunek miejsca się od tego nie zmieniają.
+CU is neither mass nor volume, so cargo mass cannot be derived from
+CU. SKY-74 plans a ship mass (hull + outfits) that feeds flight, combat
+and jumps. **Decision: cargo adds no mass to flight.** SKY-74's mass comes
+only from the hull and outfits; a full and an empty hold fly the same.
+This is a deliberate choice for readability (as in Endless Sky, where cargo does not change
+performance), not a gap to be patched in SKY-74. Should cargo mass
+ever be added, it becomes a separate commodity mass field in the data — the CU model
+and the space accounting do not change because of it.
 
-### Skala liczb
+### Scale of numbers
 
-Skala startuje od obecnych 20 (pojemność startowa ładowni ze spec 022,
-po zmianie jednostki z ton na CU). Kierunek balansu:
+The scale starts from the current 20 (the hold's starting capacity from spec 022,
+after changing the unit from tons to CU). Balance direction:
 
-- mały statek: 20–40 CU;
-- statek uniwersalny: 60–120 CU;
-- frachtowiec: 200–500 CU;
-- większość towarów: `size = 1`;
-- towary masowe: `size = 2–5`;
-- towary luksusowe/rzadkie: zwykle `size = 1`, wysoka cena i niski zapas.
+- small ship: 20–40 CU;
+- general-purpose ship: 60–120 CU;
+- freighter: 200–500 CU;
+- most commodities: `size = 1`;
+- bulk commodities: `size = 2–5`;
+- luxury/rare commodities: usually `size = 1`, high price and low stock.
 
-Małe liczby są łatwiejsze do ogarnięcia niż tysiące m³ z EVE/X4 i lepiej
-pasują do obecnej skali rynku swiftSky. Dokładne pojemności istniejących
-statków wymagają osobnego przeglądu balansu.
+Small numbers are easier to grasp than the thousands of m³ in EVE/X4 and fit
+the current scale of swiftSky's market better. The exact capacities of existing
+ships need a separate balance review.
 
-### Czego świadomie nie robić teraz
+### What to deliberately leave out for now
 
-- osobnych holdów container/solid/liquid;
+- separate container/solid/liquid holds;
 - packaged/unpackaged volume;
-- masy cargo wpływającej na przyspieszenie, autopilot lub koszt skoku
-  (decyzja w sekcji „Masa cargo a SKY-74”);
-- przeciążenia ładowni z karami czasowymi (twardy limit przy dodawaniu;
-  stan przepełniony po zmianie danych/outfitu obsługuje osobna reguła);
-- limitu liczby różnych stacków (limit 16 towarów w danych ze spec 022
-  zostaje, to nie limit stacków);
-- cargo jako miejsca na pasażerów i amunicję. Paliwo w baku (SKY-116)
-  jest osobne, ale paliwo jako towar zajmuje CU (SKY-67/SKY-68).
+- cargo mass affecting acceleration, the autopilot or jump cost
+  (decision in the section "Cargo mass and SKY-74");
+- hold overloading with time-based penalties (a hard limit when adding;
+  the overfilled state after a data/outfit change is handled by a separate rule);
+- a limit on the number of different stacks (the limit of 16 commodities in the data from
+  spec 022 stays; it is not a stack limit);
+- cargo as space for passengers and ammunition. Fuel in the tank (SKY-116)
+  is separate, but fuel as a commodity takes up CU (SKY-67/SKY-68).
 
-Każdy z tych elementów można dodać później jako osobny ticket, gdy pojawi się
-mechanika, która go uzasadnia: kopalnictwo, produkcja, przemyt, pasażerowie,
-eskorta frachtowców albo flota gracza.
+Each of these can be added later as a separate ticket, once a mechanic that
+justifies it appears: mining, production, smuggling, passengers,
+freighter escort or a player fleet.
 
 ## Design alignment
 
-Ticket SKY-93 wymaga, by rekomendacja obsługiwała ukryte przedziały, sealed
-cargo, pasażerów, charts jako nie-towary, uszkodzenia cargo zależnie od
-zapełnienia i wagi komponentów pod SKY-121 oraz SKY-85 (kontrabanda
-i skany). Model jednej puli CU obsługuje je tak:
+Ticket SKY-93 requires the recommendation to support hidden compartments, sealed
+cargo, passengers, charts as non-commodities, cargo damage depending on
+how full the hold is, and component weights for SKY-121, as well as SKY-85 (contraband
+and scans). The one-pool CU model supports them as follows:
 
-- **Ukryty przedział (hidden compartment):** osobna, mała pula CU z flagą
-  `hidden`, obok głównej ładowni — ten sam rachunek `quantity × size`,
-  inna pojemność i inna widoczność dla skanów (SKY-85). SKY-74 już planuje
-  „hidden cargo capacity” jako statystykę pochodną outfitów, więc pojemność
-  ukrytej puli przychodzi z outfitów, a nie z kadłuba. Towar w ukrytej puli
-  nie pokazuje się w liczniku `37 / 60 cargo` rynku.
-- **Sealed cargo:** pozycja o stałym rozmiarze w CU, zajmująca miejsce
-  w głównej (albo ukrytej) puli, ale niesprzedawalna na rynku — rynek jej
-  nie listuje, sprzedaż jest odrzucana z nazwanym powodem. To flaga pozycji,
-  nie osobny typ ładowni. SKY-85 wymienia sealed cargo jako kontrabandę,
-  więc skan widzi je jak zwykłe cargo, dopóki nie jest w ukrytej puli.
-- **Pasażerowie:** poza cargo, osobna pojemność pasażerska (jak bunks
-  w Endless Sky). Nie konkurują o CU z handlem.
-- **Charts (mapy/licencje):** nie-towary. Chart to licencja/fragment
-  w inwentarzu gracza, nie pozycja ładowni — nie zajmuje CU i nie sprzedaje
-  się na rynku towarów. SKY-67 wymaga, by dane umiały reprezentować chart
-  licences/fragments, a SKY-85 traktuje nielicencjonowane charts jako
-  kontrabandę; obie rzeczy działają na fladze licencji, nie na CU.
-- **Uszkodzenia cargo zależnie od zapełnienia (SKY-121):** szansa
-  uszkodzenia cargo liczy się z `used / capacity` w CU, przyciętego do
-  przedziału 0…1 (ładownia przepełniona po zmianie danych = 1). Pusta
-  ładownia nie ma czego uszkodzić; pełna maksymalizuje szansę. Model CU
-  daje tę proporcję wprost, bez dodatkowych danych.
-- **Wagi komponentów (SKY-121):** rozmiar/waga komponentu wewnętrznego to
-  osobna dana komponentu (outfitu), nie towaru i nie CU. Losowanie
-  uszkodzonego komponentu waży komponenty ich własnymi rozmiarami; cargo
-  wchodzi do tego rachunku tylko przez szansę uszkodzenia cargo powyżej.
-  Mieszanie wag komponentów z CU zepsułoby obie mechaniki.
-- **Wsparcie SKY-85:** kontrabanda to flaga towaru/pozycji (nielegalny
-  w przestrzeni frakcji, sealed, nielicencjonowany chart), a skan patrzy na
-  zawartość pul — główną zawsze, ukrytą tylko przy wykryciu przedziału.
-  Jedna pula CU nie wymaga do tego typów ładowni ani osobnych reguł miejsca.
+- **Hidden compartment:** a separate, small CU pool with a
+  `hidden` flag, next to the main hold — the same `quantity × size` accounting,
+  a different capacity and different visibility to scans (SKY-85). SKY-74 already plans
+  "hidden cargo capacity" as a stat derived from outfits, so the hidden pool's
+  capacity comes from outfits, not from the hull. A commodity in the hidden pool
+  does not show in the market's `37 / 60 cargo` counter.
+- **Sealed cargo:** an entry with a fixed size in CU that takes up space
+  in the main (or hidden) pool but cannot be sold on the market — the market does not
+  list it, and a sale is rejected with a named reason. It is a flag on the entry,
+  not a separate hold type. SKY-85 lists sealed cargo as contraband,
+  so a scan sees it like ordinary cargo unless it is in the hidden pool.
+- **Passengers:** outside cargo, a separate passenger capacity (like bunks
+  in Endless Sky). They do not compete with trade for CU.
+- **Charts (maps/licences):** non-commodities. A chart is a licence/fragment
+  in the player's inventory, not a hold entry — it takes up no CU and is not sold
+  on the commodity market. SKY-67 requires the data to be able to represent chart
+  licences/fragments, and SKY-85 treats unlicensed charts as
+  contraband; both work on the licence flag, not on CU.
+- **Cargo damage depending on how full the hold is (SKY-121):** the chance
+  of cargo damage is computed from `used / capacity` in CU, clamped to
+  the range 0…1 (a hold overfilled after a data change = 1). An empty
+  hold has nothing to damage; a full one maximises the chance. The CU model
+  gives this ratio directly, with no extra data.
+- **Component weights (SKY-121):** the size/weight of an internal component is
+  a separate piece of the component's (outfit's) data, not the commodity's and not CU. The draw of
+  the damaged component weights components by their own sizes; cargo
+  enters that calculation only through the cargo damage chance above.
+  Mixing component weights with CU would break both mechanics.
+- **SKY-85 support:** contraband is a flag on a commodity/entry (illegal
+  in a faction's space, sealed, unlicensed chart), and a scan looks at
+  the contents of the pools — the main one always, the hidden one only when the compartment
+  is detected. One CU pool needs neither hold types nor separate space rules for this.
 
-## Propozycja ticketów wykonawczych
+## Proposed implementation tickets
 
-Co już istnieje na `main` i czego **nie** trzeba robić od nowa: ładownia
-per statek z pojemnością, `used` i `free` (SKY-52 / spec 022, done),
-atomowy handel sprawdzający kredyty i miejsce oraz licznik ładowni na
-ekranie rynku (SKY-53 / spec 028, done), cargo przypisane do `ShipID`
-(spec 030). Zmiana względem SKY-52/SKY-53 to: jednostka z ton na CU,
-rozmiar sztuki towaru w rachunku miejsca i maksimum zakupu w UI. Follow-up
-tickety to tylko ta delta:
+What already exists on `main` and does **not** need to be done again: a hold
+per ship with capacity, `used` and `free` (SKY-52 / spec 022, done),
+the atomic trade that checks credits and space, and the hold counter on
+the market screen (SKY-53 / spec 028, done), cargo assigned to a `ShipID`
+(spec 030). The change against SKY-52/SKY-53 is: the unit from tons to CU,
+the commodity's item size in the space accounting, and the purchase maximum in the UI. The
+follow-up tickets are only that delta:
 
 1. **Commodity size in cargo units**
-   - Dodać `size` (CU/sztukę, domyślnie 1) do modelu i danych towarów.
-   - Walidacja danych: `size >= 1`, unikalne ID (jak dziś).
-   - Testy dekodowania i walidacji, w tym brak `size` = 1.
+   - Add `size` (CU/item, default 1) to the commodity model and data.
+   - Data validation: `size >= 1`, unique IDs (as today).
+   - Decoding and validation tests, including missing `size` = 1.
 
 2. **Cargo hold accounting in CU**
-   - `add`/`remove` przyjmują `size` sztuki; `used` utrzymywane w CU
-     na istniejących slotach indeksowych, bez słownika i bez alokacji.
-   - Reguła ładowni już przepełnionej: cargo zostaje, dodawanie odrzucane
-     do zejścia poniżej limitu, sprzedaż działa.
-   - Zmiana jednostki z ton na CU w kodzie i stringach UI („Hold: x / y
-     tons” → `x / y cargo`).
-   - Testy: towar o rozmiarze > 1, dokładnie pełna ładownia, o 1 CU
-     za dużo, przepełniona ładownia po zmianie `size`, usunięcie
-     ostatniego stacka.
+   - `add`/`remove` take the item's `size`; `used` is maintained in CU
+     on the existing indexed slots, without a dictionary and without allocations.
+   - The rule for a hold already over capacity: cargo stays, adding is rejected
+     until it is back under the limit, selling works.
+   - Change of unit from tons to CU in code and UI strings ("Hold: x / y
+     tons" → `x / y cargo`).
+   - Tests: a commodity with size > 1, an exactly full hold, 1 CU
+     too many, a hold overfilled after a `size` change, removing
+     the last stack.
 
 3. **Market UI: size and buy maximum**
-   - Rozmiar sztuki przy towarze i maksymalna ilość zakupu z pieniędzy
-     i wolnego miejsca; czytelny powód blokady.
-   - Ograniczenie zapasem stacji **nie** w tym tickecie — dochodzi ze
-     stockiem SKY-68 (ceny SKY-69), wraz z testem „brak zapasu”.
-   - VoiceOver: pojemność, wolne miejsce i rozmiar towaru jako osobne,
-     zrozumiałe informacje.
+   - The item size next to a commodity and the maximum purchase amount from money
+     and free space; a readable reason when blocked.
+   - The station stock limit is **not** in this ticket — it comes with
+     SKY-68's stock (prices in SKY-69), together with the "out of stock" test.
+   - VoiceOver: capacity, free space and commodity size as separate,
+     understandable pieces of information.
 
 4. **Balance pass: ship capacities and commodity sizes**
-   - Przypisać pojemności obecnym statkom (start od obecnych 20 CU,
-     kierunek 20–500) i rozmiary obecnym towarom (kilka masowych 2–5,
-     reszta 1).
-   - Sprawdzić na papierze 3–5 tras handlowych: zysk na CU, czas podróży,
-     ryzyko i koszt paliwa/skoku, jeśli takie koszty istnieją.
-   - Wynik: tabela balansu w specyfikacji albo ADR, nie tylko liczby w JSON.
+   - Assign capacities to the current ships (starting from the current 20 CU,
+     direction 20–500) and sizes to the current commodities (a few bulk ones 2–5,
+     the rest 1).
+   - Check 3–5 trade routes on paper: profit per CU, travel time,
+     risk and fuel/jump cost, if such costs exist.
+   - Result: a balance table in the specification or an ADR, not just numbers in JSON.
 
-5. **Cargo missions use the same hold** *(gdy powstaną misje cargo)*
-   - Misja rezerwuje konkretną liczbę CU w tej samej ładowni co handel.
-   - UI pokazuje osobno cargo handlowe i misyjne, ale limit jest wspólny.
-   - Testy przyjęcia misji przy prawie pełnej ładowni.
+5. **Cargo missions use the same hold** *(once cargo missions exist)*
+   - A mission reserves a specific number of CU in the same hold as trade.
+   - The UI shows trade and mission cargo separately, but the limit is shared.
+   - Tests of accepting a mission with an almost full hold.
 
 6. **Optional later: special cargo flags**
-   - Flagi typu illegal, sealed, hidden, perishable, fragile,
-     requires permit — zgodnie z sekcją „Design alignment”.
-   - Bez osobnych holdów (poza małą ukrytą pulą); reguły ryzyka/czasu/
-     kontroli jako osobna decyzja projektowa (SKY-85).
+   - Flags such as illegal, sealed, hidden, perishable, fragile,
+     requires permit — in line with the section "Design alignment".
+   - No separate holds (apart from the small hidden pool); risk/time/
+     inspection rules as a separate design decision (SKY-85).
 
-Wynik spike'a: Findings w tickecie SKY-93 (done-when ticketu) plus powyższe
-follow-up tickety; ten dokument w draft PR jest nośnikiem do przeglądu.
+The spike's result: Findings in ticket SKY-93 (the ticket's done-when) plus the follow-up
+tickets above; this document in a draft PR is the vehicle for the review.
 
-## Ustalenia po przeglądzie Rudy
+## Decisions after Ruda's review
 
-Ruda przyjęła rekomendację i odpowiedziała na dziewięć decyzji draftu:
+Ruda accepted the recommendation and answered the draft's nine decisions:
 
-1. **Nazwa jednostki w UI:** samo `37 / 60 cargo`; CU tylko w dokumentacji,
-   nie `t`.
-2. **Różne rozmiary od razu:** tak — kilka towarów masowych `size = 2–5`,
-   reszta `size = 1`.
-3. **Pasażerowie:** poza cargo, osobna pojemność.
-4. **Paliwo i amunicja:** amunicja poza cargo; paliwo w baku (SKY-116)
-   osobne, paliwo jako towar zajmuje CU (SKY-67/SKY-68).
-5. **Masa cargo a lot:** nie teraz i nie przez CU — cargo jest bezmasowe
-   dla lotu, masa SKY-74 pochodzi z kadłuba i outfitów.
-6. **Przeciążenie:** nie; twardy limit przy dodawaniu, z regułą dla
-   ładowni już przepełnionej po zmianie danych/outfitu.
-7. **Typy cargo w przyszłości:** co najwyżej opisowa kategoria w danych
-   towaru, bez egzekwowania kompatybilności holdów.
-8. **Skala pojemności:** od obecnych 20 CU, kierunek balansu 20–500 CU.
-9. **Format wyniku spike'a:** Findings w tickecie SKY-93 plus follow-up
-   tickety; draft PR jako nośnik do przeglądu.
+1. **Unit name in the UI:** just `37 / 60 cargo`; CU only in the documentation,
+   not `t`.
+2. **Different sizes right away:** yes — a few bulk commodities `size = 2–5`,
+   the rest `size = 1`.
+3. **Passengers:** outside cargo, a separate capacity.
+4. **Fuel and ammunition:** ammunition outside cargo; fuel in the tank (SKY-116)
+   separate, fuel as a commodity takes up CU (SKY-67/SKY-68).
+5. **Cargo mass and flight:** not now and not through CU — cargo is massless
+   for flight, SKY-74's mass comes from the hull and outfits.
+6. **Overloading:** no; a hard limit when adding, with a rule for
+   a hold already over capacity after a data/outfit change.
+7. **Cargo types in the future:** at most a descriptive category in the commodity
+   data, without enforcing hold compatibility.
+8. **Capacity scale:** from the current 20 CU, balance direction 20–500 CU.
+9. **Format of the spike's result:** Findings in ticket SKY-93 plus follow-up
+   tickets; the draft PR as the vehicle for the review.
 
-Do approve reviewerów zostaje ta wersja dokumentu; decyzje projektowe
-powyżej są ustalone z Rudą, a ostateczny głos mają Jarosław i Tagra.
+This version of the document is left for the reviewers to approve; the design decisions
+above are settled with Ruda, and Jarosław and Tagra have the final say.
 
-## Podsumowanie
+## Summary
 
-swiftSky nie potrzebuje teraz modelu EVE ani X4. Najlepszy stosunek
-czytelności, głębi i kosztu daje **jedna pula abstrakcyjnych jednostek cargo
-z całkowitym rozmiarem towaru**. To zachowuje prostotę Endless Sky/Star
-Traders, dodaje decyzję ekonomiczną „wartość na jednostkę ładowni” i zostawia
-drzwi otwarte do późniejszych flag specjalnych, misji cargo oraz — dopiero
-gdy pojawi się kopalnictwo lub produkcja — typów ładowni.
+swiftSky does not need the EVE or X4 model now. The best ratio
+of readability, depth and cost comes from **one pool of abstract cargo units
+with an integer commodity size**. It keeps the simplicity of Endless Sky/Star
+Traders, adds the economic decision "value per unit of hold space" and leaves
+the door open to later special flags, cargo missions and — only
+once mining or production appears — hold types.
