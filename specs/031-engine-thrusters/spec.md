@@ -7,7 +7,7 @@
 and small rotation-thruster jets while its turn rate changes — so the autopilot's turn,
 burn, flip and brake can be read at a glance.
 
-## Clarifications (settled with Tagra and Jarosław, 2026-12-24)
+## Clarifications (settled 2026-12-24)
 
 - Flames are procedural Metal shader shapes from the start. No mock, sprite or other
   art from `design/`, and no new design files.
