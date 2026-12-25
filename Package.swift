@@ -68,7 +68,7 @@ let package = Package(
         // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3),
         // and Foundation in Commodity.swift, StarSystemList.swift and StationMarketData.swift, for
         // Bundle.module and JSONDecoder (022 research R1, SKY-52; 024 research R1, SKY-49; 028
-        // research R2, SKY-53).
+        // research R2, SKY-53), and in SavedGame.swift for the save's JSON (032, SKY-57).
         .target(
             name: "SwiftSkySimulation",
             resources: [
@@ -127,6 +127,8 @@ let package = Package(
         .testTarget(
             name: "SwiftSkySimulationTests",
             dependencies: ["SwiftSkySimulation"],
+            // The checked-in essential-keys save (032, SKY-57).
+            resources: [.copy("Fixtures")],
             swiftSettings: layerSettings
         ),
 

@@ -5,27 +5,27 @@ keys, defaults and rules: [data-model.md](data-model.md).
 
 ## Phase 1: Logic
 
-- [ ] T001 [P] `Sources/SwiftSkySimulation/SimulationState.swift`: factor the tail of both `setOrder`s
+- [x] T001 [P] `Sources/SwiftSkySimulation/SimulationState.swift`: factor the tail of both `setOrder`s
   into module-internal `fly(_:)` (undock, cancel aligning jump, give order, predict) (FR-006)
-- [ ] T002 [P] `Sources/SwiftSkySimulation/Jump.swift`: extract module-internal
+- [x] T002 [P] `Sources/SwiftSkySimulation/Jump.swift`: extract module-internal
   `arrive(in:heading:)` from `advanceJump`; the arrival fade stays in `advanceJump` (FR-006)
-- [ ] T003 [P] `Sources/SwiftSkySimulation/ShipHealth.swift`: module-internal
+- [x] T003 [P] `Sources/SwiftSkySimulation/ShipHealth.swift`: module-internal
   `init(hull:shields:rechargeDelayRemaining:)` (FR-001, FR-006)
-- [ ] T004 [US1] New `Sources/SwiftSkySimulation/SavedGame.swift` (imports Foundation): version-1
+- [x] T004 [US1] New `Sources/SwiftSkySimulation/SavedGame.swift` (imports Foundation): version-1
   `Codable` shape and `SaveRejection`; `init(state,…)`, `encoded()` with sorted keys; ids not indices,
   player's ship only, no path, market screen, receipt or fade; 0 t holdings not written (FR-001, FR-002, FR-004)
-- [ ] T005 [US3] `SavedGame.decode`: version first, then the shape; non-essential keys default to the
+- [x] T005 [US3] `SavedGame.decode`: version first, then the shape; non-essential keys default to the
   new game's values; extra keys ignored; every data-model rule rejects whole with its named reason,
   including two of `docked`/`order`/`jump` (FR-003, FR-005)
-- [ ] T006 [US1] `SavedGame.state(galaxy:commodities:)`: restore order from plan.md; docked rebuilt
+- [x] T006 [US1] `SavedGame.state(galaxy:commodities:)`: restore order from plan.md; docked rebuilt
   with market closed; orders re-issued (plain never hit-tested, dock from body id); aligning jump
   re-ordered with saved `reduceMotion`, dropped if refused; transitioning loads arrived; an order
   already arrived loads arrived; unknown or non-dockable body is `unknownID` (FR-006, FR-007)
-- [ ] T007 `Tests/SwiftSkySimulationTests/SavedGameTests.swift`: round trips of free, move order, dock
+- [x] T007 `Tests/SwiftSkySimulationTests/SavedGameTests.swift`: round trips of free, move order, dock
   order, aligning, transitioning (arrived, no fade) and docked states, exact values incl. `-0.0`
   (compare with `StateBits.swift`); arrived order; lane-gone jump (FR-001, FR-002, FR-004, FR-006,
   FR-007, SC-001)
-- [ ] T008 `SavedGameTests.swift` and new `Tests/SwiftSkySimulationTests/Fixtures/save-v1-essential.json`
+- [x] T008 `SavedGameTests.swift` and new `Tests/SwiftSkySimulationTests/Fixtures/save-v1-essential.json`
   (version, system, ship position): defaults load; every rejection reason, unknown ids, newer version
   with another shape; in `Package.swift` add `resources: [.copy("Fixtures")]` to the simulation test
   target (FR-003, FR-005, SC-002, SC-003)
