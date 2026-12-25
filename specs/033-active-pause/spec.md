@@ -19,7 +19,7 @@ the ship flies it.
 1. **Given** a ship in flight, **When** Space is pressed, **Then** ship, bodies, jump and shields hold
    still, without a visible step at the moment of pausing or resuming.
 2. **Given** a paused game, **When** a move, dock or jump order is given, **Then** it is accepted and
-   drawn, nothing moves, and it is flown on resume.
+   shown as it is in flight, nothing moves, and it is flown on resume.
 3. **Given** a docked ship, **When** Space is pressed, **Then** nothing changes.
 4. **Given** Space is held down, **Then** the game toggles once.
 
@@ -69,8 +69,8 @@ the ship flies it.
 - **FR-005**: The pause key MUST be Space by default, on macOS and with a hardware keyboard on iOS,
   toggle once per press, and be defined in one place a later key-remapping setting can change.
 - **FR-006**: While paused, the localised word "Paused" MUST be drawn by the rendering pipeline, at the
-  top centre inside the safe area, legible over any background, following the Dynamic Type size, also
-  when that changes while running. Frames keep being drawn.
+  top centre inside the safe area, legible over any background, following the Dynamic Type size on iOS,
+  also when that changes while running (macOS has no app-wide Dynamic Type: the standard title size). Frames keep being drawn.
 - **FR-007**: On iOS a pause button MUST be drawn by the rendering pipeline whenever the ship is not
   docked, showing a pause or a resume symbol. A tap inside its target toggles and never orders.
 - **FR-008**: Pausing and resuming MUST be announced to assistive technology; the surface's value MUST
