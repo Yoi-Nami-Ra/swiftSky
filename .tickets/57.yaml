@@ -72,7 +72,7 @@ description: |
   - On both iOS and macOS, quitting and relaunching keeps the state, docked
   and mid-flight; `verify.sh` passes.
 platform: macos
-status: in-progress
+status: done
 phase: Phase1
 priority: medium
 parent: 48

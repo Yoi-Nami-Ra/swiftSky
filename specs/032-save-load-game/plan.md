@@ -77,7 +77,7 @@ struct SaveTriggers {                   // SaveTriggers.swift, pure: which state
 }
 final class SaveWriter: Sendable {      // SaveWriter.swift, serial DispatchQueue + DispatchGroup
     func write(_ state: SimulationState, to slot: SaveStore.Slot)   // async encode and write
-    func waitUntilDone(seconds: Double) -> Bool
+    func waitUntilDone(by deadline: DispatchTime) -> Bool
 }
 ```
 

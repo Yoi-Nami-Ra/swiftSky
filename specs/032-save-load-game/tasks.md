@@ -81,7 +81,7 @@ keys, defaults and rules: [data-model.md](data-model.md).
 
 ## Phase 4: Verify (orchestrator, macOS and iOS simulator)
 
-- [ ] T021 `verify.sh` and `./Scripts/build-instrumented.sh both` (SC-006)
+- [x] T021 `verify.sh` and `./Scripts/build-instrumented.sh both` (SC-006)
 - [x] T022 [quickstart.md](quickstart.md) rows 1-10 on macOS and the iOS simulator; record evidence
   there (SC-005; FR-007, FR-008, FR-010, FR-012)
 - [x] T023 Rows 11-16 and both 021 probes leave the save folder unchanged; record evidence

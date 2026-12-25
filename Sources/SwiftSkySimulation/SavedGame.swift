@@ -164,21 +164,17 @@ public struct SavedGame: Codable, Equatable, Sendable {
             return index
         }
         let current = try systemIndex(system)
-        let bodies = galaxy.systems[current].system.bodies
+        let currentSystem = galaxy.systems[current].system
         func dockTarget(_ id: String) throws(SaveRejection) -> DockTarget {
-            guard let index = bodies.firstIndex(where: { $0.id == id }),
-                  let radius = bodies[index].dockingRadius,
-                  bodies[index].kind != .star,
-                  case .fixed(let centre) = bodies[index].placement
+            guard let index = currentSystem.bodies.firstIndex(where: { $0.id == id }),
+                  let target = Docking.dockTarget(at: index, in: currentSystem)
             else { throw .unknownID(id) }
-            return DockTarget(bodyIndex: index, centre: centre, dockingRadius: radius)
+            return target
         }
 
         var hold = CargoHold(capacity: ship.cargoCapacity)
         for (id, tons) in self.ship.hold {
-            guard let index = commodities.index(ofID: id), hold.add(tons, of: index) == nil else {
-                throw .unknownID(id)
-            }
+            guard hold.add(tons, of: id, in: commodities) == nil else { throw .unknownID(id) }
         }
         var player = Ship(
             position: ship.position.vector,

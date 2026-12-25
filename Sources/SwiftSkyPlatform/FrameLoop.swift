@@ -356,7 +356,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
 
         // The final save the loop handed over, in what is left of the same bound (032 FR-012).
-        _ = writer?.waitUntilDone(seconds: max(0, deadline.timeIntervalSinceNow))
+        _ = writer?.waitUntilDone(by: .now() + max(0, deadline.timeIntervalSinceNow))
 
         // SKY-97 (FR-006d/FR-032): make the drain observable, so a termination can be shown to have
         // stopped the loop before graphics resources were released. Written here on the main thread,
@@ -382,9 +382,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         saveRequest.withLock { $0 = done }
         // After a timeout the loop may still signal later, which is harmless.
         guard done.wait(timeout: deadline) == .success else { return }
-        let now = DispatchTime.now().uptimeNanoseconds
-        let left = deadline.uptimeNanoseconds > now ? deadline.uptimeNanoseconds - now : 0
-        _ = writer.waitUntilDone(seconds: Double(left) / 1e9)
+        _ = writer.waitUntilDone(by: deadline)
     }
 
     // MARK: - Loop thread

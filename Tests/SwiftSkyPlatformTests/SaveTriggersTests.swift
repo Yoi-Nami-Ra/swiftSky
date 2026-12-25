@@ -19,21 +19,15 @@ struct SaveTriggersTests {
         )
     }
 
-    /// A ship ordered to dock at Cradle from its centre: the next tick docks it.
-    private func docking() -> SimulationState {
+    /// A ship docked at Cradle: ordered there from its centre, so the next tick docks it.
+    private func docked() -> SimulationState {
         let centre = Vector2(x: 400, y: 0)
         var state = SimulationState(
             tickCount: 0,
             ship: Ship(position: centre, velocity: .zero, heading: 0, angularVelocity: 0)
         )
         state.setOrder(to: centre, system: haven)
-        return state
-    }
-
-    private func docked() -> SimulationState {
-        var state = docking()
-        state = Simulation.advance(state, ticks: 1)
-        return state
+        return Simulation.advance(state, ticks: 1)
     }
 
     @Test func launchNotesNothing() {

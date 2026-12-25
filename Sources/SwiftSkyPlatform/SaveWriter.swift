@@ -37,8 +37,8 @@ final class SaveWriter: Sendable {
         }
     }
 
-    /// Whether every write so far finished within `seconds`.
-    func waitUntilDone(seconds: Double) -> Bool {
-        group.wait(timeout: .now() + seconds) == .success
+    /// Whether every write so far finished by `deadline`.
+    func waitUntilDone(by deadline: DispatchTime) -> Bool {
+        group.wait(timeout: deadline) == .success
     }
 }

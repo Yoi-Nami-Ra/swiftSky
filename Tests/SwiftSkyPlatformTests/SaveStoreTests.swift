@@ -145,7 +145,7 @@ final class SaveStoreTests {
         for credits in 1...20 {
             try writer.write(state(credits: credits), to: .resume)
         }
-        #expect(writer.waitUntilDone(seconds: 10))
+        #expect(writer.waitUntilDone(by: .now() + 10))
         #expect(try load() == .loaded(state(credits: 20)))
     }
 
@@ -154,9 +154,9 @@ final class SaveStoreTests {
         let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities, queue: queue)
         queue.suspend()
         try writer.write(state(credits: 5), to: .resume)
-        #expect(!writer.waitUntilDone(seconds: 0.05))
+        #expect(!writer.waitUntilDone(by: .now() + 0.05))
         queue.resume()
-        #expect(writer.waitUntilDone(seconds: 10))
+        #expect(writer.waitUntilDone(by: .now() + 10))
     }
 
     @Test func writerGoesOnAfterAFailedWrite() throws {
@@ -164,10 +164,10 @@ final class SaveStoreTests {
         let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
         try setPermissions(0o500, of: directory)
         try writer.write(state(credits: 6), to: .resume)
-        #expect(writer.waitUntilDone(seconds: 10))
+        #expect(writer.waitUntilDone(by: .now() + 10))
         try setPermissions(0o700, of: directory)
         try writer.write(state(credits: 7), to: .resume)
-        #expect(writer.waitUntilDone(seconds: 10))
+        #expect(writer.waitUntilDone(by: .now() + 10))
         #expect(try load() == .loaded(state(credits: 7)))
     }
 }
