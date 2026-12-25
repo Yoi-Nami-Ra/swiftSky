@@ -129,7 +129,7 @@ final class MetalSurfaceView: PlatformView {
         #if os(macOS)
         Double(window?.backingScaleFactor ?? 2.0)
         #else
-        Double(window?.screen.scale ?? traitCollection.displayScale)
+        Double(traitCollection.displayScale)
         #endif
     }
 
@@ -169,7 +169,7 @@ final class MetalSurfaceView: PlatformView {
         #if os(macOS)
         window?.screen?.maximumFramesPerSecond ?? 0
         #else
-        window?.screen.maximumFramesPerSecond ?? 0
+        window?.windowScene?.screen.maximumFramesPerSecond ?? 0
         #endif
     }
 
