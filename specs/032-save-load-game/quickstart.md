@@ -53,3 +53,26 @@ Instrumented build, both platforms: fly, dock, leave, then leave it alone. Summa
 and `allocframes=0` with and without a save having happened; dock and undock frames add no app
 allocations to the counted stretch; `worst=` and `mainworst=` stay as before apart from the save
 moment. Time the quit: Cmd-Q to exit, and the `drain` line, well under 1 s.
+
+## Evidence, 2026-12-25 (instrumented Release; macOS 27.2, iPhone 18 Pro simulator iOS 27.3)
+
+- Rows 1-3, 7, 8, 10 on iOS by hand: docked, bought 1 t of water (988 cr), home, terminated,
+  relaunched docked with the market closed and the water aboard; Leave put the docked state with the
+  water into `checkpoint.json` and the flying one into `resume.json`; a tapped order, home, terminate
+  and relaunch flew on and arrived. The save lands when the app enters the background, up to about 2 s
+  after the home press in the simulator.
+- Rows 2-6 and 8 on macOS from written save files: a dock order flew on, docked and wrote both slots; a
+  flight kept its place and speed over two quits; an aligning jump turned on and jumped; a transitioning
+  one loaded arrived in Vesper; `kill -9` after another app came to the front kept the state.
+- Rows 11-16 on macOS: every bad file (corrupt, newer version twice, unknown id) set aside under a new
+  number with one log line; read-only folder: bad file untouched and nothing written, good file whole
+  with one line per failed write; `--no-save` and `--debug-docked` left the folder alone.
+- Not run by hand: row 9 (closing the window ends the app through the same path as Cmd-Q); trading and
+  Leave on macOS (same shared code as iOS); quits on macOS were `NSRunningApplication.terminate`.
+- SC-004: macOS `allocs=0 allocframes=0 eventallocs=0` in every summary, also those with the dock save;
+  iOS `allocs=0 allocframes=0` from the second summary on. The first iOS summary has start-up
+  allocations (4 frames), with `--no-save` too.
+- Quit took 86-165 ms once warm (685 ms on the first launch), the drain 1-10 ms.
+- The 021 probes ran with `--no-save` and left the save folders unchanged. Their own checks fail for an
+  older reason: since 024 five bodies are drawn and the probes do not pass `--no-bodies` (6 draws per
+  frame on macOS). The iOS probe's lldb did not attach.

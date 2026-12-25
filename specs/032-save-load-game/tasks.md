@@ -57,34 +57,34 @@ keys, defaults and rules: [data-model.md](data-model.md).
 
 ## Phase 3: Wiring and docs
 
-- [ ] T015 [US1] `Sources/SwiftSkyPlatform/FrameLoop.swift`: both inits take `initialState` and
+- [x] T015 [US1] `Sources/SwiftSkyPlatform/FrameLoop.swift`: both inits take `initialState` and
   `writer: SaveWriter?`; `previousPose` from the initial state; `dockedLogged` true when it is docked
   (FR-006, FR-007, FR-008)
-- [ ] T016 [US2] `FrameLoop.swift`: feed `SaveTriggers`: `eventApplied` per event (copy the state before
+- [x] T016 [US2] `FrameLoop.swift`: feed `SaveTriggers`: `eventApplied` per event (copy the state before
   only while docked) and `advanced(to:)` after step 4; hand its pending states off beside `publishScreenSnapshot()` and in the paused branch of
   `runLoopMain`, outside the counted stretch, no allocation without input (FR-010, FR-011, FR-013)
-- [ ] T017 [US1] `FrameLoop.swift`: `saveNow()` (request in a `Mutex`, served on the loop thread's
+- [x] T017 [US1] `FrameLoop.swift`: `saveNow()` (request in a `Mutex`, served on the loop thread's
   next run-loop turn after applying events; 1 s bound in total; no loop thread is a no-op); on quit
   apply pending events and write the final state before `drained`, `stopAndDrain` waiting the rest of
   its 1 s (FR-010, FR-012)
-- [ ] T018 [US1] `GameSurfaceView.swift`: `buildSetup` makes the store in Application Support/bundle id
+- [x] T018 [US1] `GameSurfaceView.swift`: `buildSetup` makes the store in Application Support/bundle id
   only when galaxy and commodities loaded; `LoopHost.start` resets and loads each time, a checkpoint
   never written from a non-docked state; `savingEnabled: false` or a failed reset means no writer;
   `--no-save` means no store; observers for iOS `didEnterBackground` and macOS `didResignActive` call
   `saveNow()`, removed in `stopAndDrain`; a quit before the first frame or a failed renderer start
   stays safe (FR-009, FR-010, FR-014, FR-015, FR-017)
-- [ ] T019 [US4] Add `no-save|reset-save` to the Release strings check in `Scripts/verify.sh`;
+- [x] T019 [US4] Add `no-save|reset-save` to the Release strings check in `Scripts/verify.sh`;
   `specs/021-ios-gpu-frame-capture/probe.sh` and `probe-macos.sh` launch with `--no-save` (FR-017)
-- [ ] T020 `CLAUDE.md`: built-so-far (032), key locations for the save files, `--no-save` /
+- [x] T020 `CLAUDE.md`: built-so-far (032), key locations for the save files, `--no-save` /
   `--reset-save` and the implying arguments, `SavedGame.swift` among the logic layer's Foundation
   files; then `./Scripts/verify.sh` (SC-006)
 
 ## Phase 4: Verify (orchestrator, macOS and iOS simulator)
 
 - [ ] T021 `verify.sh` and `./Scripts/build-instrumented.sh both` (SC-006)
-- [ ] T022 [quickstart.md](quickstart.md) rows 1-10 on macOS and the iOS simulator; record evidence
+- [x] T022 [quickstart.md](quickstart.md) rows 1-10 on macOS and the iOS simulator; record evidence
   there (SC-005; FR-007, FR-008, FR-010, FR-012)
-- [ ] T023 Rows 11-16 and both 021 probes leave the save folder unchanged; record evidence
+- [x] T023 Rows 11-16 and both 021 probes leave the save folder unchanged; record evidence
   (FR-014 to FR-017)
-- [ ] T024 Measured: `allocs=0 allocframes=0` on frames without input, before and after a save;
+- [x] T024 Measured: `allocs=0 allocframes=0` on frames without input, before and after a save;
   `worst=`, `mainworst=` and quit time; record evidence (SC-004, FR-013)

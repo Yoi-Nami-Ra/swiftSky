@@ -163,6 +163,11 @@ public struct GameSurfaceView: View {
         /// when the load failed: the game runs without a market — Trade opens nothing (C3).
         var marketData: StationMarketData?
 
+        /// Where the game is saved (032), and the commodity list a save is read against. No store
+        /// when the galaxy or the commodity list failed to load, or under `--no-save`.
+        var saveStore: SaveStore?
+        var commodities: CommodityList?
+
         #if SWIFTSKY_INSTRUMENTATION
         /// The commodity names in slot-index order (025 R9, contract C28): loaded once in
         /// `buildSetup()` for the overlay's cargo lines, which key into the list by the snapshot's
@@ -219,6 +224,10 @@ public struct GameSurfaceView: View {
 
         private var loop: FrameLoop?
 
+        /// Saves when the app goes to the background (iOS) or becomes inactive (macOS), installed
+        /// by `start` and removed by `stopAndDrain` (032 FR-010).
+        private var saveObserver: NSObjectProtocol?
+
         #if os(macOS)
         /// The app-termination observer, installed by `start` and removed by `stopAndDrain` (SKY-97).
         /// On macOS closing the window terminates the app (FR-006d), and
@@ -234,6 +243,8 @@ public struct GameSurfaceView: View {
 
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
+            // Read at every start, so a surface that reappears gets the newest save (032 FR-014).
+            let (initialState, writer) = Self.restore(setup)
             // The instrumented build's construction carries the start-docked launch condition too
             // (027 FR-011, contract D1) and the commodity ids the trade log lines resolve
             // through (028 trade.md C16); the plain build's carries the model alone. The split is
@@ -247,6 +258,8 @@ public struct GameSurfaceView: View {
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
+                initialState: initialState,
+                writer: writer,
                 commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
             )
@@ -259,11 +272,24 @@ public struct GameSurfaceView: View {
                 layer: layer,
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
-                screenModel: setup.screenModel
+                screenModel: setup.screenModel,
+                initialState: initialState,
+                writer: writer
             )
             #endif
             loop = created
             created.start()
+            #if os(macOS)
+            let saveMoment = NSApplication.didResignActiveNotification
+            #else
+            let saveMoment = UIApplication.didEnterBackgroundNotification
+            #endif
+            // Synchronous (queue: nil): posted on the main thread, which `saveNow` blocks while it saves.
+            saveObserver = NotificationCenter.default.addObserver(
+                forName: saveMoment,
+                object: nil,
+                queue: nil
+            ) { [weak created] _ in created?.saveNow() }
             #if os(macOS)
             // Synchronous (queue: nil) on purpose: the notification is posted on the main thread and
             // the process exits right after, so an async main-queue block could arrive too late to drain.
@@ -281,7 +307,24 @@ public struct GameSurfaceView: View {
             loop?.post(event)
         }
 
+        /// The state to start from, and the writer unless nothing may be saved (032 FR-014, FR-015).
+        private static func restore(_ setup: Setup) -> (SimulationState, SaveWriter?) {
+            guard let store = setup.saveStore, let galaxy = setup.galaxy, let commodities = setup.commodities
+            else { return (SimulationState(), nil) }
+            let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
+            switch store.load(galaxy: galaxy, commodities: commodities) {
+            case .loaded(let state):
+                return (state, writer)
+            case .newGame(let savingEnabled):
+                return (SimulationState(), savingEnabled ? writer : nil)
+            }
+        }
+
         func stopAndDrain() {
+            if let saveObserver {
+                NotificationCenter.default.removeObserver(saveObserver)
+                self.saveObserver = nil
+            }
             #if os(macOS)
             if let terminateObserver {
                 NotificationCenter.default.removeObserver(terminateObserver)
@@ -408,6 +451,13 @@ public struct GameSurfaceView: View {
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.galaxy = galaxy
             setup.marketData = marketData
+            let saveOption = DebugSaveOption(arguments: arguments)
+            setup.commodities = commodityList
+            if !saveOption.disablesSave {
+                setup.saveStore = saveStore(galaxy: galaxy, commodities: commodityList)
+            }
+            // Once, at launch (032 FR-017). A failed reset, logged by the store, turns saving off.
+            if saveOption.resetsSave, (try? setup.saveStore?.reset()) == nil { setup.saveStore = nil }
             setup.commodityNames = commodityNames
             setup.commodityIDs = commodityIDs
             // `--debug-docked` docks the simulation at launch — the dockable body nearest the
@@ -426,6 +476,8 @@ public struct GameSurfaceView: View {
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.galaxy = galaxy
             setup.marketData = marketData
+            setup.commodities = commodityList
+            setup.saveStore = saveStore(galaxy: galaxy, commodities: commodityList)
             return .success(setup)
             #endif
         } catch let error as RendererError {
@@ -436,6 +488,16 @@ public struct GameSurfaceView: View {
             RendererFailureReporter.report(wrapped)
             return .failure(wrapped)
         }
+    }
+
+    /// The save store, in Application Support/bundle identifier (032 FR-009). `nil` without the
+    /// data a save is read against, so no file is ever judged by a half-loaded game.
+    private static func saveStore(galaxy: GalaxyMap?, commodities: CommodityList?) -> SaveStore? {
+        guard galaxy != nil, commodities != nil,
+              let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return nil }
+        let folder = Bundle.main.bundleIdentifier ?? "com.swiftsky.app"
+        return SaveStore(directory: support.appendingPathComponent(folder, isDirectory: true))
     }
 
     /// The 13-point system monospaced font, for the renderer's text (002 FR-002, FR-007).

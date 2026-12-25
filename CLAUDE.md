@@ -79,7 +79,8 @@ still-open docked screen reached from its Trade entry, its data through 025's sn
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
 never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState` — no
 `Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
-`nextShipID` is kept for SKY-57's save; stored ships are not simulated yet, SKY-63).
+`nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
+`specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
 byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
@@ -189,9 +190,15 @@ artifacts, keep them consistent with these templates.
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
   the player's ship is flown, damaged, traded with or drawn; other active ships are stored.
+- Save and load (032, SKY-57): `Sources/SwiftSkySimulation/SavedGame.swift` (the version-1 JSON shape and its
+  rejections; a new state field that must survive a restart goes here) and, in `Sources/SwiftSkyPlatform/`,
+  `SaveStore.swift` (`resume.json` and `checkpoint.json` in Application Support/bundle id; a rejected file is
+  renamed aside), `SaveTriggers.swift` (which state goes to which slot) and `SaveWriter.swift` (a serial
+  queue). `FrameLoop.saveNow()` and the quit path work without a frame, within 1 s. `readCheckpoint` is not
+  wired (SKY-64).
 - `Sources/SwiftSkySimulation/Ship.swift` and `ShipMotion.swift` — the ship, its limits, the control
   input and the per-tick rule. `ShipMotion.swift` imports
-  `Darwin` for `cos`/`sin`; `Commodity.swift` is the one file that imports `Foundation`. Angles are radians in code; tests compare states bit for bit with
+  `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
   shields absorb first, the overflow goes into the hull, and shields recharge at 10 points per second 3 s
@@ -199,8 +206,8 @@ artifacts, keep them consistent with these templates.
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Nothing deals damage yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
-  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so the
-  logic layer's only `Foundation` file, and `Ship.hold`: a capacity in tons and an amount per commodity, with
+  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so it
+  imports `Foundation`, and `Ship.hold`: a capacity in tons and an amount per commodity, with
   add and remove that reject a negative amount, an unknown commodity and a total over capacity, leaving the
   hold unchanged. `Package.swift` declares the resource; the logic layer still has no package dependencies.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
@@ -210,8 +217,8 @@ artifacts, keep them consistent with these templates.
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
   commodities in whole credits with `buy > sell`, and tuned so ore and electronics route profitably between the
-  two stations. It is loaded once on the launch path into `StationMarketData` (the logic layer's second
-  `Foundation` file beside `Commodity.swift`, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
+  two stations. It is loaded once on the launch path into `StationMarketData` (a
+  `Foundation` file, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
   missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
   JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
   the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`).
@@ -286,7 +293,7 @@ artifacts, keep them consistent with these templates.
   stores the launch system (`systems.first`, loaded once from the bundled JSON with `Bundle.module`)
   and builds the frame's value in step 4d at the frame's last completed tick, `?? .empty` for the
   load-failed launch, so nothing draws. `StarSystem.swift` imports Darwin only, for `cos`/`sin`;
-  `StarSystemList.swift` is the logic layer's second Foundation file (after `Commodity.swift`),
+  `StarSystemList.swift` is a Foundation file,
   launch-time only, and a file breaking any rule fails to load whole with a `StarSystemListError`
   naming the rule — never a partial list. `Package.swift` declares the resource.
   Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
@@ -442,7 +449,9 @@ artifacts, keep them consistent with these templates.
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
   body nearest the ship, opening the docked screen at launch, and `--debug-docked-quiet` the same
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
-  docked screen). `--debug-text` draws the test string with live FPS, and
+  docked screen). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  loading (032); `--debug-docked`, `--debug-docked-quiet` and `--debug-ship-spin` imply `--no-save`, which wins.
+  `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there
