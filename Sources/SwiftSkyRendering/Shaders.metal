@@ -393,3 +393,92 @@ fragment float4 swiftsky_debug_grid_fragment(
     const float3 linear = select(encoded / 12.92, pow((encoded + 0.055) / 1.055, 2.4), encoded > 0.04045);
     return float4(linear * strength * line, strength * line);
 }
+
+// MARK: - Engine flames (031-engine-thrusters, SKY-41)
+//
+// One instanced draw of at most three procedural plumes — the main engine and one
+// rotation-thruster pair — additive over the background, under the ship sprite.
+// Each instance is a quad from its nozzle along its jet direction; the fragment
+// shapes a teardrop: narrow at the nozzle, widest a third along, tapering to the
+// tip, white-hot core cooling to orange at the edge. Flicker is a function of
+// the frame time, scaled by the uniforms' flicker amount — zero under Reduce
+// Motion, which steadies the plume without changing shape or intensity.
+
+namespace swiftsky {
+
+/// Mirrors `EngineFlameInstance` on the Swift side — 32 bytes.
+struct FlameInstance {
+    float2 origin;     // nozzle, surface pixels, +y down
+    float2 direction;  // unit jet direction, surface pixels
+    float length;      // pixels
+    float halfWidth;   // pixels
+    float intensity;   // 0...1
+    float seed;
+};
+
+/// Mirrors `EngineFlameUniforms` on the Swift side — 16 bytes.
+struct FlameUniforms {
+    float2 surfacePixels;
+    float time;
+    float flicker;  // 1 normally, 0 under Reduce Motion
+};
+
+struct FlameRasterizerData {
+    float4 position [[position]];
+    float along;       // 0 at the nozzle, 1 at the tip
+    float across;      // -1...1 across the quad
+    float intensity [[flat]];
+    float seed [[flat]];
+};
+
+}  // namespace swiftsky
+
+/// Instance i is flames[i], as a quad from the nozzle to the tip, grown by the
+/// half width across. Vertex order for the strip: nozzle-across, nozzle+across,
+/// tip-across, tip+across.
+vertex swiftsky::FlameRasterizerData swiftsky_flame_vertex(
+    uint vertexID [[vertex_id]],
+    uint instanceID [[instance_id]],
+    constant swiftsky::FlameInstance *flames [[buffer(0)]],
+    constant swiftsky::FlameUniforms &uniforms [[buffer(1)]])
+{
+    const swiftsky::FlameInstance flame = flames[instanceID];
+    const float2 across = float2(-flame.direction.y, flame.direction.x);
+    const float along = (vertexID & 2) ? 1.0 : 0.0;
+    const float side = (vertexID & 1) ? 1.0 : -1.0;
+    const float2 pixel = flame.origin + flame.direction * (along * flame.length)
+        + across * (side * flame.halfWidth);
+
+    swiftsky::FlameRasterizerData out;
+    out.position = float4(pixel.x / uniforms.surfacePixels.x * 2.0 - 1.0,
+                          1.0 - pixel.y / uniforms.surfacePixels.y * 2.0,
+                          0.0, 1.0);
+    out.along = along;
+    out.across = side;
+    out.intensity = flame.intensity;
+    out.seed = flame.seed;
+    return out;
+}
+
+/// The plume's colour at this pixel, premultiplied for additive blending: the
+/// teardrop profile times a hot-core gradient, flickering unless steadied.
+fragment float4 swiftsky_flame_fragment(
+    swiftsky::FlameRasterizerData in [[stage_in]],
+    constant swiftsky::FlameUniforms &uniforms [[buffer(0)]])
+{
+    const float along = clamp(in.along, 0.0, 1.0);
+    // Teardrop half-width profile: rises fast from the nozzle, tapers to the tip.
+    const float profile = sin(3.14159265 * pow(along, 0.65));
+    const float edge = 1.0 - abs(in.across) / max(profile, 0.001);
+    const float body = smoothstep(0.0, 0.55, edge) * (1.0 - along * 0.55);
+    const float flicker = 1.0 + uniforms.flicker * 0.14
+        * sin(uniforms.time * 43.0 + in.seed + along * 11.0)
+        * sin(uniforms.time * 29.0 + in.seed * 1.7);
+    const float strength = body * flicker * (0.35 + 0.65 * in.intensity);
+    // White-hot at the core, through yellow and orange to deep red at the edge.
+    const float heat = clamp(edge * 1.4 - along * 0.45, 0.0, 1.0);
+    const float3 colour = mix(float3(0.85, 0.22, 0.03),
+                              mix(float3(1.0, 0.55, 0.10), float3(1.0, 0.95, 0.80), heat),
+                              heat);
+    return float4(colour * strength, strength);
+}

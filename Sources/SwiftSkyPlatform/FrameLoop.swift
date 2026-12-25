@@ -528,6 +528,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                    let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
                     _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
                 }
+            case .reduceMotionChanged(let reduceMotion):
+                renderer.reduceMotion = reduceMotion
             case .willTerminate:
                 // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
                 break
