@@ -80,7 +80,13 @@ public struct GameSurfaceView: View {
             .focusable()
             .focusEffectDisabled()
             .focused($surfaceFocused)
-            .onAppear { surfaceFocused = true }
+            .onAppear {
+                surfaceFocused = true
+                host.post(.reduceMotionChanged(reduceMotion))
+            }
+            .onChange(of: reduceMotion) { _, newValue in
+                host.post(.reduceMotionChanged(newValue))
+            }
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
             }

@@ -141,13 +141,16 @@ extension SimulationState {
     /// the countdown runs; at zero the destination becomes the current system and
     /// the ship is placed at its arrival edge, at rest, heading inward, with the
     /// arrival fade armed for the renderer.
-    mutating func advanceJump() {
-        guard var order = jump else { return }
+    /// - Returns: the tick's engine activity (031 FR-001): the alignment turn's, or
+    ///   `.zero` while transitioning, cancelling or arriving (031 contract C3).
+    @discardableResult
+    mutating func advanceJump() -> EngineActivity {
+        guard var order = jump else { return .zero }
         switch order.phase {
         case .aligning:
             guard Jump.isOutsideJumpRadius(playerShip.position) else {
                 jump = nil
-                return
+                return .zero
             }
             let difference = Ship.wrapped(order.heading - playerShip.heading)
             if abs(difference) <= Jump.alignmentTolerance {
@@ -158,18 +161,19 @@ extension SimulationState {
                 jump = order
                 ships[playerShipSlot].velocity = .zero
                 ships[playerShipSlot].angularVelocity = 0
-                return
+                return .zero
             }
             // Turn-only input: the target turn rate that would close the gap in
             // about a quarter second, clamped by ControlInput itself.
             let turn = difference / (playerShip.limits.maxAngularSpeed * 0.25)
-            ships[playerShipSlot].step(ControlInput(thrust: 0, turn: turn))
+            let activity = ships[playerShipSlot].step(ControlInput(thrust: 0, turn: turn))
             jump = order
+            return activity
         case .transitioning(let remaining, let total):
             if remaining > 1 {
                 order.phase = .transitioning(ticksRemaining: remaining - 1, totalTicks: total)
                 jump = order
-                return
+                return .zero
             }
             // Arrival: the destination replaces the current system (029 FR-004).
             // The edge point comes from the stored heading alone — opposite the
@@ -177,6 +181,7 @@ extension SimulationState {
             arrive(in: order.destinationIndex, heading: order.heading)
             jumpFadeTicksRemaining = total
             jumpFadeTotalTicks = total
+            return .zero
         }
     }
 
