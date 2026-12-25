@@ -13,16 +13,11 @@ struct OffScreenArrow {
     /// One triangle: tip and the two base corners.
     static let vertexCount = 3
 
-    /// Warm amber, sRGB (1.0, 0.62, 0.15) at 95 % strength: linear and
-    /// premultiplied, as the shader writes into the sRGB surface (the
-    /// `OrderOverlayStyle.colour` precedent). Converted once.
-    static let colour: SIMD4<Float> = {
-        let strength = 0.95
-        func linear(_ encoded: Double) -> Float {
-            Float((encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)) * strength)
-        }
-        return SIMD4(linear(1.0), linear(0.62), linear(0.15), Float(strength))
-    }()
+    /// Warm amber, sRGB (1.0, 0.62, 0.15) at 95 % strength, converted to
+    /// linear premultiplied by `OrderOverlayStyle.srgbColour`. Converted once.
+    static let colour = OrderOverlayStyle.srgbColour(
+        red: 1.0, green: 0.62, blue: 0.15, strength: 0.95
+    )
 
     let pipelineState: any MTLRenderPipelineState
 

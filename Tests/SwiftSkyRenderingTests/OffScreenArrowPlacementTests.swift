@@ -97,15 +97,24 @@ struct OffScreenArrowPlacementTests {
             (Vector2(x: 5000, y: -5000), Vector2(x: -1, y: -1)),  // above left
             (Vector2(x: -5000, y: 5000), Vector2(x: 1, y: 1)),  // below right
             (Vector2(x: 5000, y: 5000), Vector2(x: -1, y: 1)),  // below left
+            // Off-axis: not an axis or a 45-degree diagonal, so a direction
+            // snapped to eight octants fails the bearing assertion below.
+            (Vector2(x: -5000, y: -1234), Vector2(x: 1, y: -1)),  // above right, shallow
         ],
-        [(1280.0, 720.0), (720.0, 1280.0), (800.0, 800.0)],
-        [1.0, 2.0, 3.0]
+        // Shapes and scales in one collection: `@Test` takes at most two
+        // argument collections.
+        [
+            (1280.0, 720.0, 1.0), (1280.0, 720.0, 2.0), (1280.0, 720.0, 3.0),
+            (720.0, 1280.0, 1.0), (720.0, 1280.0, 2.0), (720.0, 1280.0, 3.0),
+            (800.0, 800.0, 1.0), (800.0, 800.0, 2.0), (800.0, 800.0, 3.0),
+        ]
     )
     func eightDirectionsEveryShapeAndScale(
         directionCase: (centre: Vector2, sign: Vector2),
-        size: (width: Double, height: Double),
-        scale: Double
+        shape: (width: Double, height: Double, scale: Double)
     ) throws {
+        let size = (width: shape.width, height: shape.height)
+        let scale = shape.scale
         let surface = try surface(widthPoints: size.width, heightPoints: size.height, scale: scale)
         let arrow = try #require(try placement(centre: directionCase.centre, on: surface))
         let sign = directionCase.sign
@@ -140,6 +149,15 @@ struct OffScreenArrowPlacementTests {
             0, within: 1e-6
         ))
         #expect(offset.x * arrow.direction.x + offset.y * arrow.direction.y > 0)
+
+        // The direction is the star's own bearing: the normalised vector from
+        // the surface centre to the star's view position. The star sits at the
+        // world origin and the camera is centred on `centre`, so in view
+        // coordinates (+y down) that vector is (-centre.x, centre.y).
+        let bearing = Vector2(x: -directionCase.centre.x, y: directionCase.centre.y)
+        let bearingLength = (bearing.x * bearing.x + bearing.y * bearing.y).squareRoot()
+        #expect(isNear(arrow.direction.x, bearing.x / bearingLength, within: 1e-9))
+        #expect(isNear(arrow.direction.y, bearing.y / bearingLength, within: 1e-9))
 
         // The centre is on the inset rectangle's edge, on the star's side: at
         // least one coordinate sits on its bound.

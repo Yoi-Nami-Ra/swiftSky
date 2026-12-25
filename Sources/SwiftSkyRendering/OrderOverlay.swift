@@ -27,15 +27,20 @@ enum OrderOverlayStyle {
     /// The planned path's line (014 FR-006).
     static let lineWidth = 1.5
 
-    /// Cyan-green, sRGB (0.35, 0.95, 0.80), at 85 % strength (014 FR-008): linear and premultiplied, as
-    /// the shader writes into the sRGB surface. Converted once.
-    static let colour: SIMD4<Float> = {
-        let strength = 0.85
+    /// Cyan-green, sRGB (0.35, 0.95, 0.80), at 85 % strength (014 FR-008).
+    static let colour = srgbColour(red: 0.35, green: 0.95, blue: 0.80, strength: 0.85)
+
+    /// An sRGB colour at `strength`, converted to linear and premultiplied, as
+    /// the shaders write into the sRGB surface. Converted once, at the call
+    /// site's static initialisation.
+    static func srgbColour(
+        red: Double, green: Double, blue: Double, strength: Double
+    ) -> SIMD4<Float> {
         func linear(_ encoded: Double) -> Float {
             Float((encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)) * strength)
         }
-        return SIMD4(linear(0.35), linear(0.95), linear(0.80), Float(strength))
-    }()
+        return SIMD4(linear(red), linear(green), linear(blue), Float(strength))
+    }
 }
 
 /// What one frame draws of the current order, in surface pixels from the top-left corner, +y down

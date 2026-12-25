@@ -17,3 +17,8 @@
 - [ ] T006 Fly away from the origin and back on iOS and macOS: arrow appears
   on the right edge, disappears as the star returns; `allocs=0` and frame
   budget on both platforms
+  Open manual acceptance: this needs a Mac run (app/simulator on iOS and
+  macOS), so no frame-time or allocation measurement is recorded yet. The
+  constitution III before/after measurement for this hot-path change is
+  part of T006 and stays open until that run happens; it is not claimed by
+  CI or by the headless tests.
