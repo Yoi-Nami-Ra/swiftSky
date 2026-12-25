@@ -21,12 +21,12 @@ Signatures and decisions are in [plan.md](plan.md); each phase ends with `./Scri
 
 ## Phase 3: The HUD (US2, US3)
 
-- [ ] T009 `PauseHUDPlacement` with its tests (FR-006, FR-007, SC-002)
-- [ ] T010 `ShipImageBitmap` init from a `CGImage`; `PauseHUD.swift` (images, textures, builder);
+- [x] T009 `PauseHUDPlacement` with its tests (FR-006, FR-007, SC-002)
+- [x] T010 `ShipImageBitmap` init from a `CGImage`; `PauseHUD.swift` (images, textures, builder);
       `RendererError.pauseHUDUnavailable` and its wording; drawing in `Renderer`
-- [ ] T011 `PauseHUDBitmaps`; build at setup, rebuild on a Dynamic Type change, `pauseHUDChanged`
-- [ ] T012 iOS tap inside the button posts the toggle and never an order (FR-007)
-- [ ] T013 `--no-pause-hud` with its test, the Release strings check in `verify.sh`, 021's `probe.sh`
+- [x] T011 `PauseHUDBitmaps`; build at setup, rebuild on a Dynamic Type change, `pauseHUDChanged`
+- [x] T012 iOS tap inside the button posts the toggle and never an order (FR-007)
+- [x] T013 `--no-pause-hud` with its test, the Release strings check in `verify.sh`, 021's `probe.sh`
 
 ## Phase 4: Check and document
 

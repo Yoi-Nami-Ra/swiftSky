@@ -133,6 +133,18 @@
         }
       }
     },
+    "failure.pauseHUDUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ names the pause picture and the step that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not prepare the pause display (%@)."
+          }
+        }
+      }
+    },
     "failure.pipelineStateCreationFailed" : {
       "comment" : "Renderer-failure explanation. %@ is the system's error description.",
       "extractionState" : "manual",

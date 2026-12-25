@@ -17,6 +17,7 @@ struct UserFacingTextTests {
             (.shipImageUnavailable(reason: "ship.png is missing"), "ship image (ship.png is missing)"),
             (.bodyImageUnavailable(reason: "star.png is missing"), "body image (star.png is missing)"),
             (.backgroundImageUnavailable(reason: "space.jpg is missing"), "background image (space.jpg is missing)"),
+            (.pauseHUDUnavailable(reason: "word: no texture"), "pause display (word: no texture)"),
         ]
     )
     func explanation(error: RendererError, fragment: String) {

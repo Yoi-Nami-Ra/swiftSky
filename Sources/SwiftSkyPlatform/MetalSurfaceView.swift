@@ -398,7 +398,8 @@ final class MetalSurfaceView: PlatformView {
         addGestureRecognizer(recognizer)
     }
 
-    /// Posts the tap and returns; the main thread never waits for a frame (008 FR-004).
+    /// Posts the tap and returns; the main thread never waits for a frame (008 FR-004). A tap on the
+    /// pause button toggles the pause and never orders (033 FR-007).
     ///
     /// `location(in: self)` is in this view's points from its top-left corner, +y down — the camera's
     /// view space (005 FR-004). The view fills the window edge to edge, so the whole surface is
@@ -406,7 +407,12 @@ final class MetalSurfaceView: PlatformView {
     /// the surface it has applied (research R2).
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
         let location = recognizer.location(in: self)
-        let request = MoveOrderRequest(viewPoint: Vector2(x: Double(location.x), y: Double(location.y)))
+        let viewPoint = Vector2(x: Double(location.x), y: Double(location.y))
+        if PauseHUDPlacement.buttonContains(viewPoint, surface: currentSurface) {
+            onSurfaceChange?(.pauseToggleRequested)
+            return
+        }
+        let request = MoveOrderRequest(viewPoint: viewPoint)
         onSurfaceChange?(.moveOrderRequested(request))
     }
 

@@ -64,6 +64,13 @@ struct ShipImageBitmap: Sendable {
             throw .wrongSize(width: image.width, height: image.height)
         }
 
+        try self.init(image: image)
+    }
+
+    /// The same conversion for an image already in memory: the pause HUD's pictures (033 research R5).
+    init(image: CGImage) throws(ShipImageError) {
+        let (expectedWidth, expectedHeight) = (image.width, image.height)
+
         // Drawing into an 8-bit sRGB context converts depth and colour space in one step (research R2).
         // Same size in and out, so nothing is resampled.
         let bytesPerRow = expectedWidth * 4

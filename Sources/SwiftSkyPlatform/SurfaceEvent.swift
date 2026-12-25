@@ -101,6 +101,10 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
     case pauseToggleRequested
 
+    /// New pause HUD textures, built on the main thread for a new text size (033 FR-006). The drain
+    /// swaps them in at the frame boundary.
+    case pauseHUDChanged(PauseHUDTextures)
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate

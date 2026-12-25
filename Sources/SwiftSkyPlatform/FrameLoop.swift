@@ -632,6 +632,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             }
         case .pauseToggleRequested:
             state.togglePause()
+        case .pauseHUDChanged(let textures):
+            renderer.pauseHUD = textures
         case .willTerminate:
             // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
             break

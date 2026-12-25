@@ -1,0 +1,88 @@
+import CoreText
+import SwiftSkyRendering
+import SwiftUI
+
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// Draws the pause HUD's pictures (033 FR-006, FR-007, FR-009): white on a dark plate, so they read over
+/// any background. Here because the wording and the system font are the platform layer's.
+enum PauseHUDBitmaps {
+    /// Pixels per point of every picture; denser than any display needs, and mipmapped below.
+    private static let scale = 3.0
+
+    /// - Parameter dynamicTypeSize: the text size the word follows on iOS, or `nil` for the app's
+    ///   current one. macOS has no app-wide Dynamic Type (033 research R8).
+    @MainActor
+    static func images(dynamicTypeSize: DynamicTypeSize? = nil) -> PauseHUDImages {
+        #if os(macOS)
+        let font = NSFont.preferredFont(forTextStyle: .title2) as CTFont
+        #else
+        let traits = dynamicTypeSize.map {
+            UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0))
+        }
+        let font = UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits) as CTFont
+        #endif
+
+        let line = CTLineCreateWithAttributedString(NSAttributedString(
+            string: UserFacingText.pausePaused,
+            attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
+            ]
+        ))
+        var ascent = CGFloat.zero, descent = CGFloat.zero
+        let textWidth = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
+        let wordSize = CGSize(width: ceil(textWidth) + 32, height: ceil(ascent + descent) + 16)
+
+        let side = PauseHUDPlacement.buttonSide
+        let buttonSize = CGSize(width: side, height: side)
+
+        return PauseHUDImages(
+            word: plate(wordSize) { context in
+                context.textPosition = CGPoint(x: 16, y: 8 + descent)
+                CTLineDraw(line, context)
+            },
+            pause: plate(buttonSize) { context in
+                context.fill([
+                    CGRect(x: side * 0.32, y: side * 0.28, width: side * 0.12, height: side * 0.44),
+                    CGRect(x: side * 0.56, y: side * 0.28, width: side * 0.12, height: side * 0.44),
+                ])
+            },
+            resume: plate(buttonSize) { context in
+                context.move(to: CGPoint(x: side * 0.36, y: side * 0.27))
+                context.addLine(to: CGPoint(x: side * 0.74, y: side * 0.5))
+                context.addLine(to: CGPoint(x: side * 0.36, y: side * 0.73))
+                context.fillPath()
+            },
+            wordSize: wordSize
+        )
+    }
+
+    /// A dark rounded plate of `size` points with `draw`'s white marks on it, in point coordinates from
+    /// the bottom-left corner.
+    private static func plate(_ size: CGSize, draw: (CGContext) -> Void) -> CGImage {
+        // A small sRGB bitmap of positive size: neither call can fail short of running out of memory.
+        let context = CGContext(
+            data: nil,
+            width: Int(size.width * scale),
+            height: Int(size.height * scale),
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.scaleBy(x: scale, y: scale)
+        context.setFillColor(CGColor(gray: 0, alpha: 0.6))
+        context.addPath(CGPath(
+            roundedRect: CGRect(origin: .zero, size: size), cornerWidth: 10, cornerHeight: 10, transform: nil
+        ))
+        context.fillPath()
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        draw(context)
+        return context.makeImage()!
+    }
+}
