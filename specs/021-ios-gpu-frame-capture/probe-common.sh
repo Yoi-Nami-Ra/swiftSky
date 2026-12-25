@@ -1,6 +1,6 @@
 # 021: the part of probe.sh (iOS simulator, SKY-18) and probe-macos.sh (SKY-19) that does not depend on the
 # platform: the COUNTS lldb run and its pass/fail checks, and the SAMPLES lldb run. Sourced, not run;
-# the caller sets WORK (a scratch directory) and has already launched the app.
+# the caller sets WORK (a scratch directory) and HERE (this folder) and has already launched the app.
 # shellcheck shell=bash
 
 C='-\[[A-Za-z0-9_]+ '
@@ -9,12 +9,16 @@ failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 total() { awk -v n="$1" -v f="$2" '$1 == n { print $f; found = 1 } END { if (!found) print -1 }' <<<"$TOTALS"; }
 
-# run_counts PID: attaches to PID for 10 s, prints the COUNTS part and the TOTALS, and counts each check
-# that does not hold in `failures`.
+# run_counts PID: attaches to PID, waits for its first frame, counts for 10 s, prints the COUNTS part and the
+# TOTALS, and counts each check that does not hold in `failures`.
 run_counts() {
-  xcrun lldb --batch \
+  PYTHONDONTWRITEBYTECODE=1 xcrun lldb --batch \
     -o "settings set target.process.stop-on-sharedlibrary-events false" \
     -o "process attach -p $1" \
+    -o "command script import '$HERE/probe_lldb.py'" \
+    -o "script lldb.debugger.SetAsync(True)" \
+    -o "script probe_lldb.wait_for_first_frame(60)" \
+    -o "script lldb.debugger.SetAsync(False)" \
     -o "breakpoint set -N pipeline_new -r \"^${C}newRenderPipelineStateWithDescriptor:\" -G true" \
     -o "breakpoint command add -o \"thread backtrace -c 8\" pipeline_new" \
     -o "breakpoint set -N buffer_new -r \"^${C}newBufferWith(Bytes|Length)\" -G true" \
@@ -27,12 +31,11 @@ run_counts() {
     -o "script lldb.debugger.SetAsync(True)" \
     -o "process continue" \
     -o "script import time; time.sleep(10)" \
-    -o "process interrupt" \
-    -o "script time.sleep(2)" \
+    -o "script probe_lldb.stop()" \
     -o "script lldb.debugger.SetAsync(False)" \
     -o "breakpoint list" \
     -o "process detach" >"$WORK/counts.txt" 2>&1 || true
-  grep -E "^[0-9]+: regex|hit count|where = |frame #|error" "$WORK/counts.txt" | grep -v "hit count = 0 *$" || true
+  grep -E "^[0-9]+: regex|^probe:|hit count|where = |frame #|error" "$WORK/counts.txt" | grep -v "hit count = 0 *$" || true
 
   # One line per breakpoint from `breakpoint list`: its name, locations and hit count. A breakpoint that
   # resolved to nothing prints "locations = 0 (pending)" and no hit count.
