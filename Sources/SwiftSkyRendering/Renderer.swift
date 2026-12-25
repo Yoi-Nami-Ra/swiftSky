@@ -45,6 +45,9 @@ public final class Renderer {
     /// The engine flames' pipeline, built once (031 FR-005, SKY-41).
     private let engineFlames: EngineFlames
 
+    /// The off-screen arrow's pipeline, built once (034 FR-004, SKY-40).
+    private let offScreenArrow: OffScreenArrow
+
     /// Whether Reduce Motion is on (031 FR-006): flames hold steady instead of
     /// flickering. Set by the platform layer through a surface event, from the
     /// setting read on the main thread; the renderer never reads it itself.
@@ -171,6 +174,7 @@ public final class Renderer {
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
         self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
+        self.offScreenArrow = try OffScreenArrow(device: device, library: library, pixelFormat: pixelFormat)
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -281,6 +285,11 @@ public final class Renderer {
         // one, in every build (contract C25). A `nil` camera draws none (contract C21).
         encodeBodies(bodies, camera: camera, surface: surface, encoder: encoder)
 
+        // The central planet over the background and the bodies, under the order
+        // overlay and the ship (034 FR-002): the landmark at the origin, drawn
+        // in every build; a `nil` camera draws none of it.
+        encodeCentralPlanet(camera: camera, surface: surface, encoder: encoder)
+
         // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
         // drawn through the frame's one camera (023 FR-007).
         encodeOrderOverlay(
@@ -293,6 +302,11 @@ public final class Renderer {
             at: shipPose, state: state, camera: camera, surface: surface,
             timestamp: timestamp, encoder: encoder
         )
+
+        // The off-screen arrow over the world, under the text (034 FR-003): shown
+        // only while the central planet's disc is entirely off screen, pointing
+        // back to it from the screen edge. No distance label.
+        encodeOffScreenArrow(camera: camera, surface: surface, encoder: encoder)
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -350,6 +364,44 @@ public final class Renderer {
         guard drawsBodies else { return }
         #endif
         bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
+    }
+
+    /// Draws the central planet at the origin (034 FR-002), or nothing when
+    /// there is no camera or, in instrumented builds, when `--no-bodies` hid
+    /// the bodies — the landmark is a body for the checks that expect a
+    /// uniformly black surface. Allocation-free: one stack placement and the
+    /// encoder calls, through the planet texture built once at setup.
+    private func encodeCentralPlanet(
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsBodies else { return }
+        #endif
+        bodyTextures.encodePlanet(
+            at: CentralPlanet.position, size: CentralPlanet.size,
+            camera: camera, surface: surface, encoder: encoder
+        )
+    }
+
+    /// Draws the off-screen arrow to the central planet (034 FR-003), or
+    /// nothing while any part of the planet's disc is on screen, when there is
+    /// no camera, or, in instrumented builds, under `--no-bodies` with the
+    /// planet it points to. Allocation-free: the placement is a stack value.
+    private func encodeOffScreenArrow(
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsBodies else { return }
+        #endif
+        guard let placement = OffScreenArrowPlacement(
+            planetPosition: CentralPlanet.position, size: CentralPlanet.size,
+            camera: camera, surface: surface
+        ) else { return }
+        offScreenArrow.encode(placement, encoder: encoder)
     }
 
     /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera
