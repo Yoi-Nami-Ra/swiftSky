@@ -231,6 +231,8 @@ final class MetalSurfaceView: PlatformView {
         let recognizer = NSClickGestureRecognizer(target: self, action: #selector(clicked(_:)))
         recognizer.buttonMask = 0x1
         recognizer.numberOfClicksRequired = 1
+        // macOS 27 accepts direct touch by default and macOS 26 does not (SKY-108).
+        recognizer.allowedTouchTypes = .direct
         addGestureRecognizer(recognizer)
     }
 
