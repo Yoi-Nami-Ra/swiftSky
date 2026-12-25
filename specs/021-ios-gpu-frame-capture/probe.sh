@@ -3,7 +3,7 @@
 #
 # Usage: specs/021-ios-gpu-frame-capture/probe.sh [simulator-udid]
 #   Builds the Debug iOS app, installs it on the simulator (booting it if needed), launches it with
-#   --no-ship --no-debug-overlay --no-background, attaches lldb, and prints two parts:
+#   --no-ship --no-debug-overlay --no-background --no-save, attaches lldb, and prints two parts:
 #   1. COUNTS: hit counts over 10 s for draws, pipeline bindings, presents, viewport changes and
 #      pipeline-state / buffer creation (creations and viewport changes print a backtrace).
 #   2. SAMPLES: two samples, 5 s apart, of the bound pipeline, the bound vertex buffer (address, label,
@@ -33,7 +33,7 @@ xcrun simctl install "$UDID" "$WORK/dd/Build/Products/Debug-iphonesimulator/swif
 launch() {
   xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
   local out
-  out=$(xcrun simctl launch "$UDID" "$BUNDLE" --no-ship --no-debug-overlay --no-background) || return 1
+  out=$(xcrun simctl launch "$UDID" "$BUNDLE" --no-ship --no-debug-overlay --no-background --no-save) || return 1
   sleep 4
   echo "${out##*: }"
 }
