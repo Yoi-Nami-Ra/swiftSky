@@ -61,14 +61,18 @@ public enum Simulation {
                 // method, where the state it changes lives. `docked` stops the loop: the
                 // remaining ticks are no-ops, the tick count still advances below.
                 next.dock(at: target)
+                next.lastEngineActivity = .zero
                 docked = true
             } else if !docked, next.jump != nil {
                 // A jump flies instead of the autopilot (029 FR-003, FR-004): align,
                 // transition, arrive — the docking check above cannot fire, since a
                 // jump order cleared the move order it reads.
-                next.advanceJump()
+                next.lastEngineActivity = next.advanceJump()
             } else if !docked {
-                tick(&next.ships[next.playerShipSlot], &next.autopilot)
+                next.lastEngineActivity = tick(&next.ships[next.playerShipSlot], &next.autopilot)
+            } else {
+                // Docked mid-advance: the remaining ticks fire nothing (031 C3).
+                next.lastEngineActivity = .zero
             }
             if next.jumpFadeTicksRemaining > 0 { next.jumpFadeTicksRemaining -= 1 }
             // Shields recharge every tick, docked or not: nothing pauses (SKY-59, SKY-95).
@@ -83,10 +87,16 @@ public enum Simulation {
     /// The phase the autopilot records is evaluated from the ship at the start of the tick (006 research
     /// R6). Shared by `advance(_:ticks:)` and the path prediction, so a predicted path is the real flight
     /// by construction rather than by keeping two copies of these lines in step (010 FR-002, research R3).
+    /// - Returns: the tick's engine activity (031 FR-001), or `.zero` with no order:
+    ///   the neutral input still spins the ship down, but a no-order tick records
+    ///   nothing firing, so station-keeping reads quiet (031 research R2). The path
+    ///   prediction ignores the return — it flies copies, never the real state.
     @inline(__always)
-    static func tick(_ ship: inout Ship, _ autopilot: inout Autopilot) {
+    @discardableResult
+    static func tick(_ ship: inout Ship, _ autopilot: inout Autopilot) -> EngineActivity {
         let input = autopilot.control(for: ship)
-        ship.step(input)
+        let activity = ship.step(input)
+        return autopilot.order == nil ? .zero : activity
     }
 
     /// Advances `state` by `ticks` fixed timesteps, every one of them driven by `input`.
@@ -127,11 +137,12 @@ public enum Simulation {
         var next = state
         if next.docked == nil {
             for _ in 1..<ticks {
-                next.ships[next.playerShipSlot].step(input)
+                next.lastEngineActivity = next.ships[next.playerShipSlot].step(input)
             }
             previousPose = ShipPose(next.playerShip)
-            next.ships[next.playerShipSlot].step(input)
+            next.lastEngineActivity = next.ships[next.playerShipSlot].step(input)
         } else {
+            next.lastEngineActivity = .zero
             // The frozen ship (C10): no tick is stepped, so the docked ship keeps its exact bits;
             // the tick count still advances below. `previousPose` is the pose it holds — the ship
             // does not move between ticks while docked.
