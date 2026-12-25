@@ -97,6 +97,14 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
     case jumpRequested(reduceMotion: Bool)
 
+    /// The player asked to pause or resume (033 FR-005, FR-008): the key or the accessibility action.
+    /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
+    case pauseToggleRequested
+
+    /// New pause HUD textures, built on the main thread for a new text size (033 FR-006). The drain
+    /// swaps them in at the frame boundary.
+    case pauseHUDChanged(PauseHUDTextures)
+
     /// The Reduce Motion setting, read on the main thread (031 FR-006, SKY-41):
     /// posted at start and whenever it changes, applied to the renderer at a
     /// frame boundary so the flames steady or flicker accordingly.

@@ -66,6 +66,20 @@ struct ScreenModelTests {
         #expect(model.dockedBodyKind == nil)
     }
 
+    @Test("A stale pause sequence is dropped, apart from the snapshots' sequence (033)")
+    func stalePauseSequenceDropped() {
+        let model = ScreenModel()
+        #expect(!model.paused)
+        model.apply(snapshot(docked: false, name: nil, kind: nil), sequence: 9)
+        model.apply(paused: true, sequence: 2)
+        #expect(model.paused)
+        model.apply(paused: false, sequence: 2)
+        model.apply(paused: false, sequence: 1)
+        #expect(model.paused)
+        model.apply(paused: false, sequence: 3)
+        #expect(!model.paused)
+    }
+
     // MARK: - Per-field apply (C13, FR-007; 027 M1, M2)
 
     @Test("A newer snapshot writes only the fields that differ")

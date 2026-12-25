@@ -133,6 +133,18 @@
         }
       }
     },
+    "failure.pauseHUDUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ names the pause picture and the step that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not prepare the pause display (%@)."
+          }
+        }
+      }
+    },
     "failure.pipelineStateCreationFailed" : {
       "comment" : "Renderer-failure explanation. %@ is the system's error description.",
       "extractionState" : "manual",
@@ -441,6 +453,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "pause.action.pause" : {
+      "comment" : "Accessibility action of the game surface that pauses the game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "pause.action.resume" : {
+      "comment" : "Accessibility action of the game surface that resumes a paused game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "pause.paused" : {
+      "comment" : "The game is paused: announced, and the game surface's accessibility value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "pause.resumed" : {
+      "comment" : "Announced when a paused game resumes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumed"
           }
         }
       }

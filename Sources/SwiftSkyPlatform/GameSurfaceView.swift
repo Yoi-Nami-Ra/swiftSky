@@ -34,6 +34,11 @@ public struct GameSurfaceView: View {
     /// Key presses reach `onKeyPress` only while the surface holds keyboard focus (029).
     @FocusState private var surfaceFocused: Bool
 
+    private let keys = KeyBindings()
+
+    /// The text size the "Paused" label follows (033 FR-006). Changes on iOS only.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     public init() {}
 
     public var body: some View {
@@ -59,7 +64,8 @@ public struct GameSurfaceView: View {
         case .success(let ready):
             MetalSurface(
                 device: ready.device,
-                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen
+                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
+                paused: ready.screenModel.paused
             ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
@@ -83,6 +89,31 @@ public struct GameSurfaceView: View {
             }
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
+            }
+            // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
+            // layer refuses it while docked.
+            .onKeyPress(keys.pause, phases: .down) { _ in
+                host.post(.pauseToggleRequested)
+                return .handled
+            }
+            // Announced from the published flag, whatever asked for the change (033 FR-008).
+            .onChange(of: ready.screenModel.paused) { _, paused in
+                AccessibilityNotification.Announcement(
+                    paused ? UserFacingText.pausePaused : UserFacingText.pauseResumed
+                ).post()
+            }
+            // A new text size needs new pause HUD textures, built here and swapped in by the loop
+            // (033 FR-006). A failed rebuild keeps the old ones.
+            .onChange(of: dynamicTypeSize) { _, size in
+                do throws(RendererError) {
+                    let textures = try ready.renderer.pauseHUDBuilder
+                        .textures(PauseHUDBitmaps.images(dynamicTypeSize: size))
+                    host.post(.pauseHUDChanged(textures))
+                } catch {
+                    // Not `RendererFailureReporter`: the renderer works, and it asserts in Debug.
+                    Logger(subsystem: "com.swiftsky.app", category: "renderer")
+                        .error("pause HUD not rebuilt: \(error.diagnosticCode, privacy: .public)")
+                }
             }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
             // (SKY-56) selects a destination: `j` orders a jump to the first lane
@@ -169,6 +200,11 @@ public struct GameSurfaceView: View {
         /// when the load failed: the game runs without a market — Trade opens nothing (C3).
         var marketData: StationMarketData?
 
+        /// Where the game is saved (032), and the commodity list a save is read against. No store
+        /// when the galaxy or the commodity list failed to load, or under `--no-save`.
+        var saveStore: SaveStore?
+        var commodities: CommodityList?
+
         #if SWIFTSKY_INSTRUMENTATION
         /// The commodity names in slot-index order (025 R9, contract C28): loaded once in
         /// `buildSetup()` for the overlay's cargo lines, which key into the list by the snapshot's
@@ -225,6 +261,10 @@ public struct GameSurfaceView: View {
 
         private var loop: FrameLoop?
 
+        /// Saves when the app goes to the background (iOS) or becomes inactive (macOS), installed
+        /// by `start` and removed by `stopAndDrain` (032 FR-010).
+        private var saveObserver: NSObjectProtocol?
+
         #if os(macOS)
         /// The app-termination observer, installed by `start` and removed by `stopAndDrain` (SKY-97).
         /// On macOS closing the window terminates the app (FR-006d), and
@@ -240,6 +280,8 @@ public struct GameSurfaceView: View {
 
         func start(_ setup: Setup, layer: CAMetalLayer) {
             guard loop == nil else { return }
+            // Read at every start, so a surface that reappears gets the newest save (032 FR-014).
+            let (initialState, writer) = Self.restore(setup)
             // The instrumented build's construction carries the start-docked launch condition too
             // (027 FR-011, contract D1) and the commodity ids the trade log lines resolve
             // through (028 trade.md C16); the plain build's carries the model alone. The split is
@@ -253,6 +295,8 @@ public struct GameSurfaceView: View {
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
+                initialState: initialState,
+                writer: writer,
                 commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
             )
@@ -265,11 +309,24 @@ public struct GameSurfaceView: View {
                 layer: layer,
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
-                screenModel: setup.screenModel
+                screenModel: setup.screenModel,
+                initialState: initialState,
+                writer: writer
             )
             #endif
             loop = created
             created.start()
+            #if os(macOS)
+            let saveMoment = NSApplication.didResignActiveNotification
+            #else
+            let saveMoment = UIApplication.didEnterBackgroundNotification
+            #endif
+            // Synchronous (queue: nil): posted on the main thread, which `saveNow` blocks while it saves.
+            saveObserver = NotificationCenter.default.addObserver(
+                forName: saveMoment,
+                object: nil,
+                queue: nil
+            ) { [weak created] _ in created?.saveNow() }
             #if os(macOS)
             // Synchronous (queue: nil) on purpose: the notification is posted on the main thread and
             // the process exits right after, so an async main-queue block could arrive too late to drain.
@@ -287,7 +344,24 @@ public struct GameSurfaceView: View {
             loop?.post(event)
         }
 
+        /// The state to start from, and the writer unless nothing may be saved (032 FR-014, FR-015).
+        private static func restore(_ setup: Setup) -> (SimulationState, SaveWriter?) {
+            guard let store = setup.saveStore, let galaxy = setup.galaxy, let commodities = setup.commodities
+            else { return (SimulationState(), nil) }
+            let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
+            switch store.load(galaxy: galaxy, commodities: commodities) {
+            case .loaded(let state):
+                return (state, writer)
+            case .newGame(let savingEnabled):
+                return (SimulationState(), savingEnabled ? writer : nil)
+            }
+        }
+
         func stopAndDrain() {
+            if let saveObserver {
+                NotificationCenter.default.removeObserver(saveObserver)
+                self.saveObserver = nil
+            }
             #if os(macOS)
             if let terminateObserver {
                 NotificationCenter.default.removeObserver(terminateObserver)
@@ -312,6 +386,10 @@ public struct GameSurfaceView: View {
 
         do {
             let renderer = try Renderer(device: device, pixelFormat: .bgra8Unorm_srgb, textFont: textFont())
+            renderer.pauseHUD = try renderer.pauseHUDBuilder.textures(PauseHUDBitmaps.images())
+            #if os(iOS)
+            renderer.hasPauseButton = true
+            #endif
 
             // The star system, loaded once at launch (024 FR-008, research R4) — deliberately OUTSIDE
             // the instrumentation conditional: every build draws bodies (024 contract C32). A failure
@@ -411,9 +489,17 @@ public struct GameSurfaceView: View {
             renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
             renderer.drawsBackground = !DebugBackgroundOption(arguments: arguments).hidesBackground
+            renderer.drawsPauseHUD = !DebugPauseHUDOption(arguments: arguments).hidesPauseHUD
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.galaxy = galaxy
             setup.marketData = marketData
+            let saveOption = DebugSaveOption(arguments: arguments)
+            setup.commodities = commodityList
+            if !saveOption.disablesSave {
+                setup.saveStore = saveStore(galaxy: galaxy, commodities: commodityList)
+            }
+            // Once, at launch (032 FR-017). A failed reset, logged by the store, turns saving off.
+            if saveOption.resetsSave, (try? setup.saveStore?.reset()) == nil { setup.saveStore = nil }
             setup.commodityNames = commodityNames
             setup.commodityIDs = commodityIDs
             // `--debug-docked` docks the simulation at launch — the dockable body nearest the
@@ -432,6 +518,8 @@ public struct GameSurfaceView: View {
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.galaxy = galaxy
             setup.marketData = marketData
+            setup.commodities = commodityList
+            setup.saveStore = saveStore(galaxy: galaxy, commodities: commodityList)
             return .success(setup)
             #endif
         } catch let error as RendererError {
@@ -442,6 +530,16 @@ public struct GameSurfaceView: View {
             RendererFailureReporter.report(wrapped)
             return .failure(wrapped)
         }
+    }
+
+    /// The save store, in Application Support/bundle identifier (032 FR-009). `nil` without the
+    /// data a save is read against, so no file is ever judged by a half-loaded game.
+    private static func saveStore(galaxy: GalaxyMap?, commodities: CommodityList?) -> SaveStore? {
+        guard galaxy != nil, commodities != nil,
+              let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return nil }
+        let folder = Bundle.main.bundleIdentifier ?? "com.swiftsky.app"
+        return SaveStore(directory: support.appendingPathComponent(folder, isDirectory: true))
     }
 
     /// The 13-point system monospaced font, for the renderer's text (002 FR-002, FR-007).
@@ -480,7 +578,7 @@ public struct GameSurfaceView: View {
 ///
 /// The live overlay is the default. `--no-debug-overlay` turns it off, leaving the background with
 /// the ship on it. Add `--no-ship` (`DebugShipOptions`), `--no-bodies` and `--no-background` for the
-/// uniformly black surface that 001's and 002's visible-output checks expect. Either test-string argument replaces the
+/// uniformly black surface that 001's and 002's visible-output checks expect (on iOS also `--no-pause-hud`). Either test-string argument replaces the
 /// overlay, because both draw in the same corner and the fill needs the whole text capacity.
 enum DebugTextMode: Equatable {
     case overlay
@@ -515,6 +613,28 @@ enum DebugTextMode: Equatable {
 
     var overlay: DebugOverlay? {
         self == .overlay ? DebugOverlay() : nil
+    }
+}
+
+/// The save switches, from the launch arguments (032 FR-017). Debug and instrumented Release builds
+/// only, like `DebugTextMode`.
+///
+/// The arguments that start the game in a contrived state imply `--no-save`, which wins over
+/// `--reset-save`.
+struct DebugSaveOption: Equatable {
+    static let noSaveArgument = "--no-save"
+    static let resetArgument = "--reset-save"
+
+    let disablesSave: Bool
+    let resetsSave: Bool
+
+    init(arguments: [String]) {
+        let docked = DebugDockedOption(arguments: arguments)
+        disablesSave = arguments.contains(Self.noSaveArgument)
+            || docked.docked
+            || docked.quiet
+            || DebugShipOptions(arguments: arguments).spins
+        resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }
 }
 
@@ -656,6 +776,19 @@ struct DebugBodiesOption: Equatable {
 
     init(arguments: [String]) {
         hidesBodies = arguments.contains(Self.argument)
+    }
+}
+
+/// `--no-pause-hud` (033 research R6): neither the "Paused" label nor the iOS button is drawn, so the
+/// checks that count draws or expect a black surface still hold. The pause itself is untouched. Debug
+/// and instrumented Release builds only, like the other debug arguments.
+struct DebugPauseHUDOption: Equatable {
+    static let argument = "--no-pause-hud"
+
+    var hidesPauseHUD: Bool
+
+    init(arguments: [String]) {
+        hidesPauseHUD = arguments.contains(Self.argument)
     }
 }
 

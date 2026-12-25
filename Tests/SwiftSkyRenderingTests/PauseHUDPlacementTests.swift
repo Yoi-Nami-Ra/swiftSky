@@ -1,0 +1,97 @@
+import Foundation
+import SwiftSkySimulation
+import Testing
+
+@testable import SwiftSkyRendering
+
+/// Where the pause button and the "Paused" label go (033 FR-006, FR-007, SC-002).
+@Suite("PauseHUDPlacement")
+struct PauseHUDPlacementTests {
+    static let insets = SurfaceInsets(top: 59, left: 20, bottom: 34, right: 10)
+
+    /// Wide, tall, square and narrow surfaces in points, at 1×, 2× and 3×, with and without insets.
+    static let surfaces: [RenderSurface] = [(1280.0, 720.0), (390.0, 844.0), (600.0, 600.0), (200.0, 800.0)]
+        .flatMap { width, height in
+            [1.0, 2.0, 3.0].flatMap { scale in
+                [SurfaceInsets.zero, insets].map { insets in
+                    RenderSurface(
+                        widthPixels: UInt32(width * scale), heightPixels: UInt32(height * scale),
+                        backingScale: scale, safeAreaInsets: insets
+                    )
+                }
+            }
+        }
+
+    /// A label at the standard text size and one at a very large one, with fractional sizes.
+    static let labelSizes = [CGSize(width: 103, height: 43), CGSize(width: 260, height: 83)]
+
+    private func wholePixels(_ rect: CGRect, _ surface: RenderSurface) -> Bool {
+        let x = Double(rect.minX) * surface.backingScale, y = Double(rect.minY) * surface.backingScale
+        return abs(x - x.rounded()) < 1e-9 && abs(y - y.rounded()) < 1e-9
+    }
+
+    @Test("The button is in the top-right corner, inside the insets plus the margin", arguments: surfaces)
+    func button(surface: RenderSurface) {
+        let rect = PauseHUDPlacement.buttonRect(surface: surface)
+        let width = Double(surface.widthPixels) / surface.backingScale
+        #expect(rect.width == 44 && rect.height == 44)
+        #expect(Double(rect.maxX) == width - surface.safeAreaInsets.right - 16)
+        #expect(Double(rect.minY) == surface.safeAreaInsets.top + 16)
+        #expect(wholePixels(rect, surface))
+    }
+
+    @Test("The hit area is the button's rectangle", arguments: surfaces)
+    func hitArea(surface: RenderSurface) {
+        let rect = PauseHUDPlacement.buttonRect(surface: surface)
+        let inside = [(rect.minX, rect.minY), (rect.midX, rect.midY), (rect.maxX - 0.01, rect.maxY - 0.01)]
+        let outside = [
+            (rect.minX - 0.01, rect.midY), (rect.maxX + 0.01, rect.midY),
+            (rect.midX, rect.minY - 0.01), (rect.midX, rect.maxY + 0.01),
+        ]
+        for (x, y) in inside {
+            #expect(PauseHUDPlacement.buttonContains(Vector2(x: x, y: y), surface: surface))
+        }
+        for (x, y) in outside {
+            #expect(!PauseHUDPlacement.buttonContains(Vector2(x: x, y: y), surface: surface))
+        }
+    }
+
+    @Test("The label is centred in the safe width and never under the button", arguments: surfaces, labelSizes)
+    func label(surface: RenderSurface, size: CGSize) {
+        let insets = surface.safeAreaInsets
+        let width = Double(surface.widthPixels) / surface.backingScale
+        let centre = insets.left + (width - insets.left - insets.right) / 2
+        for showsButton in [false, true] {
+            let rect = PauseHUDPlacement.labelRect(size: size, surface: surface, showsButton: showsButton)
+            #expect(rect.size == size)
+            #expect(abs(Double(rect.midX) - centre) <= 0.5 / surface.backingScale + 1e-9)
+            #expect(Double(rect.minY) >= insets.top + 16 - 1e-9)
+            #expect(wholePixels(rect, surface))
+            if showsButton {
+                #expect(!rect.intersects(PauseHUDPlacement.buttonRect(surface: surface)))
+            } else {
+                #expect(abs(Double(rect.minY) - (insets.top + 16)) <= 0.5 / surface.backingScale + 1e-9)
+            }
+        }
+    }
+
+    @Test("A label that would overlap the button moves 8 points below it")
+    func narrowSurface() {
+        let surface = RenderSurface(widthPixels: 400, heightPixels: 1600, backingScale: 2)
+        let size = CGSize(width: 103, height: 43)
+        let rect = PauseHUDPlacement.labelRect(size: size, surface: surface, showsButton: true)
+        #expect(Double(rect.minY) == Double(PauseHUDPlacement.buttonRect(surface: surface).maxY) + 8)
+    }
+
+    @Test("The corners are in clip space, in strip order")
+    func clipCorners() {
+        let surface = RenderSurface(widthPixels: 800, heightPixels: 400, backingScale: 2)
+        let (a, b, c, d) = PauseHUDPlacement.clipCorners(
+            of: CGRect(x: 100, y: 50, width: 100, height: 50), surface: surface
+        )
+        #expect(a == Vector2(x: -0.5, y: 0))
+        #expect(b == Vector2(x: 0, y: 0))
+        #expect(c == Vector2(x: -0.5, y: 0.5))
+        #expect(d == Vector2(x: 0, y: 0.5))
+    }
+}
