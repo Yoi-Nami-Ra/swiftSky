@@ -1,7 +1,7 @@
 # SKY-93 — Spike: how similar games handle cargo units
 
-**Status:** draft after Ruda's review (recommendation accepted, the 8 review
-comments on PR #50 addressed in this version). Waiting for the reviewers' approval;
+**Status:** draft after review (recommendation accepted, the 8 original review
+comments on PR #50 addressed). Waiting for the reviewers' approval;
 the spike's result is to land as Findings in ticket SKY-93, together with follow-up
 tickets. This is not an implementation specification yet.
 
@@ -53,7 +53,7 @@ simulation of volume, hold types and mass.
 
 | Game | Unit and capacity | Stacking and limits | Market / UI | Simulation depth | Implementation cost |
 |---|---|---|---|---|---|
-| **Endless Sky** (spiritual successor to Escape Velocity) | Ship capacity in tons of cargo; a typical trade commodity takes 1 t. Separate limits: fuel, crew/passenger berths (`bunks`), outfit space. Outfits can increase cargo at the expense of outfit space. | Stacks of commodities; the limit is the sum of tons. Cargo and passenger missions compete for separate resources. | Very readable: price, amount, free tons. The player quickly works out profit per ton and per route. | Low–medium. Depth comes from regional prices, missions, risk and the choice of ship/outfits, not from cargo physics. | **Low.** One capacity number, one usage number, simple validation. |
+| **Endless Sky** (spiritual successor to Escape Velocity) | Ship capacity in tons of cargo; a typical trade commodity takes 1 t. Separate limits: fuel, crew/passenger berths (`bunks`), outfit space. Outfits can increase cargo at the expense of outfit space. Cargo tons add to ship mass, so a full hold accelerates and turns slower. | Stacks of commodities; the limit is the sum of tons. Cargo and passenger missions compete for separate resources. | Very readable: price, amount, free tons. The player quickly works out profit per ton and per route. | Low–medium. Depth comes from regional prices, missions, risk and the choice of ship/outfits, not from cargo physics. | **Low.** One capacity number, one usage number, simple validation. |
 | **Starsector** | Abstract cargo units summed over the whole fleet. Separate fuel and crew capacities. Supplies, fuel as a commodity, heavy machinery, crew and other logistics resources take up their respective pools. | Stacks of resources and commodities. Exceeding capacity is possible but brings logistics penalties, including extra supplies consumption. | The UI shows several fleet logistics bars; the decision is not only about trade but also range, upkeep and combat readiness. | High. Cargo is part of the expedition economy: supplies, fuel, crew, repairs and loot compete with each other. | **Medium–high.** The counter itself is simple, but penalties, consumption over time and fleet aggregation add rules and UI. |
 | **Elite Dangerous** | Tons. Capacity comes from the installed cargo racks; rack sizes grow exponentially (e.g. size 5 = 32 t, size 6 = 64 t). A commodity is usually a 1-ton canister. | Stacks of commodities; limpets take up cargo too. Special corrosive-resistant racks for dangerous cargo. Cargo mass affects performance/jump. | A readable commodity market, but the trade decision is tied to outfitting, mass, range and piracy risk. | Medium. Depth mainly from outfitting, mass, routes and the station economy. | **Medium.** Racks and mass are simple arithmetic, but need an outfitting UI and performance recalculation. |
 | **EVE Online** | Volume in m³. Every item has a volume; ships additionally have a packaged volume. Besides the main hold there are specialised holds, e.g. mining/ore, fuel, fleet hangar and ship maintenance bay. | Stacks of identical items; the limit is the sum of volumes. Specialised holds accept only certain categories. | A very rich market and UI; the player compares value per m³, availability and logistics. For a new game this can easily overwhelm. | Very high. Production, transport, packaged/unpackaged, special holds and the player economy form a logistics game of their own. | **High.** Needs a volume for every item, hold categories, exceptions and an extensive sorting/filtering UI. |
@@ -139,7 +139,8 @@ appears only with mining, production and specialised fleets.
 
 The cheapest model consistent with the existing code: the current `CargoHold` with
 inline storage of indexed slots (`InlineArray<16, Int>`), capacity in CU
-and `used = Σ quantity × size` computed over those slots. A dictionary
+and a stored `used` whose invariant is `used = Σ quantity × size` over those
+slots (maintained incrementally; recomputed only on restore, see below). A dictionary
 `[CommodityID: Int]` is ruled out: the simulation state is copied every frame
 and mutated after copying, so a dictionary's copy-on-write could allocate
 inside the frame loop (`ShipTable.swift` explicitly rules out `Dictionary` for that
@@ -208,7 +209,8 @@ Notes:
 
 - `size` is an integer; fractions of a CU complicate the UI and tests. A missing `size`
   in the JSON data defaults to `1`, so the current commodity format stays
-  compatible. Negative amounts and `size < 1` are rejected when the data is loaded.
+  compatible. `size < 1` is rejected when the commodity data is loaded; a negative
+  transaction amount is rejected at runtime (`negativeAmount`, as today).
 - The hold still does not know the commodity list (as today): the item size is passed by
   the caller — the trade/market code, which has the `CommodityList` — as the
   `size` parameter of `add`/`remove`. The alternative (an inline table of sizes in the hold)
@@ -216,9 +218,15 @@ Notes:
   I do not recommend it. The cost of this decision: the `add`/`remove` signatures and their
   call sites change by one parameter; this is counted in the implementation
   tickets below.
-- `used` is maintained incrementally (`+= quantity × size` on an accepted
-  transaction), so reading `used`/`free` needs neither sizes nor the commodity
-  list and does not allocate. Hold equality includes `used`.
+- `used` is stored and maintained incrementally (`+= quantity × size` on an
+  accepted transaction), so reading `used`/`free` needs neither sizes nor the
+  commodity list and does not allocate. Hold equality includes `used`. The
+  invariant is `used = Σ quantity × size` over the slots; the one place it is
+  recomputed from amounts is the restore path: loading a save (SKY-57) builds
+  the hold from the saved amounts and the *current* commodity sizes through a
+  restore initializer that does not check capacity, so a `size` increase in
+  the data yields an overfilled hold instead of silently dropping cargo (see
+  "A hold that is already over capacity"). Restore is part of ticket 2.
 - Cargo belongs to the ship identified by a `ShipID` (spec 030); there is no
   single global player cargo.
 
@@ -227,6 +235,11 @@ Notes:
 - Buying `n` items requires both:
   - `n × price <= wallet`;
   - `n × size <= cargo.free`.
+  Both multiplications are overflow-checked, matching the existing trade
+  behaviour (`multipliedReportingOverflow` in `Trade.swift`): the space check
+  is evaluated as `free >= 0 && n <= free / size`, so no product is formed,
+  and an overflowing or over-capacity amount is rejected as `overCapacity`
+  without changing the hold. Ticket 2 tests an amount near `Int.max`.
 - Selling `n` items requires `n <= cargo.amounts[commodity]`.
 - A transaction is atomic; partial fulfilment happens only when the player
   chose a smaller amount in the UI. The atomic trade that checks credits and space
@@ -246,7 +259,9 @@ Notes:
 
 The hard limit applies when adding, but the state `used > capacity` can
 arise without a purchase: a save loaded after a commodity's `size` changed in the data
-(SKY-57), or an outfit that lowers capacity (SKY-74). Example: 20 items
+(SKY-57) — the restore path recomputes `used` from the saved amounts and the
+current sizes and deliberately does not check capacity — or an outfit that
+lowers capacity (SKY-74). Example: 20 items
 of ore saved in a 20 CU hold, after ore is given `size = 3`, make
 60 / 20 cargo and `free = -40`.
 
@@ -262,8 +277,10 @@ CU is neither mass nor volume, so cargo mass cannot be derived from
 CU. SKY-74 plans a ship mass (hull + outfits) that feeds flight, combat
 and jumps. **Decision: cargo adds no mass to flight.** SKY-74's mass comes
 only from the hull and outfits; a full and an empty hold fly the same.
-This is a deliberate choice for readability (as in Endless Sky, where cargo does not change
-performance), not a gap to be patched in SKY-74. Should cargo mass
+This is a deliberate choice for readability alone, not a gap to be patched
+in SKY-74. Note the comparison games do not all agree: in Endless Sky cargo
+tons add to ship mass and a full hold accelerates and turns slower, so that
+model does not support massless cargo — readability is the whole argument. Should cargo mass
 ever be added, it becomes a separate commodity mass field in the data — the CU model
 and the space accounting do not change because of it.
 
@@ -315,9 +332,14 @@ and scans). The one-pool CU model supports them as follows:
   does not show in the market's `37 / 60 cargo` counter.
 - **Sealed cargo:** an entry with a fixed size in CU that takes up space
   in the main (or hidden) pool but cannot be sold on the market — the market does not
-  list it, and a sale is rejected with a named reason. It is a flag on the entry,
-  not a separate hold type. SKY-85 lists sealed cargo as contraband,
-  so a scan sees it like ordinary cargo unless it is in the hidden pool.
+  list it, and a sale is rejected with a named reason. The recommended hold
+  above does not cover it yet: amounts per commodity index have nowhere to
+  store a sealed entry or its flag. Ticket 6 therefore includes the storage:
+  a small inline array of sealed entries (fixed CU size plus the owning
+  mission/contraband reference) beside the amounts, counted into `used` on
+  add/remove/restore, still not a separate hold type. SKY-85 lists sealed
+  cargo as contraband, so a scan sees it like ordinary cargo unless it is in
+  the hidden pool.
 - **Passengers:** outside cargo, a separate passenger capacity (like bunks
   in Endless Sky). They do not compete with trade for CU.
 - **Charts (maps/licences):** non-commodities. A chart is a licence/fragment
@@ -327,7 +349,8 @@ and scans). The one-pool CU model supports them as follows:
   contraband; both work on the licence flag, not on CU.
 - **Cargo damage depending on how full the hold is (SKY-121):** the chance
   of cargo damage is computed from `used / capacity` in CU, clamped to
-  the range 0…1 (a hold overfilled after a data change = 1). An empty
+  the range 0…1 (a hold overfilled after a data change = 1; capacity 0 is
+  defined as 0 when empty and 1 when anything is held). An empty
   hold has nothing to damage; a full one maximises the chance. The CU model
   gives this ratio directly, with no extra data.
 - **Component weights (SKY-121):** the size/weight of an internal component is
@@ -356,15 +379,22 @@ follow-up tickets are only that delta:
    - Decoding and validation tests, including missing `size` = 1.
 
 2. **Cargo hold accounting in CU**
-   - `add`/`remove` take the item's `size`; `used` is maintained in CU
-     on the existing indexed slots, without a dictionary and without allocations.
+   - `add`/`remove` take the item's `size`; `used` is stored and maintained
+     in CU on the existing indexed slots, without a dictionary and without
+     allocations; the invariant is `used = Σ quantity × size`.
+   - The restore path for saves (SKY-57): rebuild from saved amounts and
+     current sizes, recomputing `used` without a capacity check.
+   - Overflow: the space check as `n <= free / size`, rejection
+     `overCapacity`, matching the existing overflow-checked trade arithmetic.
    - The rule for a hold already over capacity: cargo stays, adding is rejected
      until it is back under the limit, selling works.
    - Change of unit from tons to CU in code and UI strings ("Hold: x / y
-     tons" → `x / y cargo`).
+     tons" → `x / y cargo`); the tons strings live in `UserFacingText.swift`,
+     `MarketScreen.swift`, `Localizable.xcstrings` and `DebugOverlay.swift`,
+     with `tons` identifiers across the simulation and platform layers.
    - Tests: a commodity with size > 1, an exactly full hold, 1 CU
-     too many, a hold overfilled after a `size` change, removing
-     the last stack.
+     too many, a hold overfilled after a `size` change (via restore),
+     an amount near `Int.max`, removing the last stack.
 
 3. **Market UI: size and buy maximum**
    - The item size next to a commodity and the maximum purchase amount from money
@@ -388,17 +418,19 @@ follow-up tickets are only that delta:
    - Tests of accepting a mission with an almost full hold.
 
 6. **Optional later: special cargo flags**
+   - Sealed-cargo storage (inline sealed entries counted into `used`),
+     which the recommended hold does not cover yet.
    - Flags such as illegal, sealed, hidden, perishable, fragile,
      requires permit — in line with the section "Design alignment".
    - No separate holds (apart from the small hidden pool); risk/time/
      inspection rules as a separate design decision (SKY-85).
 
 The spike's result: Findings in ticket SKY-93 (the ticket's done-when) plus the follow-up
-tickets above; this document in a draft PR is the vehicle for the review.
+tickets above; this document in a PR is the vehicle for the review.
 
-## Decisions after Ruda's review
+## Decisions after review
 
-Ruda accepted the recommendation and answered the draft's nine decisions:
+The recommendation was accepted in review, with answers to the draft's nine decisions:
 
 1. **Unit name in the UI:** just `37 / 60 cargo`; CU only in the documentation,
    not `t`.
@@ -415,10 +447,10 @@ Ruda accepted the recommendation and answered the draft's nine decisions:
    data, without enforcing hold compatibility.
 8. **Capacity scale:** from the current 20 CU, balance direction 20–500 CU.
 9. **Format of the spike's result:** Findings in ticket SKY-93 plus follow-up
-   tickets; the draft PR as the vehicle for the review.
+   tickets; the PR as the vehicle for the review.
 
-This version of the document is left for the reviewers to approve; the design decisions
-above are settled with Ruda, and Jarosław and Tagra have the final say.
+This version of the document is left for the reviewers to approve; the design
+decisions above are settled in review, and the project owners have the final say.
 
 ## Summary
 
