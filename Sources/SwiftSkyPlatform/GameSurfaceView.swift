@@ -512,6 +512,28 @@ enum DebugTextMode: Equatable {
     }
 }
 
+/// The save switches, from the launch arguments (032 FR-017). Debug and instrumented Release builds
+/// only, like `DebugTextMode`.
+///
+/// The arguments that start the game in a contrived state imply `--no-save`, which wins over
+/// `--reset-save`.
+struct DebugSaveOption: Equatable {
+    static let noSaveArgument = "--no-save"
+    static let resetArgument = "--reset-save"
+
+    let disablesSave: Bool
+    let resetsSave: Bool
+
+    init(arguments: [String]) {
+        let docked = DebugDockedOption(arguments: arguments)
+        disablesSave = arguments.contains(Self.noSaveArgument)
+            || docked.docked
+            || docked.quiet
+            || DebugShipOptions(arguments: arguments).spins
+        resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
+    }
+}
+
 /// The ship switches, from the launch arguments (007 FR-013–FR-015, research R9).
 ///
 /// Debug and instrumented Release builds only, like `DebugTextMode`: in plain Release this type, its

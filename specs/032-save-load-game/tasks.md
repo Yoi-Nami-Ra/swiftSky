@@ -32,26 +32,26 @@ keys, defaults and rules: [data-model.md](data-model.md).
 
 ## Phase 2: Platform store
 
-- [ ] T009 [US3] New `Sources/SwiftSkyPlatform/SaveStore.swift`: `resume.json`/`checkpoint.json` in a
+- [x] T009 [US3] New `Sources/SwiftSkyPlatform/SaveStore.swift`: `resume.json`/`checkpoint.json` in a
   given directory (created on write), atomic writes, `load`, `readCheckpoint`, `reset`; rejected or
   orphaned files renamed to `<slot>-rejected-N.json` (first free N, never overwrite); rename failure
   gives `savingEnabled: false`; one `save` log line per failure in every build (FR-009, FR-011,
   FR-014, FR-015, FR-016)
-- [ ] T010 [P] [US2] New `Sources/SwiftSkyPlatform/SaveTriggers.swift`: the pure decision of which state
+- [x] T010 [P] [US2] New `Sources/SwiftSkyPlatform/SaveTriggers.swift`: the pure decision of which state
   goes to which slot, signatures in plan.md; a launch notes nothing, docking notes the docked state for
   both slots, undocking notes the state before (checkpoint) and after (resume) (FR-010, FR-011)
-- [ ] T011 [US1] New `Sources/SwiftSkyPlatform/SaveWriter.swift`: serial queue encodes and writes
+- [x] T011 [US1] New `Sources/SwiftSkyPlatform/SaveWriter.swift`: serial queue encodes and writes
   off the caller's thread, in order; `waitUntilDone(seconds:)` via `DispatchGroup`; a failed write
   logs one line and keeps saving (FR-012, FR-013, FR-016)
-- [ ] T012 [P] [US4] `Sources/SwiftSkyPlatform/GameSurfaceView.swift`: `DebugSaveOption` under
+- [x] T012 [P] [US4] `Sources/SwiftSkyPlatform/GameSurfaceView.swift`: `DebugSaveOption` under
   `SWIFTSKY_INSTRUMENTATION`: `--no-save` wins over `--reset-save`; `--debug-docked`,
   `--debug-docked-quiet`, `--debug-ship-spin` imply `--no-save` (FR-017)
-- [ ] T013 `Tests/SwiftSkyPlatformTests/SaveStoreTests.swift` (temporary directories): write/read both
+- [x] T013 `Tests/SwiftSkyPlatformTests/SaveStoreTests.swift` (temporary directories): write/read both
   slots; corrupt, unknown id, newer version give a new game with both renamed aside and original
   bytes; no overwrite; orphan checkpoint; rename failure; bad checkpoint on read; failed write keeps
   the old file; reset; writer order, last state wins, bounded wait (FR-009, FR-011, FR-014, FR-015,
   FR-016, SC-003)
-- [ ] T014 [P] `Tests/SwiftSkyPlatformTests/SaveTriggersTests.swift` (real states docked, traded, left by
+- [x] T014 [P] `Tests/SwiftSkyPlatformTests/SaveTriggersTests.swift` (real states docked, traded, left by
   Leave and by a new order; nothing noted at launch or in flight; the checkpoint state is always docked) and `DebugSaveOptionTests.swift`
   (FR-010, FR-011, FR-017, SC-003)
 
