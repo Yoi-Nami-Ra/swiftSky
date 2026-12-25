@@ -77,6 +77,10 @@ public struct SimulationState: Sendable, Equatable {
     /// sees it, and the platform layer's only source is the published snapshot (025 C17).
     public var screenOpen: Bool
 
+    /// Whether the game is paused (033 FR-001, SKY-94): while set, no advance runs a tick. Changed only
+    /// by `togglePause()`, and not saved, so a loaded game is unpaused.
+    public internal(set) var paused: Bool
+
     /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
     ///
     /// The logic-layer fact of docking: set only by the docking transition in
@@ -155,6 +159,7 @@ public struct SimulationState: Sendable, Equatable {
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
+        self.paused = false
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.
@@ -241,10 +246,7 @@ public struct SimulationState: Sendable, Equatable {
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
         guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
-        undock()
-        cancelAligningJump()
-        autopilot.setOrder(order, for: playerShip)
-        plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
+        fly(order)
         return true
     }
 
@@ -270,11 +272,17 @@ public struct SimulationState: Sendable, Equatable {
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil
         }
+        fly(order)
+        return order
+    }
+
+    /// Gives the order: undocks, cancels an aligning jump and predicts the path. Both `setOrder`s and
+    /// a loaded dock order (032) end here.
+    mutating func fly(_ order: MoveOrder) {
         undock()
         cancelAligningJump()
         autopilot.setOrder(order, for: playerShip)
         plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
-        return order
     }
 
     /// Undocks (026 FR-009, contracts/docking.md C8): the ship is placed on the ray from the

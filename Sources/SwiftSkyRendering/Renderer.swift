@@ -42,6 +42,17 @@ public final class Renderer {
     /// The jump transition's fade pipeline, built once (029 FR-006).
     private let jumpFade: JumpFade
 
+    /// Makes the pause HUD's textures, also off the loop thread (033).
+    public let pauseHUDBuilder: PauseHUDBuilder
+
+    /// The pause HUD, built by the platform layer: set at setup, then only by the frame loop. `nil`
+    /// draws none.
+    public var pauseHUD: PauseHUDTextures?
+
+    /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
+    /// layer, which also takes its taps.
+    public var hasPauseButton = false
+
     /// The engine flames' pipeline, built once (031 FR-005, SKY-41).
     private let engineFlames: EngineFlames
 
@@ -115,6 +126,10 @@ public final class Renderer {
     /// Whether to draw the space background (SKY-35). `false` for `--no-background`, which draws the
     /// black quad instead, for the checks that expect a uniformly black surface. Instrumented builds only.
     public var drawsBackground = true
+
+    /// Whether to draw the pause HUD (033). `false` for `--no-pause-hud`, for the checks that expect
+    /// no draw beyond their own or a uniformly black surface. Instrumented builds only.
+    public var drawsPauseHUD = true
     #endif
 
     /// Reused every frame so the draw path does not build one (FR-020).
@@ -144,6 +159,7 @@ public final class Renderer {
         }
         queue.label = "swiftSky.commandQueue"
         self.commandQueue = queue
+        self.pauseHUDBuilder = PauseHUDBuilder(device: device, commandQueue: queue)
 
         // SwiftPM compiles Shaders.metal into default.metallib inside this target's resource bundle.
         guard let library = try? device.makeDefaultLibrary(bundle: Bundle.module) else {
@@ -308,6 +324,9 @@ public final class Renderer {
             jumpFade.encode(alpha: state.jumpFadeAlpha, quad: quad, encoder: encoder)
         }
 
+        // The pause HUD over the world and the fade, under the text (033 FR-006, FR-007).
+        encodePauseHUD(state: state, surface: surface, encoder: encoder)
+
         // Text on top of the background, in the same pass (002 FR-001).
         if let textSlot, let textToDraw, let text {
             text.encode(textToDraw, slot: textSlot, surface: surface, encoder: encoder, commandBuffer: commandBuffer)
@@ -333,6 +352,18 @@ public final class Renderer {
         }
         #endif
         background.encode(surface: surface, encoder: encoder)
+    }
+
+    /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
+    /// `--no-pause-hud`.
+    private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return }
+        #endif
+        pauseHUD?.encode(
+            paused: state.paused, showsButton: hasPauseButton && state.docked == nil, surface: surface,
+            pipelineState: ship.pipelineState, encoder: encoder
+        )
     }
 
     /// Draws the frame's bodies, through the frame's `camera`, or nothing when there is no camera
@@ -377,7 +408,7 @@ public final class Renderer {
             maxAngularAcceleration: state.playerShip.limits.maxAngularAcceleration
         ) {
             engineFlames.encode(
-                flames, surface: surface, time: timestamp, flicker: !reduceMotion, encoder: encoder
+                flames, surface: surface, time: timestamp, flicker: !reduceMotion && !state.paused, encoder: encoder
             )
         }
         guard let placement = ShipSpritePlacement(
