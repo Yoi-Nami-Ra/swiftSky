@@ -62,8 +62,39 @@ struct EngineFlamePlacementTests {
             scale: 2, activity: EngineActivity(thrust: 0.5, angularAcceleration: 0)
         )
         let flame = try #require(placed.flames[0])
-        #expect(abs(flame.lengthPixels - 80 * 0.65) < 1e-9)
-        #expect(flame.intensity == 0.5)
+        // Intensity is rescaled from the 0.02 deadband: (0.5 - 0.02) / 0.98.
+        let intensity = 0.48 / 0.98
+        #expect(abs(flame.lengthPixels - 80 * (0.30 + 0.70 * intensity)) < 1e-9)
+        #expect(abs(flame.intensity - intensity) < 1e-12)
+    }
+
+    @Test("Activity at or below the deadbands places no flames")
+    func deadband() throws {
+        // Rounding noise and tiny corrections stay dark (031 FR-004).
+        let noise = try placement(
+            scale: 2,
+            activity: EngineActivity(thrust: 0.001, angularAcceleration: 1e-12)
+        )
+        #expect(noise.count == 0)
+        let atThreshold = try placement(
+            scale: 2,
+            activity: EngineActivity(
+                thrust: EngineFlamePlacement.thrustDeadband,
+                angularAcceleration: 2 * .pi
+                    * EngineFlamePlacement.angularDeadbandFraction
+            )
+        )
+        #expect(atThreshold.count == 0)
+        // Just above either deadband, the matching flame appears.
+        let thrust = try placement(
+            scale: 2, activity: EngineActivity(thrust: 0.03, angularAcceleration: 0)
+        )
+        #expect(thrust.count == 1)
+        let turn = try placement(
+            scale: 2,
+            activity: EngineActivity(thrust: 0, angularAcceleration: 0.03 * 2 * .pi)
+        )
+        #expect(turn.count == 2)
     }
 
     @Test(
@@ -81,9 +112,10 @@ struct EngineFlamePlacementTests {
         let tail = try #require(placed.flames[1])
         #expect(nose.kind == .noseRight)
         #expect(tail.kind == .tailLeft)
-        // Nose: 0.28 lengths forward, 0.30 right (screen-down at heading zero).
+        // Nose: 0.28 lengths forward, 0.14 right (screen-down at heading zero),
+        // on the hull there rather than in empty space beside it.
         #expect(abs(nose.origin.x - (400 + 11.2) * scale) < 1e-9)
-        #expect(abs(nose.origin.y - (300 + 12) * scale) < 1e-9)
+        #expect(abs(nose.origin.y - (300 + 5.6) * scale) < 1e-9)
         #expect(nose.direction == Vector2(x: 0, y: 1))
         // Tail: 0.30 lengths back, 0.36 left (screen-up).
         #expect(abs(tail.origin.x - (400 - 12) * scale) < 1e-9)
@@ -111,7 +143,7 @@ struct EngineFlamePlacementTests {
         )
         #expect(placed.count == 3)
         #expect(placed.flames[0]?.kind == .main)
-        #expect(placed.flames[1]?.intensity == 0.5)
+        #expect(abs((placed.flames[1]?.intensity ?? 0) - 0.48 / 0.98) < 1e-12)
     }
 
     @Test("At heading π/2 the ship faces screen-up and the plume points down")

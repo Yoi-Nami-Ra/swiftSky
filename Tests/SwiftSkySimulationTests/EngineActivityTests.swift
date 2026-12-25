@@ -68,7 +68,7 @@ struct EngineActivityTests {
     @Test("Autopilot burn records thrust and no angular acceleration")
     func autopilotBurn() {
         var state = SimulationState()
-        #expect(state.setOrder(to: Vector2(x: 1000, y: 0)))
+        #expect(state.setOrder(to: Vector2(x: 1000, y: 0)) == true)
         state = Simulation.advance(state, ticks: 1)
         #expect(state.lastEngineActivity.thrust > 0)
         #expect(state.lastEngineActivity.angularAcceleration == 0)
@@ -77,7 +77,7 @@ struct EngineActivityTests {
     @Test("Autopilot turn records angular acceleration and no thrust")
     func autopilotTurn() {
         var state = SimulationState()
-        #expect(state.setOrder(to: Vector2(x: -1000, y: 0)))
+        #expect(state.setOrder(to: Vector2(x: -1000, y: 0)) == true)
         state = Simulation.advance(state, ticks: 1)
         #expect(state.lastEngineActivity.thrust == 0)
         #expect(state.lastEngineActivity.angularAcceleration != 0)

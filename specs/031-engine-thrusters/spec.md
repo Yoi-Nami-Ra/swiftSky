@@ -39,7 +39,9 @@ burn, flip and brake can be read at a glance.
   which is the counter-clockwise couple (research R3).
 - FR-004: Flames are drawn with the ship from the same blended pose as the sprite.
   Main plume length and brightness follow thrust; thruster jets follow the magnitude
-  of angular acceleration and are quiet at zero.
+  of angular acceleration. A deadband keeps noise dark: thrust at or below 0.02 of
+  full and angular acceleration at or below 0.02 of the ship's limit draw nothing,
+  and intensity above the deadband is rescaled from it so flames grow from zero.
 - FR-005: Flames are procedural in a Metal shader, built once, drawn in one instanced
   draw of at most three flames, with no per-frame heap allocation.
 - FR-006: Reduce Motion removes flicker only; intensity remains visible.

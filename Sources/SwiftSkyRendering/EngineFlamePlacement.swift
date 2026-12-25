@@ -10,8 +10,9 @@ import SwiftSkySimulation
 /// `GameSpace.shipLength` in ship axes (forward, left), matched to `ship.png` by
 /// eye: the main engine at the tail, rotation thrusters nose-left/right and
 /// tail-left/right. A counter-clockwise angular acceleration fires nose-right and
-/// tail-left, clockwise the mirrored pair, jets pointing outward (research R3);
-/// zero fires neither, so a steady turn and station-keeping stay quiet.
+/// tail-left, clockwise the mirrored pair, jets pointing outward (research R3).
+/// Activity at or below the deadbands below draws nothing, so rounding noise,
+/// tiny corrections, a steady turn and station-keeping stay quiet.
 ///
 /// At most three flames — main plus one pair — in fixed inline storage. Building
 /// one allocates nothing.
@@ -39,9 +40,16 @@ struct EngineFlamePlacement: Sendable, Equatable {
     /// Nozzle positions as (forward, left) fractions of the ship length.
     static let mainNozzle = (forward: -0.40, left: 0.0)
     static let noseForward = 0.28
-    static let noseLeft = 0.30
+    static let noseLeft = 0.14
     static let tailForward = -0.30
     static let tailLeft = 0.36
+
+    /// Deadbands (031 FR-004): thrust at or below 2% of full, and angular
+    /// acceleration at or below 2% of the ship's limit, draw no flame. Above
+    /// the deadband intensity is rescaled from it, so flames grow from zero
+    /// instead of popping in at the threshold.
+    static let thrustDeadband = 0.02
+    static let angularDeadbandFraction = 0.02
 
     /// The flames to draw, main first; `count` of the three slots are live.
     let flames: InlineArray<3, Flame?>
@@ -76,8 +84,10 @@ struct EngineFlamePlacement: Sendable, Equatable {
         var flames = InlineArray<3, Flame?>(repeating: nil)
         var count = 0
 
-        if activity.thrust > 0 {
-            let thrust = min(activity.thrust, 1)
+        if activity.thrust > Self.thrustDeadband {
+            let thrust = min(
+                (activity.thrust - Self.thrustDeadband) / (1 - Self.thrustDeadband), 1
+            )
             flames[count] = Flame(
                 kind: .main,
                 origin: Self.nozzle(centre: centre, forwardAxis: forward, leftAxis: left, length: length, forward: Self.mainNozzle.forward, left: Self.mainNozzle.left),
@@ -90,10 +100,16 @@ struct EngineFlamePlacement: Sendable, Equatable {
         }
 
         let acceleration = activity.angularAcceleration
-        if acceleration != 0 {
-            let intensity = maxAngularAcceleration > 0
-                ? min(abs(acceleration) / maxAngularAcceleration, 1)
+        let angularDeadband = abs(maxAngularAcceleration) * Self.angularDeadbandFraction
+        if abs(acceleration) > angularDeadband {
+            let rawIntensity = maxAngularAcceleration > 0
+                ? abs(acceleration) / maxAngularAcceleration
                 : 1
+            let intensity = min(
+                (rawIntensity - Self.angularDeadbandFraction)
+                    / (1 - Self.angularDeadbandFraction),
+                1
+            )
             // Counter-clockwise: nose-right and tail-left. Clockwise: mirrored.
             // The exhaust points outward, so the reaction pushes the nose
             // toward the opposite side: a nose-right jet shoves the nose left
