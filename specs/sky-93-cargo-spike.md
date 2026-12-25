@@ -449,8 +449,8 @@ The recommendation was accepted in review, with answers to the draft's nine deci
 9. **Format of the spike's result:** Findings in ticket SKY-93 plus follow-up
    tickets; the PR as the vehicle for the review.
 
-This version of the document is left for the reviewers to approve; the design
-decisions above are settled in review, and the project owners have the final say.
+The design decisions above were settled in review and approved; the project
+owners have the final say.
 
 ## Summary
 

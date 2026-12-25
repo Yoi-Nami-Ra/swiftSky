@@ -9,7 +9,10 @@ description: |
     in CU on the existing indexed slots, no dictionary, no allocations;
     invariant used = sum of quantity x size.
   - Restore path for saves (SKY-57): rebuild from saved amounts and
-    current sizes, recomputing `used` without a capacity check.
+    current sizes, recomputing `used` without a capacity check. The
+    SKY-57 loader changes with this ticket: it must stop restoring
+    through the capacity-checked add and stop requiring the saved
+    amounts to fit the free space.
   - Overflow: space check as n <= free / size, rejection overCapacity,
     matching the existing overflow-checked trade arithmetic.
   - Hold already over capacity: cargo stays, adding is rejected until
@@ -17,7 +20,10 @@ description: |
   - Rename tons to CU in code and UI strings ("Hold: x / y tons" becomes
     "x / y cargo"); tons strings live in UserFacingText.swift,
     MarketScreen.swift, Localizable.xcstrings and DebugOverlay.swift,
-    with tons identifiers across the simulation and platform layers.
+    with tons identifiers across the simulation and platform layers
+    (for example ScreenModel.swift and ScreenSnapshot.swift holdTons
+    and tonsEqual, the TradeRequest.swift tons field and the
+    Instrumentation.swift trade log line).
 
   Done when: tests cover a commodity with size > 1, an exactly full
   hold, 1 CU too many, a hold overfilled after a size change via
@@ -27,5 +33,5 @@ status: ready
 phase: Phase1
 priority: high
 parent: 93
-blocked_by: [129]
+blocked_by: [129, 57]
 designs: []

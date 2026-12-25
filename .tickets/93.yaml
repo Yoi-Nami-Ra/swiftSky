@@ -24,6 +24,7 @@ description: |
   Also compare hidden compartments, sealed cargo, passengers, charts as non-
   commodity items, cargo damage by hold fullness, and component-size weights
   for internal damage. The recommendation must support SKY-121 and SKY-85.
+
   Findings (2026-12-25, full survey in specs/sky-93-cargo-spike.md,
   approved in review on PR #50):
 
