@@ -1,0 +1,51 @@
+id: 128
+title: "Small braking (retro) engines for minor manoeuvres"
+type: feature
+description: |
+  Idea for the future (2026-12-25): a ship may have smaller
+  braking engines for simple manoeuvres. For bigger braking it still uses
+  the main engines.
+
+  Today the ship cannot push backwards: `thrust` is forward only, so every
+  brake is a flip and a main-engine burn (SKY-25, noted in SKY-41). Small
+  retro engines would let the ship shed a little speed, correct drift or
+  settle into station keeping without turning around, while any serious
+  deceleration still means flipping and burning the main engine.
+
+  Why: manoeuvres read better when not every stop needs a flip, and small
+  corrections (docking approach, holding position, cancelling leftover
+  drift) look and feel like fine control rather than a full burn.
+
+  Open questions:
+  - Threshold: how much braking counts as "simple" before the autopilot
+    flips and uses the main engines — a speed, a delta-v, a time budget?
+    Who decides, the autopilot law (SKY-25) or the order?
+  - Strength: retro thrust as a fraction of main thrust; fixed per hull or
+    derived from outfits and mass (SKY-74)?
+  - Model: does `thrust` gain a negative range, or does the control input
+    get a separate retro channel? Path prediction (SKY-26) and the
+    autopilot phases must agree with whichever is chosen.
+  - Visualisation: small forward-facing plumes at the nose, reusing the
+    SKY-41 flame system; how are they told apart from rotation thrusters?
+  - Costs: fuel/energy use and heat, if those systems exist by then; does
+    retro braking interact with damage or outfit slots (SKY-74)?
+
+  Relation: out of scope for SKY-41 (main-engine and rotation-thruster
+  flames), which only needs to not paint itself into a corner.
+  Leftover-velocity drift during long station keeping is a different gap:
+  SKY-46 deliberately left it out of scope (the latch lets go and the order
+  is flown again), so cancelling leftover drift here means a short
+  correction, not fixing that station-keeping behaviour. No
+  implementation commitment — this records the idea so the flip-and-burn
+  assumption stays a choice, not an accident.
+
+  Done when (if refined): the threshold and model questions above are
+  answered in a spec, and headless tests cover a small correction flown on
+  retro engines alone and a large stop still flipping to the main engines.
+platform: macos
+status: idea
+phase: Phase2
+priority: low
+parent: null
+blocked_by: []
+designs: []
