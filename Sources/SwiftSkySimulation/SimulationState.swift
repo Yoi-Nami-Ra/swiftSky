@@ -61,6 +61,11 @@ public struct SimulationState: Sendable, Equatable {
         ships.unshare()
     }
 
+    /// What the player's engines did on the last tick (031 FR-001, SKY-41), recorded
+    /// by `Simulation.advance` for the renderer's flames. `.zero` at launch and after
+    /// any no-order, docked or jump-transition tick; a zero-tick advance leaves it.
+    public internal(set) var lastEngineActivity: EngineActivity
+
     /// The ship's pilot: the current move order, if any, and its phase (006 FR-003). No order at launch.
     public var autopilot: Autopilot
 
@@ -156,6 +161,7 @@ public struct SimulationState: Sendable, Equatable {
         self.playerShipID = ShipID(rawValue: 1)
         self.nextShipID = ShipID(rawValue: 2)
         self.playerShipSlot = 0
+        self.lastEngineActivity = .zero
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
@@ -223,6 +229,7 @@ public struct SimulationState: Sendable, Equatable {
         guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
         autopilot.clearOrder()
         plannedPath = .empty
+        lastEngineActivity = .zero
         playerShipID = id
         playerShipSlot = slot
         return true
