@@ -42,6 +42,14 @@ public final class Renderer {
     /// The jump transition's fade pipeline, built once (029 FR-006).
     private let jumpFade: JumpFade
 
+    /// The engine flames' pipeline, built once (031 FR-005, SKY-41).
+    private let engineFlames: EngineFlames
+
+    /// Whether Reduce Motion is on (031 FR-006): flames hold steady instead of
+    /// flickering. Set by the platform layer through a surface event, from the
+    /// setting read on the main thread; the renderer never reads it itself.
+    public var reduceMotion = false
+
     /// The GPU side of text, or `nil` if it could not be set up. Text is not essential: a failure is
     /// logged and the renderer carries on without it — it never becomes a `RendererError` (FR-018).
     private let text: TextRenderer?
@@ -162,6 +170,7 @@ public final class Renderer {
         )
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
+        self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -280,7 +289,10 @@ public final class Renderer {
 
         // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
         // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
-        encodeShip(at: shipPose, camera: camera, surface: surface, encoder: encoder)
+        encodeShip(
+            at: shipPose, state: state, camera: camera, surface: surface,
+            timestamp: timestamp, encoder: encoder
+        )
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -347,13 +359,27 @@ public final class Renderer {
     /// bytes through `setVertexBytes`, which copies them into the command stream.
     private func encodeShip(
         at pose: ShipPose,
+        state: SimulationState,
         camera: Camera?,
         surface: RenderSurface,
+        timestamp: Double,
         encoder: any MTLRenderCommandEncoder
     ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsShip else { return }
         #endif
+        // The engine flames first, from the same blended pose and the last tick's
+        // recorded activity, so the sprite covers the nozzle roots (031 FR-004).
+        // `--no-ship` above hides flames with the ship.
+        if let flames = EngineFlamePlacement(
+            position: pose.position, heading: pose.heading, camera: camera, surface: surface,
+            activity: state.lastEngineActivity,
+            maxAngularAcceleration: state.playerShip.limits.maxAngularAcceleration
+        ) {
+            engineFlames.encode(
+                flames, surface: surface, time: timestamp, flicker: !reduceMotion, encoder: encoder
+            )
+        }
         guard let placement = ShipSpritePlacement(
             position: pose.position, heading: pose.heading, camera: camera, surface: surface
         )

@@ -24,8 +24,14 @@ extension Ship {
     /// heading the ship ends that tick with (004 clarifications).
     ///
     /// Pure and allocation-free: stored `Double`s only, no clock, no shared state (004 FR-012, FR-013).
-    public mutating func step(_ input: ControlInput) {
+    ///
+    /// - Returns: what the engines did this tick (031 FR-001): the input's thrust and
+    ///   the angular acceleration actually applied — the turn rate's real change over
+    ///   the tick, zero once the rate sits on its target.
+    @discardableResult
+    public mutating func step(_ input: ControlInput) -> EngineActivity {
         let dt = FixedTimestep.tickDuration
+        let previousAngularVelocity = angularVelocity
 
         // Steps 1–3. Snapping to the target when it is within one step's reach is what makes the rate
         // arrive exactly — at the maximum, at a lowered target, at zero — with no overshoot and no
@@ -56,5 +62,10 @@ extension Ship {
 
         // Step 6. The new velocity drives the position: semi-implicit Euler (004 FR-009).
         position += velocity * dt
+
+        return EngineActivity(
+            thrust: input.thrust,
+            angularAcceleration: (angularVelocity - previousAngularVelocity) / dt
+        )
     }
 }

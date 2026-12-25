@@ -80,6 +80,9 @@ its trade intents back through the same event queue) and `specs/030-ship-data-lo
 never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState` — no
 `Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
 `nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
+`specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
+rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
+ship from its blended pose, steady under Reduce Motion; no art) and
 `specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
@@ -120,6 +123,14 @@ Platform UX** (Dynamic Type/VoiceOver/HIG, reduced-motion), and **Simplicity & Y
 
 Before writing any feature code, expect to go through the SDD cycle below. The first real work is
 likely to fill in the constitution and create the first spec.
+
+## Language (IMPORTANT)
+
+Everything written for this project is in **English**, whatever language the conversation is in:
+documents, specs and tickets, code comments and log messages, branch names, commit messages, and pull
+request titles, descriptions, reviews and comments. Translate anything found in another language.
+Exceptions: translations in localization files (such as `Localizable.xcstrings`), proper names, and
+test data that needs non-English text.
 
 ## The Spec-Driven Development workflow
 
@@ -285,6 +296,13 @@ artifacts, keep them consistent with these templates.
   `Sources/SwiftSkyRendering/Resources/ship.png`, a byte-identical copy of `design/sprites/ship.png`,
   which is the source of truth: `verify.sh` fails if they differ, so copy the design file over it.
   A missing or unusable image is `RendererError.shipImageUnavailable` (`ship_image_unavailable`).
+- `Sources/SwiftSkyRendering/EngineFlamePlacement.swift` and `EngineFlames.swift` (031,
+  SKY-41) — the engine flames: pure placement (nozzle fractions of `GameSpace.shipLength`,
+  pair by angular-acceleration sign, whole-pixel centre shared with the sprite) and one
+  additive instanced pipeline of at most three procedural plumes, drawn just before the
+  sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
+  shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
+  platform layer sets through `SurfaceEvent.reduceMotionChanged`.
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
   `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
