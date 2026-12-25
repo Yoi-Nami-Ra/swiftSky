@@ -1,7 +1,7 @@
 import Metal
 
 /// The engine flames' pipeline, built once (031 FR-005, SKY-41): one instanced
-/// draw of at most three procedural plumes, additive over the background, drawn
+/// draw of at most three procedural plumes, over the background and bodies, drawn
 /// immediately before the ship sprite so the hull covers the nozzle roots.
 ///
 /// Per frame the input is an `EngineFlamePlacement` plus 16 bytes of uniforms,
@@ -28,15 +28,15 @@ struct EngineFlames {
         descriptor.fragmentFunction = fragmentFunction
         let attachment = descriptor.colorAttachments[0]!
         attachment.pixelFormat = pixelFormat
-        // Additive glow: the plume adds light over background and bodies alike,
-        // and its own core/edge falloff brightens where they overlap (research R5).
+        // Premultiplied "over", not additive: added light cannot show over the
+        // nearly white star, so the plume also covers what is behind (research R5).
         attachment.isBlendingEnabled = true
         attachment.rgbBlendOperation = .add
         attachment.alphaBlendOperation = .add
         attachment.sourceRGBBlendFactor = .one
-        attachment.destinationRGBBlendFactor = .one
+        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
         attachment.sourceAlphaBlendFactor = .one
-        attachment.destinationAlphaBlendFactor = .one
+        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         do {
             pipelineState = try device.makeRenderPipelineState(descriptor: descriptor)
         } catch {

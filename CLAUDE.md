@@ -292,7 +292,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkyRendering/EngineFlamePlacement.swift` and `EngineFlames.swift` (031,
   SKY-41) — the engine flames: pure placement (nozzle fractions of `GameSpace.shipLength`,
   pair by angular-acceleration sign, whole-pixel centre shared with the sprite) and one
-  additive instanced pipeline of at most three procedural plumes, drawn just before the
+  instanced pipeline of at most three procedural plumes, blended "over" with extra coverage at
+  the edge so they show in front of the star (research R5), drawn just before the
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
