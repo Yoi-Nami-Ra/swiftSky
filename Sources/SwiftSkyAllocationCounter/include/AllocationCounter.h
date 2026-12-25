@@ -11,6 +11,7 @@
 #ifndef SWIFTSKY_ALLOCATION_COUNTER_H
 #define SWIFTSKY_ALLOCATION_COUNTER_H
 
+#include <ptrcheck.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -26,7 +27,7 @@ typedef struct {
 /// Captures the graphics image ranges, then installs the hook (chaining any existing logger).
 /// `imageSubstrings` names the graphics images by path substring; NULL selects the built-in list
 /// (research R4). Returns false if already installed or no image could be read. Not per frame.
-bool sky_alloc_counter_install(const char *const *imageSubstrings, size_t count);
+bool sky_alloc_counter_install(const char *const *__counted_by(count) imageSubstrings, size_t count);
 
 /// Restores the previous logger if ours is still installed. Not per frame.
 void sky_alloc_counter_uninstall(void);
