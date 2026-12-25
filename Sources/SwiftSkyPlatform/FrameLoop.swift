@@ -489,6 +489,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         guard let writer, let pending = saveTriggers.takePending() else { return }
         if let checkpoint = pending.checkpoint { writer.write(checkpoint, to: .checkpoint) }
         if let resume = pending.resume { writer.write(resume, to: .resume) }
+        // The writer now shares the ships: copy them here, not inside the next frame (SKY-127).
+        state.unshareShips()
     }
 
     /// Applies one event while docked, noting an undock with the state before it (032 FR-011).
@@ -862,19 +864,20 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         }
         #endif
 
-        // 4. Advance on the fixed timestep. `ticks` may be 0 — the frame still draws (FR-021).
+        // 4. Advance on the fixed timestep. `ticks` may be 0 — the frame still draws (FR-021). In place:
+        // advancing a copy would allocate a ship table every frame (SKY-127).
         // Paused, the accumulator is not fed (033 FR-003, research R2): its unconsumed time, and so the
         // drawn pose, holds, and the clock above moves on, so nothing is caught up on resume.
         let ticks = state.paused ? 0 : accumulator.consume(elapsed: elapsed)
         #if SWIFTSKY_INSTRUMENTATION
         // `--debug-ship-spin` uses the explicit-input entry point, which leaves any order alone (006).
         if debugShipSpin {
-            state = Simulation.advance(state, ticks: ticks, input: Self.spinInput, previousPose: &previousPose)
+            Simulation.advance(&state, ticks: ticks, input: Self.spinInput, previousPose: &previousPose)
         } else {
-            state = Simulation.advance(state, ticks: ticks, previousPose: &previousPose)
+            Simulation.advance(&state, ticks: ticks, previousPose: &previousPose)
         }
         #else
-        state = Simulation.advance(state, ticks: ticks, previousPose: &previousPose)
+        Simulation.advance(&state, ticks: ticks, previousPose: &previousPose)
         #endif
         // Docking happens inside the advance (032 FR-010). No allocation.
         noteAdvance()

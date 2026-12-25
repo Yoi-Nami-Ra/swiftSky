@@ -49,34 +49,44 @@ public enum Simulation {
         ticks: Int,
         previousPose: inout ShipPose
     ) -> SimulationState {
-        // Paused: no tick runs and the tick count holds (033 FR-002).
-        guard ticks > 0, !state.paused else { return state }
         var next = state
+        advance(&next, ticks: ticks, previousPose: &previousPose)
+        return next
+    }
+
+    /// `advance(_:ticks:previousPose:)` in place, for the frame loop: a state nothing else holds is
+    /// advanced without copying its ship table, so without allocating (SKY-127).
+    public static func advance(
+        _ state: inout SimulationState,
+        ticks: Int,
+        previousPose: inout ShipPose
+    ) {
+        // Paused: no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.paused else { return }
         var docked = false
         for index in 0..<ticks {
-            if index == ticks - 1 { previousPose = ShipPose(next.playerShip) }
+            if index == ticks - 1 { previousPose = ShipPose(state.playerShip) }
             if !docked,
-               let target = next.autopilot.order?.dockTarget,
-               Docking.isDocked(ship: next.playerShip, target: target) {
+               let target = state.autopilot.order?.dockTarget,
+               Docking.isDocked(ship: state.playerShip, target: target) {
                 // The docking transition (026 FR-007, contracts/docking.md C7) — the state
                 // method, where the state it changes lives. `docked` stops the loop: the
                 // remaining ticks are no-ops, the tick count still advances below.
-                next.dock(at: target)
+                state.dock(at: target)
                 docked = true
-            } else if !docked, next.jump != nil {
+            } else if !docked, state.jump != nil {
                 // A jump flies instead of the autopilot (029 FR-003, FR-004): align,
                 // transition, arrive — the docking check above cannot fire, since a
                 // jump order cleared the move order it reads.
-                next.advanceJump()
+                state.advanceJump()
             } else if !docked {
-                tick(&next.ships[next.playerShipSlot], &next.autopilot)
+                tick(&state.ships[state.playerShipSlot], &state.autopilot)
             }
-            if next.jumpFadeTicksRemaining > 0 { next.jumpFadeTicksRemaining -= 1 }
+            if state.jumpFadeTicksRemaining > 0 { state.jumpFadeTicksRemaining -= 1 }
             // Shields recharge every tick, docked or not: nothing pauses (SKY-59, SKY-95).
-            next.ships[next.playerShipSlot].health.tick()
+            state.ships[state.playerShipSlot].health.tick()
         }
-        next.tickCount += UInt64(ticks)
-        return next
+        state.tickCount += UInt64(ticks)
     }
 
     /// One tick flown by the autopilot: the input it chooses for `ship`, then the ship stepped with it.
@@ -124,26 +134,36 @@ public enum Simulation {
         input: ControlInput,
         previousPose: inout ShipPose
     ) -> SimulationState {
-        // Paused: no tick runs and the tick count holds (033 FR-002).
-        guard ticks > 0, !state.paused else { return state }
         var next = state
-        if next.docked == nil {
+        advance(&next, ticks: ticks, input: input, previousPose: &previousPose)
+        return next
+    }
+
+    /// `advance(_:ticks:input:previousPose:)` in place (SKY-127).
+    public static func advance(
+        _ state: inout SimulationState,
+        ticks: Int,
+        input: ControlInput,
+        previousPose: inout ShipPose
+    ) {
+        // Paused: no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.paused else { return }
+        if state.docked == nil {
             for _ in 1..<ticks {
-                next.ships[next.playerShipSlot].step(input)
+                state.ships[state.playerShipSlot].step(input)
             }
-            previousPose = ShipPose(next.playerShip)
-            next.ships[next.playerShipSlot].step(input)
+            previousPose = ShipPose(state.playerShip)
+            state.ships[state.playerShipSlot].step(input)
         } else {
             // The frozen ship (C10): no tick is stepped, so the docked ship keeps its exact bits;
             // the tick count still advances below. `previousPose` is the pose it holds — the ship
             // does not move between ticks while docked.
-            previousPose = ShipPose(next.playerShip)
+            previousPose = ShipPose(state.playerShip)
         }
         // Shields recharge whether or not the ship moved (SKY-59, SKY-95).
         for _ in 0..<ticks {
-            next.ships[next.playerShipSlot].health.tick()
+            state.ships[state.playerShipSlot].health.tick()
         }
-        next.tickCount += UInt64(ticks)
-        return next
+        state.tickCount += UInt64(ticks)
     }
 }

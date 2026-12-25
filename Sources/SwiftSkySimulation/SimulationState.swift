@@ -21,8 +21,8 @@
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
-/// path's inline points and the 8-slot ship table it is about 7 KB, still with nothing on the
-/// heap (010 research R2, 030 research R2).
+/// path's inline points it is about 4.4 KB. The ships are one shared buffer, copied when a copy is
+/// mutated (010 research R2, 030 research R2).
 public struct SimulationState: Sendable, Equatable {
     /// Total fixed-timestep ticks advanced since launch. Monotonically non-decreasing (SC-020).
     public var tickCount: UInt64
@@ -53,6 +53,12 @@ public struct SimulationState: Sendable, Equatable {
     public var playerShip: Ship {
         get { ships[playerShipSlot] }
         set { ships[playerShipSlot] = newValue }
+    }
+
+    /// Gives this state its own ship storage if another copy shares it, which allocates. Whoever keeps
+    /// a copy of a running state calls this outside the frame, so the next tick need not (SKY-127).
+    public mutating func unshareShips() {
+        ships.unshare()
     }
 
     /// The ship's pilot: the current move order, if any, and its phase (006 FR-003). No order at launch.
