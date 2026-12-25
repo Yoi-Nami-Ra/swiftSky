@@ -120,6 +120,14 @@ Platform UX** (Dynamic Type/VoiceOver/HIG, reduced-motion), and **Simplicity & Y
 Before writing any feature code, expect to go through the SDD cycle below. The first real work is
 likely to fill in the constitution and create the first spec.
 
+## Language (IMPORTANT)
+
+Everything written for this project is in **English**, whatever language the conversation is in:
+documents, specs and tickets, code comments and log messages, branch names, commit messages, and pull
+request titles, descriptions, reviews and comments. Translate anything found in another language.
+Exceptions: translations in localization files (such as `Localizable.xcstrings`), proper names, and
+test data that needs non-English text.
+
 ## The Spec-Driven Development workflow
 
 Work flows through ordered phases, each invoked as a skill (slash command). Run them in order;
