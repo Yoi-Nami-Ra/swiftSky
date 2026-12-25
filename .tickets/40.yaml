@@ -1,56 +1,51 @@
 id: 40
-title: "Add a central planet with an off-screen arrow"
+title: "Add an off-screen arrow to the central star"
 type: feature
 description: |
-  Put a planet at the world origin as a fixed landmark the ship flies
-  around. When the camera has followed the ship far enough that the planet
-  is off screen, an arrow at the screen edge points back to it, so the
-  player never loses their bearings.
+  When the camera has followed the ship far enough that the current
+  system's star is off screen, an arrow at the screen edge points back to
+  it, so the player never loses their bearings.
 
-  Already in place: the ship sprite pipeline (SKY-27: image copied
-  byte-identically from design/, verify.sh checks it, decoded once into a
-  mipmapped texture, placed by pure maths in ShipSpritePlacement) and the
-  camera's world → view conversion (SKY-23). This ticket waits on SKY-42
-  (the camera follows the ship; with today's fixed camera the planet is
-  always on screen) and SKY-43 (the planet art).
+  This ticket originally put a landmark planet at the world origin.
+  024 (FR-015) superseded that before it was built: no standalone landmark
+  planet exists, and the bundled system's star, fixed at the origin in the
+  launch system, is the landmark. The remaining scope is the arrow, aimed
+  at the current system's star using its size, so it follows jumps to
+  other systems. The star is already drawn above the background and below
+  the ship through the body-sprite pipeline (024), from the byte-identical
+  copy of design/sprites/star.png that verify.sh checks, decoded once at
+  startup, a missing image a renderer-init failure. It has no collision
+  and no gravity, and the autopilot and path prediction ignore it; the
+  ship flies over it (024 FR-014).
 
   Scope:
-  1. The planet is a landmark only: a world position (the origin) and a
-     size in the logic layer, with no effect on the ship. It has no
-     collision and no gravity, and the autopilot and path prediction ignore
-     it; the ship flies over it.
-  2. Draw it from design/sprites/planet.png (SKY-43), 200 world units
-     across, following SKY-27's pattern: byte-identical copy in the
-     rendering layer, checked by verify.sh, decoded once at startup, a
-     missing image is a renderer-init failure. Drawn above the background
-     (SKY-35) and below the ship.
-  3. The arrow: a Metal-drawn arrow shown only while the planet's disc is
+  1. The arrow: a Metal-drawn arrow shown only while the star's disc is
      entirely off screen. It sits on the screen edge, inset so it is fully
      visible and clear of the safe area, on the line from the screen centre
-     to the planet, and points along that line. It is placed by pure maths
-     (camera, planet position, surface), like ShipSpritePlacement.
-  4. No distance label.
+     to the star, and points along that line. It is placed by pure maths
+     (camera, star position and size, surface), like ShipSpritePlacement.
+  2. No distance label.
 
-  Out of scope: the follow camera (SKY-42), the art (SKY-43), collision or
-  gravity (their own tickets if wanted), and a distance readout.
+  Out of scope: the follow camera (SKY-42), the star art (SKY-87, shipped
+  in 024), a standalone landmark planet (superseded by 024 FR-015),
+  collision or gravity, and a distance readout.
 
   Done when:
-  - Tests for the arrow placement: no arrow while any part of the planet's
-    disc is on screen; with the planet off screen in each direction
+  - Tests for the arrow placement: no arrow while any part of the star's
+    disc is on screen; with the star off screen in each direction
     (left, right, above, below and the four corners) the arrow is on the
-    matching edge, fully inside the surface, pointing at the planet; on
-    wide, tall and square surfaces at 1×, 2× and 3×.
-  - On iOS and macOS, flying away from the origin makes the planet leave the
+    matching edge, fully inside the surface, on the line from the screen
+    centre to the star and pointing at it; on wide, tall and square
+    surfaces at 1×, 2× and 3×.
+  - On iOS and macOS, flying away from the origin makes the star leave the
     screen and the arrow appear on the right edge, and flying back makes the
-    arrow disappear as the planet returns.
+    arrow disappear as the star returns.
   - 011's check 25 still reports zero allocations per frame on both
     platforms, and frame times stay within budget.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: null
 blocked_by: [42, 43]
-designs:
-  - design/sprites/planet.png
 quest: main

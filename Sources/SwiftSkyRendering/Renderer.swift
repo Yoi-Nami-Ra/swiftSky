@@ -45,6 +45,9 @@ public final class Renderer {
     /// The engine flames' pipeline, built once (031 FR-005, SKY-41).
     private let engineFlames: EngineFlames
 
+    /// The off-screen arrow's pipeline, built once (034 FR-004, SKY-40).
+    private let offScreenArrow: OffScreenArrow
+
     /// Whether Reduce Motion is on (031 FR-006): flames hold steady instead of
     /// flickering. Set by the platform layer through a surface event, from the
     /// setting read on the main thread; the renderer never reads it itself.
@@ -108,7 +111,8 @@ public final class Renderer {
     /// Whether to draw the bodies (024 FR-016, contracts C30–C32). Set once, before the loop starts,
     /// by the platform layer: `false` for `--no-bodies`, so that with `--no-ship` and
     /// `--no-debug-overlay` the surface is the uniformly black one 001's and 002's visible-output
-    /// checks expect. Instrumented builds only — in plain Release neither this flag nor the
+    /// checks expect. The off-screen arrow hides with the bodies (034): it points at the star.
+    /// Instrumented builds only — in plain Release neither this flag nor the
     /// argument exists, and bodies are always drawn (contract C32).
     public var drawsBodies = true
 
@@ -171,6 +175,7 @@ public final class Renderer {
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
         self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
+        self.offScreenArrow = try OffScreenArrow(device: device, library: library, pixelFormat: pixelFormat)
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -294,6 +299,12 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
+        // The off-screen arrow over the world, under the text (034 FR-001): shown
+        // only while the current system's star — the landmark at the origin
+        // (024 FR-015) — has its disc entirely off screen, pointing back to it
+        // from the screen edge. No distance label.
+        encodeOffScreenArrow(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
+
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
         // alone), then the black fade over the world, under the text. Both read
@@ -350,6 +361,36 @@ public final class Renderer {
         guard drawsBodies else { return }
         #endif
         bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
+    }
+
+    /// Draws the off-screen arrow to the current system's star (034 FR-001),
+    /// or nothing while any part of the star's disc is on screen, when there
+    /// is no camera or no star in the frame's bodies, or, in instrumented
+    /// builds, under `--no-bodies` with the star it points to. The star is
+    /// the frame's one `.star` body (024: exactly one per system), so the
+    /// arrow follows jumps to other systems and uses that star's own size.
+    /// Allocation-free: the placement is a stack value.
+    private func encodeOffScreenArrow(
+        bodies: DrawnBodies,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsBodies else { return }
+        #endif
+        var index = 0
+        while index < bodies.count {
+            let body = bodies.storage[index]
+            index += 1
+            guard body.kind == .star else { continue }
+            guard let placement = OffScreenArrowPlacement(
+                targetPosition: body.position, size: body.size,
+                camera: camera, surface: surface
+            ) else { return }
+            offScreenArrow.encode(placement, encoder: encoder)
+            return
+        }
     }
 
     /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera

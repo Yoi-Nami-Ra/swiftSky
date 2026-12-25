@@ -482,3 +482,42 @@ fragment float4 swiftsky_flame_fragment(
                               heat);
     return float4(colour * strength, strength);
 }
+
+// MARK: - Off-screen arrow (034-central-planet-arrow)
+//
+// One triangle, shown only while the central planet's disc is entirely off
+// screen (034 FR-003): the tip on the line from the surface centre to the
+// planet, pointing along it. Vertices arrive in surface pixels from
+// `OffScreenArrowPlacement`, +y down; the fragment is the flat premultiplied
+// colour from the uniforms, blended "over".
+
+namespace swiftsky {
+
+/// Mirrors `OffScreenArrowUniforms` on the Swift side — 32 bytes.
+struct ArrowUniforms {
+    float2 surfacePixels;
+    float2 unused;
+    float4 colour;  // premultiplied
+};
+
+}  // namespace swiftsky
+
+vertex swiftsky::RasterizerData swiftsky_arrow_vertex(
+    uint vertexID [[vertex_id]],
+    constant float2 *vertices [[buffer(0)]],
+    constant swiftsky::ArrowUniforms &uniforms [[buffer(1)]])
+{
+    const float2 pixel = vertices[vertexID];
+    swiftsky::RasterizerData out;
+    out.position = float4(pixel.x / uniforms.surfacePixels.x * 2.0 - 1.0,
+                          1.0 - pixel.y / uniforms.surfacePixels.y * 2.0,
+                          0.0, 1.0);
+    return out;
+}
+
+fragment float4 swiftsky_arrow_fragment(
+    swiftsky::RasterizerData in [[stage_in]],
+    constant swiftsky::ArrowUniforms &uniforms [[buffer(0)]])
+{
+    return uniforms.colour;
+}
