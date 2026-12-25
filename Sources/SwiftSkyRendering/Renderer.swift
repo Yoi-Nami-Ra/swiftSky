@@ -111,7 +111,8 @@ public final class Renderer {
     /// Whether to draw the bodies (024 FR-016, contracts C30–C32). Set once, before the loop starts,
     /// by the platform layer: `false` for `--no-bodies`, so that with `--no-ship` and
     /// `--no-debug-overlay` the surface is the uniformly black one 001's and 002's visible-output
-    /// checks expect. Instrumented builds only — in plain Release neither this flag nor the
+    /// checks expect. The off-screen arrow hides with the bodies (034): it points at the star.
+    /// Instrumented builds only — in plain Release neither this flag nor the
     /// argument exists, and bodies are always drawn (contract C32).
     public var drawsBodies = true
 
@@ -285,11 +286,6 @@ public final class Renderer {
         // one, in every build (contract C25). A `nil` camera draws none (contract C21).
         encodeBodies(bodies, camera: camera, surface: surface, encoder: encoder)
 
-        // The central planet over the background and the bodies, under the order
-        // overlay and the ship (034 FR-002): the landmark at the origin, drawn
-        // in every build; a `nil` camera draws none of it.
-        encodeCentralPlanet(camera: camera, surface: surface, encoder: encoder)
-
         // The order overlay over the background and under the ship, in every build (014 FR-003, FR-009),
         // drawn through the frame's one camera (023 FR-007).
         encodeOrderOverlay(
@@ -303,10 +299,11 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
-        // The off-screen arrow over the world, under the text (034 FR-003): shown
-        // only while the central planet's disc is entirely off screen, pointing
-        // back to it from the screen edge. No distance label.
-        encodeOffScreenArrow(camera: camera, surface: surface, encoder: encoder)
+        // The off-screen arrow over the world, under the text (034 FR-001): shown
+        // only while the current system's star — the landmark at the origin
+        // (024 FR-015) — has its disc entirely off screen, pointing back to it
+        // from the screen edge. No distance label.
+        encodeOffScreenArrow(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -366,30 +363,15 @@ public final class Renderer {
         bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
     }
 
-    /// Draws the central planet at the origin (034 FR-002), or nothing when
-    /// there is no camera or, in instrumented builds, when `--no-bodies` hid
-    /// the bodies — the landmark is a body for the checks that expect a
-    /// uniformly black surface. Allocation-free: one stack placement and the
-    /// encoder calls, through the planet texture built once at setup.
-    private func encodeCentralPlanet(
-        camera: Camera?,
-        surface: RenderSurface,
-        encoder: any MTLRenderCommandEncoder
-    ) {
-        #if SWIFTSKY_INSTRUMENTATION
-        guard drawsBodies else { return }
-        #endif
-        bodyTextures.encodePlanet(
-            at: CentralPlanet.position, size: CentralPlanet.size,
-            camera: camera, surface: surface, encoder: encoder
-        )
-    }
-
-    /// Draws the off-screen arrow to the central planet (034 FR-003), or
-    /// nothing while any part of the planet's disc is on screen, when there is
-    /// no camera, or, in instrumented builds, under `--no-bodies` with the
-    /// planet it points to. Allocation-free: the placement is a stack value.
+    /// Draws the off-screen arrow to the current system's star (034 FR-001),
+    /// or nothing while any part of the star's disc is on screen, when there
+    /// is no camera or no star in the frame's bodies, or, in instrumented
+    /// builds, under `--no-bodies` with the star it points to. The star is
+    /// the frame's one `.star` body (024: exactly one per system), so the
+    /// arrow follows jumps to other systems and uses that star's own size.
+    /// Allocation-free: the placement is a stack value.
     private func encodeOffScreenArrow(
+        bodies: DrawnBodies,
         camera: Camera?,
         surface: RenderSurface,
         encoder: any MTLRenderCommandEncoder
@@ -397,11 +379,18 @@ public final class Renderer {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsBodies else { return }
         #endif
-        guard let placement = OffScreenArrowPlacement(
-            planetPosition: CentralPlanet.position, size: CentralPlanet.size,
-            camera: camera, surface: surface
-        ) else { return }
-        offScreenArrow.encode(placement, encoder: encoder)
+        var index = 0
+        while index < bodies.count {
+            let body = bodies.storage[index]
+            index += 1
+            guard body.kind == .star else { continue }
+            guard let placement = OffScreenArrowPlacement(
+                targetPosition: body.position, size: body.size,
+                camera: camera, surface: surface
+            ) else { return }
+            offScreenArrow.encode(placement, encoder: encoder)
+            return
+        }
     }
 
     /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera

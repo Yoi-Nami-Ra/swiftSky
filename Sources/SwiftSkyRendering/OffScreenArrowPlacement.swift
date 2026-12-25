@@ -1,25 +1,25 @@
 import SwiftSkySimulation
 
-/// Where the off-screen arrow to the central planet sits on one surface, or
-/// `nil` while any part of the planet's disc is on screen (034 FR-003, SKY-40).
+/// Where the off-screen arrow to the central target sits on one surface, or
+/// `nil` while any part of the target's disc is on screen (034 FR-003, SKY-40).
 ///
-/// Pure maths in the `ShipSpritePlacement` shape: the camera maps the planet's
+/// Pure maths in the `ShipSpritePlacement` shape: the camera maps the target's
 /// world position to view points (005 FR-004, 023 FR-002), and everything after
 /// that is geometry on the surface. A plain value of doubles; building one
 /// allocates nothing, so the draw path stays at zero allocations (011 check 25).
 ///
 /// The steps, in order:
 ///
-/// 1. The planet's disc — centre at its view position, radius half its size in
+/// 1. The target's disc — centre at its view position, radius half its size in
 ///    points (one world unit is one point, 005 FR-001) — is tested against the
 ///    surface rectangle. If the disc touches or crosses the rectangle, there is
-///    no arrow: the player can see the planet itself.
+///    no arrow: the player can see the target itself.
 /// 2. Otherwise the arrow's centre is where the ray from the surface centre to
-///    the planet crosses the inset rectangle: the surface shrunk by the safe
+///    the target crosses the inset rectangle: the surface shrunk by the safe
 ///    area, then by the arrow's reach plus a margin. The whole arrow therefore
-///    sits inside the safe area, on the line from the centre to the planet.
+///    sits inside the safe area, on the line from the centre to the target.
 /// 3. The arrow is a triangle: its tip half a length from the centre along
-///    that line, pointing at the planet, and its base corners half a width
+///    that line, pointing at the target, and its base corners half a width
 ///    either side of the tail. Vertices are in surface pixels, +y down, like
 ///    every other placement; the centre is not snapped to a whole pixel, so
 ///    the arrow glides along the edge as the ship moves instead of stepping.
@@ -36,12 +36,12 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
     /// The arrow's centre, in surface pixels from the top-left corner, +y down.
     let centrePixels: Vector2
 
-    /// The unit direction from the surface centre toward the planet, in view
+    /// The unit direction from the surface centre toward the target, in view
     /// coordinates (+y down): the way the arrow points.
     let direction: Vector2
 
     /// The triangle's vertices in surface pixels, +y down: the tip, then the
-    /// two base corners. The tip is the vertex nearest the planet.
+    /// two base corners. The tip is the vertex nearest the target.
     let tipPixels: Vector2
     let baseLeftPixels: Vector2
     let baseRightPixels: Vector2
@@ -50,11 +50,11 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
     let surfaceWidthPixels: Double
     let surfaceHeightPixels: Double
 
-    /// The placement for a planet of `size` world units at `position` on
+    /// The placement for a target of `size` world units at `position` on
     /// `surface`, through the frame's `camera`, or `nil` when there is no
-    /// camera, the inputs are unusable, or any part of the planet's disc is
+    /// camera, the inputs are unusable, or any part of the target's disc is
     /// on screen (034 FR-003).
-    init?(planetPosition position: Vector2, size: Double, camera: Camera?, surface: RenderSurface) {
+    init?(targetPosition position: Vector2, size: Double, camera: Camera?, surface: RenderSurface) {
         guard let camera, surface.isRenderable else { return nil }
         let scale = surface.backingScale
         guard scale.isFinite, scale > 0, size.isFinite, size > 0,
@@ -77,8 +77,8 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
         let discDY = view.y - closestY
         guard discDX * discDX + discDY * discDY > radius * radius else { return nil }
 
-        // The direction from the surface centre to the planet. It cannot be
-        // zero here — a planet centred on the surface has its disc on screen —
+        // The direction from the surface centre to the target. It cannot be
+        // zero here — a target centred on the surface has its disc on screen —
         // but the guard keeps the maths total.
         let centre = Vector2(x: width / 2, y: height / 2)
         let delta = Vector2(x: view.x - centre.x, y: view.y - centre.y)
@@ -92,7 +92,13 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
         // surface too small for the insets collapses an axis to its midpoint
         // rather than inverting the rectangle.
         let insets = surface.safeAreaInsets
-        let reach = Self.lengthPoints / 2 + Self.edgeInsetPoints
+        // The farthest vertex from the centre is a base corner, half a length
+        // back and half a width across; the reach is that distance plus the
+        // margin, so the margin is real clear space on every side.
+        let halfLength = Self.lengthPoints / 2
+        let halfWidth = Self.widthPoints / 2
+        let vertexReach = (halfLength * halfLength + halfWidth * halfWidth).squareRoot()
+        let reach = vertexReach + Self.edgeInsetPoints
         var lowX = Self.usable(insets.left) + reach
         var highX = width - Self.usable(insets.right) - reach
         var lowY = Self.usable(insets.top) + reach
@@ -100,7 +106,7 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
         if lowX > highX { let mid = (lowX + highX) / 2; lowX = mid; highX = mid }
         if lowY > highY { let mid = (lowY + highY) / 2; lowY = mid; highY = mid }
 
-        // Where the centre→planet ray leaves the inset rectangle: the smaller
+        // Where the centre→target ray leaves the inset rectangle: the smaller
         // of the two axis crossings, never behind the centre.
         var travel = Double.infinity
         if direction.x > 0 {
@@ -120,8 +126,6 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
             x: centre.x + direction.x * travel,
             y: centre.y + direction.y * travel
         )
-        let halfLength = Self.lengthPoints / 2
-        let halfWidth = Self.widthPoints / 2
         let across = Vector2(x: -direction.y, y: direction.x)
         let tail = Vector2(
             x: arrowCentre.x - direction.x * halfLength,

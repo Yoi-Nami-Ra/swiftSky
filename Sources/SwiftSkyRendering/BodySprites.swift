@@ -138,38 +138,6 @@ struct BodySprites {
         }
     }
 
-    /// Draws the central planet (034 FR-002, SKY-40): the planet texture as an
-    /// axis-aligned square of `size` world units at `position`, through the
-    /// bodies' placement — above the background, below the ship. The texture
-    /// was decoded once in `init` from the byte-identical copy of
-    /// `design/sprites/planet.png` that `verify.sh` checks (024 FR-011), and a
-    /// missing image already failed renderer initialisation there. A `nil`
-    /// camera draws nothing.
-    func encodePlanet(
-        at position: Vector2,
-        size: Double,
-        camera: Camera?,
-        surface: RenderSurface,
-        encoder: any MTLRenderCommandEncoder
-    ) {
-        guard let placement = BodySpritePlacement(
-            position: position, size: size, camera: camera, surface: surface
-        ) else { return }
-        let (a, b, c, d) = placement.clipCorners
-        var corners = (
-            SIMD2<Float>(Float(a.x), Float(a.y)),
-            SIMD2<Float>(Float(b.x), Float(b.y)),
-            SIMD2<Float>(Float(c.x), Float(c.y)),
-            SIMD2<Float>(Float(d.x), Float(d.y))
-        )
-        encoder.setRenderPipelineState(pipelineState)
-        withUnsafeBytes(of: &corners) { bytes in
-            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
-        }
-        encoder.setFragmentTexture(planet, index: 0)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: Self.vertexCount)
-    }
-
     /// Draws the jump effect at the ship's drawn position, growing with the
     /// transition's progress (029 FR-006). Axis-aligned through the bodies'
     /// placement; a `nil` camera draws nothing.

@@ -1,3 +1,4 @@
+import Foundation
 import Metal
 
 /// The off-screen arrow's pipeline, built once and reused for the life of the
@@ -11,6 +12,17 @@ import Metal
 struct OffScreenArrow {
     /// One triangle: tip and the two base corners.
     static let vertexCount = 3
+
+    /// Warm amber, sRGB (1.0, 0.62, 0.15) at 95 % strength: linear and
+    /// premultiplied, as the shader writes into the sRGB surface (the
+    /// `OrderOverlayStyle.colour` precedent). Converted once.
+    static let colour: SIMD4<Float> = {
+        let strength = 0.95
+        func linear(_ encoded: Double) -> Float {
+            Float((encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)) * strength)
+        }
+        return SIMD4(linear(1.0), linear(0.62), linear(0.15), Float(strength))
+    }()
 
     let pipelineState: any MTLRenderPipelineState
 
@@ -54,7 +66,7 @@ struct OffScreenArrow {
             surfacePixels: SIMD2(
                 Float(placement.surfaceWidthPixels), Float(placement.surfaceHeightPixels)
             ),
-            colour: SIMD4(0.95, 0.59, 0.14, 0.95)
+            colour: Self.colour
         )
         encoder.setRenderPipelineState(pipelineState)
         withUnsafeBytes(of: &vertices) { bytes in

@@ -83,10 +83,10 @@ never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState`
 `specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
 rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
 ship from its blended pose, steady under Reduce Motion; no art) and
-`specs/034-central-planet-arrow` (SKY-40: a landmark planet at the origin, 200 world
-units, drawn through 024's planet texture above the background and below the ship,
-with a Metal arrow on the screen edge pointing back to it while its disc is entirely
-off screen; no collision, gravity or distance label).
+`specs/034-central-planet-arrow` (SKY-40: a Metal arrow on the screen edge pointing
+back to the current system's star while its disc is entirely off screen — 024
+FR-015 superseded the ticket's original landmark planet, so the star is the
+landmark; no distance label).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
 byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
@@ -300,13 +300,11 @@ artifacts, keep them consistent with these templates.
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
-- `Sources/SwiftSkySimulation/CentralPlanet.swift` (034, SKY-40) — the landmark
-  planet's position (the origin) and size (200) as logic-layer constants with no
-  simulation state, so autopilot, prediction, collision and gravity ignore it;
-  `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift` is the arrow's pure
-  placement (disc-vs-surface test, centre→planet ray onto the safe-area-inset
-  rectangle) and `OffScreenArrow.swift` its one-triangle pipeline. The planet
-  itself draws through `BodySprites.encodePlanet` and 024's planet texture.
+- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift` (034, SKY-40) — the
+  off-screen arrow's pure placement (the star's disc against the surface, then
+  the centre→star ray onto the safe-area-inset rectangle) and
+  `OffScreenArrow.swift` its one-triangle pipeline; `Renderer` aims it at the
+  frame's one `.star` body, so it follows jumps and uses that star's size.
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
   `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
@@ -463,7 +461,7 @@ artifacts, keep them consistent with these templates.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn,
   `--no-background` draws plain black instead of the space image (SKY-35) and
-  `--no-bodies` stops the star system's bodies (024); together with
+  `--no-bodies` stops the star system's bodies (024) and the off-screen arrow (034); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
   expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
