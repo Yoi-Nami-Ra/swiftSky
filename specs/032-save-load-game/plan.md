@@ -68,9 +68,12 @@ struct SaveStore {                      // SaveStore.swift
     func write(_ data: Data, to slot: Slot) throws                               // atomic
     func reset() throws
 }
-struct SaveTriggers {                   // SaveTriggers.swift, pure
+struct SaveTriggers {                   // SaveTriggers.swift, pure: which state goes to which slot
+    struct Pending { var checkpoint: SimulationState?; var resume: SimulationState? }
     init(docked: Bool)                  // from the loaded state, so a launch writes nothing
-    mutating func observe(docked: Bool) -> Transition?   // .docked, .undocked
+    mutating func eventApplied(before: SimulationState, after: SimulationState)  // undock: before → checkpoint, after → resume
+    mutating func advanced(to state: SimulationState)                            // dock: state → both slots
+    mutating func takePending() -> Pending?                                      // nil when nothing to write
 }
 final class SaveWriter: Sendable {      // SaveWriter.swift, serial DispatchQueue + DispatchGroup
     func write(_ state: SimulationState, to slot: SaveStore.Slot)   // async encode and write
@@ -88,7 +91,7 @@ final class SaveWriter: Sendable {      // SaveWriter.swift, serial DispatchQueu
 - `FrameLoop`: both inits take `initialState` and `writer: SaveWriter?`; `previousPose` comes from
   the initial state (FR-008), and `dockedLogged` starts `true` when it is docked.
   `applyPendingEvents` copies the state before an event only while docked and notes an undock.
-  Docking is observed after step 4's advance. Noted copies are optional stored values, handed to the
+  Docking is observed after step 4's advance. `SaveTriggers` keeps the noted copies inline (no heap), handed to the
   writer beside `publishScreenSnapshot()` and in the paused-link branch of `runLoopMain`.
 - `saveNow()` (main thread): puts a semaphore in a `Mutex`; the loop thread serves it on its next
   run-loop turn (≤0.1 s), frame or no frame: apply pending events, hand off dock saves, then the
