@@ -2,7 +2,7 @@ id: 128
 title: "Small braking (retro) engines for minor manoeuvres"
 type: feature
 description: |
-  Idea for the future (Jarosław, 2026-12-25): a ship may have smaller
+  Idea for the future (2026-12-25): a ship may have smaller
   braking engines for simple manoeuvres. For bigger braking it still uses
   the main engines.
 
@@ -31,7 +31,11 @@ description: |
     retro braking interact with damage or outfit slots (SKY-74)?
 
   Relation: out of scope for SKY-41 (main-engine and rotation-thruster
-  flames), which only needs to not paint itself into a corner. No
+  flames), which only needs to not paint itself into a corner.
+  Leftover-velocity drift during long station keeping is a different gap:
+  SKY-46 deliberately left it out of scope (the latch lets go and the order
+  is flown again), so cancelling leftover drift here means a short
+  correction, not fixing that station-keeping behaviour. No
   implementation commitment — this records the idea so the flip-and-burn
   assumption stays a choice, not an accident.
 
