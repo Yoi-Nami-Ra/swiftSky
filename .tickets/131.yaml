@@ -1,0 +1,25 @@
+id: 131
+title: "Market UI: commodity size and buy maximum"
+type: feature
+description: |
+  Follow-up from SKY-93. The delta against SKY-53: show what one item
+  costs in hold space and how many can actually be bought.
+
+  - Item size next to a commodity and the maximum purchase amount from
+    money and free space; a readable reason when blocked.
+  - The station stock limit is not in this ticket; it comes with
+    SKY-68 stock (prices in SKY-69), together with the out-of-stock
+    test.
+  - VoiceOver: capacity, free space and commodity size as separate,
+    understandable pieces of information.
+
+  Done when: the market screen shows size and buy maximum for size 1
+  and size > 1 commodities, with tests or previews for the blocked
+  reasons.
+platform: macos
+status: ready
+phase: Phase1
+priority: medium
+parent: 93
+blocked_by: [129, 130]
+designs: []

@@ -24,8 +24,51 @@ description: |
   Also compare hidden compartments, sealed cargo, passengers, charts as non-
   commodity items, cargo damage by hold fullness, and component-size weights
   for internal damage. The recommendation must support SKY-121 and SKY-85.
+
+  Findings (2026-12-25, full survey in specs/sky-93-cargo-spike.md,
+  approved in review on PR #50):
+
+  Surveyed models: Endless Sky (tons, cargo mass slows the ship, separate
+  bunks/fuel/outfit space, low cost), Starsector (abstract fleet cargo
+  units, separate fuel/crew, over-capacity logistics penalties, high
+  depth), Elite Dangerous (tons in cargo racks, mass affects performance
+  and jump range), EVE Online (volume in m3 per item plus specialised
+  holds, very high cost), X4: Foundations (volume plus container/solid/
+  liquid cargo types tied to production chains, high cost) and Star
+  Traders: Frontiers (abstract cargo units from ship components, separate
+  fuel and crew, permits and legality).
+
+  Recommendation, accepted in review: one pool of abstract cargo units
+  (CU) with an integer commodity size in the commodity data. Most
+  commodities size = 1, a few bulk ones size = 2-5 from the start. One
+  ship capacity in CU, unlimited stacks, atomic trade after checking
+  money and free space (station stock arrives with SKY-68/SKY-69). The
+  UI shows just "37 / 60 cargo"; CU stays in documentation, not "t".
+  No separate container/solid/liquid holds, no cargo mass and no
+  overloading penalties at this stage: cargo is massless for flight and
+  SKY-74 mass comes from hull and outfits. Passengers and ammunition
+  stay outside cargo. Fuel in the tank (SKY-116) is separate, fuel as a
+  commodity takes CU (SKY-67/SKY-68). Hard limit when adding; a hold
+  already over capacity after a data or outfit change keeps its cargo,
+  rejects adding and still allows selling. Capacity scale starts at the
+  current 20 CU, balance direction 20-500.
+
+  Design alignment: hidden compartments as a separate small CU pool with
+  a hidden flag, sealed cargo at fixed size and not sellable on the
+  market, charts as non-commodity items, cargo damage from used/capacity
+  in CU, component-size weights as separate component data. This
+  supports SKY-121 and SKY-85 without separate hold types; cargo types,
+  if any, stay a descriptive category only.
+
+  Follow-up tickets (the delta against SKY-52/SKY-53, which already
+  provide the per-ship hold, atomic trade and market counter):
+  SKY-129 commodity size in cargo units, SKY-130 cargo hold accounting
+  in CU (including tons-to-CU rename and the over-capacity rule),
+  SKY-131 market UI size and buy maximum, SKY-132 balance pass for
+  capacities and sizes, SKY-133 cargo missions use the same hold,
+  SKY-134 special cargo flags.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: high
 parent: null

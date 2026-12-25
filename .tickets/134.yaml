@@ -1,0 +1,19 @@
+id: 134
+title: "Special cargo flags: sealed, hidden, illegal"
+type: feature
+description: |
+  Optional follow-up from SKY-93 design alignment.
+
+  Sealed-cargo storage (inline sealed entries counted into `used`),
+  which the recommended hold does not cover yet. Flags such as illegal,
+  sealed, hidden, perishable, fragile and requires-permit, in line
+  with the spike's design alignment section. No separate holds apart
+  from the small hidden pool; risk, time and inspection rules are a
+  separate design decision (SKY-85).
+platform: macos
+status: idea
+phase: Phase2
+priority: low
+parent: 93
+blocked_by: [130]
+designs: []
