@@ -106,6 +106,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// which needs no clock, but cannot fire a cadence tick. Loop thread only.
     private var frameTimestamp: Double?
 
+    /// The pause flag last published to the model, and that publish's sequence (033 FR-004, research
+    /// R4). Its own sequence, not the channel's: the channel publishes only around docking. Loop
+    /// thread only.
+    private var publishedPaused = false
+    private var pauseSequence: UInt64 = 0
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -624,6 +630,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
                 _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
             }
+        case .pauseToggleRequested:
+            state.togglePause()
         case .willTerminate:
             // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
             break
@@ -718,6 +726,20 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Publishes the pause flag when it changed (033 FR-008), beside the screen snapshot and, like it,
+    /// outside the counted stretch: one `Bool` compare in steady state, the hop only on a change.
+    private func publishPaused() {
+        let paused = state.paused
+        guard paused != publishedPaused else { return }
+        publishedPaused = paused
+        pauseSequence += 1
+        let sequence = pauseSequence
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(paused: paused, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -773,6 +795,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // sides, a heap-free build-and-compare while it is open (C3, C5); the hop allocates, and it
         // sits here precisely so the counter never sees it (FR-006, SC-003).
         publishScreenSnapshot()
+        publishPaused()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
 
@@ -838,7 +861,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #endif
 
         // 4. Advance on the fixed timestep. `ticks` may be 0 — the frame still draws (FR-021).
-        let ticks = accumulator.consume(elapsed: elapsed)
+        // Paused, the accumulator is not fed (033 FR-003, research R2): its unconsumed time, and so the
+        // drawn pose, holds, and the clock above moves on, so nothing is caught up on resume.
+        let ticks = state.paused ? 0 : accumulator.consume(elapsed: elapsed)
         #if SWIFTSKY_INSTRUMENTATION
         // `--debug-ship-spin` uses the explicit-input entry point, which leaves any order alone (006).
         if debugShipSpin {

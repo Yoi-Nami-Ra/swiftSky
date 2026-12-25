@@ -32,5 +32,9 @@ struct UserFacingTextTests {
         #expect(UserFacingText.quit == "Quit")
         #expect(UserFacingText.surfaceAccessibilityLabel == "swiftSky game surface")
         #expect(UserFacingText.closeMenuItem == "Close")
+        #expect(UserFacingText.pausePaused == "Paused")
+        #expect(UserFacingText.pauseResumed == "Resumed")
+        #expect(UserFacingText.pauseActionPause == "Pause")
+        #expect(UserFacingText.pauseActionResume == "Resume")
     }
 }

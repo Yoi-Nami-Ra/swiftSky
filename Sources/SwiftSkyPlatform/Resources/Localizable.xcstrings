@@ -445,6 +445,54 @@
         }
       }
     },
+    "pause.action.pause" : {
+      "comment" : "Accessibility action of the game surface that pauses the game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "pause.action.resume" : {
+      "comment" : "Accessibility action of the game surface that resumes a paused game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "pause.paused" : {
+      "comment" : "The game is paused: announced, and the game surface's accessibility value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "pause.resumed" : {
+      "comment" : "Announced when a paused game resumes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumed"
+          }
+        }
+      }
+    },
     "surface.accessibilityLabel" : {
       "comment" : "Accessibility label of the game surface.",
       "extractionState" : "manual",

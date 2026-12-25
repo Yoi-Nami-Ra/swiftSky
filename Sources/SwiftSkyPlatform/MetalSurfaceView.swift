@@ -88,6 +88,37 @@ final class MetalSurfaceView: PlatformView {
         #endif
     }
 
+    /// The surface says "Paused" while it is, and offers the other state as an action (033 FR-008).
+    func updatePauseAccessibility(paused: Bool) {
+        let value = paused ? UserFacingText.pausePaused : nil
+        let name = paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause
+        #if os(macOS)
+        setAccessibilityValue(value)
+        setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: name) { [weak self] in
+                self?.onSurfaceChange?(.pauseToggleRequested)
+                return true
+            }
+        ])
+        #else
+        accessibilityValue = value
+        accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: name) { [weak self] _ in
+                self?.onSurfaceChange?(.pauseToggleRequested)
+                return true
+            }
+        ]
+        #endif
+    }
+
+    #if os(iOS)
+    /// VoiceOver's two-finger double-tap pauses and resumes (033 FR-008).
+    override func accessibilityPerformMagicTap() -> Bool {
+        onSurfaceChange?(.pauseToggleRequested)
+        return true
+    }
+    #endif
+
     // MARK: - Size and scale tracking
 
     /// Current drawable geometry in device pixels.

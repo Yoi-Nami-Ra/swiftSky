@@ -157,6 +157,17 @@ public enum UserFacingText {
         String(localized: "market.rejection.generic", bundle: .module)
     }
 
+    /// The pause (033 FR-008, FR-009): `pausePaused` is also the surface's accessibility value while
+    /// paused, and both it and `pauseResumed` are announced.
+    static var pausePaused: String { String(localized: "pause.paused", bundle: .module) }
+
+    static var pauseResumed: String { String(localized: "pause.resumed", bundle: .module) }
+
+    /// The surface's accessibility actions.
+    static var pauseActionPause: String { String(localized: "pause.action.pause", bundle: .module) }
+
+    static var pauseActionResume: String { String(localized: "pause.action.resume", bundle: .module) }
+
     /// What failed, for the renderer-failure notice and the FR-026 log line.
     static func explanation(for error: RendererError) -> String {
         switch error {

@@ -34,6 +34,8 @@ public struct GameSurfaceView: View {
     /// Key presses reach `onKeyPress` only while the surface holds keyboard focus (029).
     @FocusState private var surfaceFocused: Bool
 
+    private let keys = KeyBindings()
+
     public init() {}
 
     public var body: some View {
@@ -59,7 +61,8 @@ public struct GameSurfaceView: View {
         case .success(let ready):
             MetalSurface(
                 device: ready.device,
-                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen
+                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
+                paused: ready.screenModel.paused
             ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
@@ -77,6 +80,18 @@ public struct GameSurfaceView: View {
             .onAppear { surfaceFocused = true }
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
+            }
+            // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
+            // layer refuses it while docked.
+            .onKeyPress(keys.pause, phases: .down) { _ in
+                host.post(.pauseToggleRequested)
+                return .handled
+            }
+            // Announced from the published flag, whatever asked for the change (033 FR-008).
+            .onChange(of: ready.screenModel.paused) { _, paused in
+                AccessibilityNotification.Announcement(
+                    paused ? UserFacingText.pausePaused : UserFacingText.pauseResumed
+                ).post()
             }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
             // (SKY-56) selects a destination: `j` orders a jump to the first lane

@@ -4,20 +4,20 @@ Signatures and decisions are in [plan.md](plan.md); each phase ends with `./Scri
 
 ## Phase 1: The pause rule (US1, logic layer)
 
-- [ ] T001 `SimulationState.paused`, `==`, `Sources/SwiftSkySimulation/Pause.swift` `togglePause()` (FR-001)
-- [ ] T002 Both `inout previousPose` overloads of `Simulation.advance` return early while paused (FR-002)
-- [ ] T003 Tests in `Tests/SwiftSkySimulationTests/PauseTests.swift` and `StateBits.swift`: every
+- [x] T001 `SimulationState.paused`, `==`, `Sources/SwiftSkySimulation/Pause.swift` `togglePause()` (FR-001)
+- [x] T002 Both `inout previousPose` overloads of `Simulation.advance` return early while paused (FR-002)
+- [x] T003 Tests in `Tests/SwiftSkySimulationTests/PauseTests.swift` and `StateBits.swift`: every
       Simulation case under "Tests" in the plan (SC-001)
 
 ## Phase 2: Key, loop, publishing, accessibility (US1, US2)
 
-- [ ] T004 `KeyBindings.swift`; `.onKeyPress(keys.pause, phases: .down)` in `GameSurfaceView` (FR-005)
-- [ ] T005 `SurfaceEvent.pauseToggleRequested`; `FrameLoop` applies it, holds the accumulator while
+- [x] T004 `KeyBindings.swift`; `.onKeyPress(keys.pause, phases: .down)` in `GameSurfaceView` (FR-005)
+- [x] T005 `SurfaceEvent.pauseToggleRequested`; `FrameLoop` applies it, holds the accumulator while
       paused and publishes the flag with its own sequence (FR-003, FR-004)
-- [ ] T006 `ScreenModel.paused` and `apply(paused:sequence:)`
-- [ ] T007 Announcement, surface value, Pause / Resume action on both platforms, iOS magic tap;
+- [x] T006 `ScreenModel.paused` and `apply(paused:sequence:)`
+- [x] T007 Announcement, surface value, Pause / Resume action on both platforms, iOS magic tap;
       strings in `UserFacingText` and the catalogue (FR-008, FR-009)
-- [ ] T008 Tests: key default, strings, stale pause sequence dropped
+- [x] T008 Tests: key default, strings, stale pause sequence dropped
 
 ## Phase 3: The HUD (US2, US3)
 

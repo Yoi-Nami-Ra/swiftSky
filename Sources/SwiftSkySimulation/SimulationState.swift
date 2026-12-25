@@ -72,6 +72,10 @@ public struct SimulationState: Sendable, Equatable {
     /// sees it, and the platform layer's only source is the published snapshot (025 C17).
     public var screenOpen: Bool
 
+    /// Whether the game is paused (033 FR-001, SKY-94): while set, no advance runs a tick. Changed only
+    /// by `togglePause()`, and not saved, so a loaded game is unpaused.
+    public internal(set) var paused: Bool
+
     /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
     ///
     /// The logic-layer fact of docking: set only by the docking transition in
@@ -149,6 +153,7 @@ public struct SimulationState: Sendable, Equatable {
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
+        self.paused = false
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.

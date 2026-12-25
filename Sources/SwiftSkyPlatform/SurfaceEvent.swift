@@ -97,6 +97,10 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
     case jumpRequested(reduceMotion: Bool)
 
+    /// The player asked to pause or resume (033 FR-005, FR-008): the key or the accessibility action.
+    /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
+    case pauseToggleRequested
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate
