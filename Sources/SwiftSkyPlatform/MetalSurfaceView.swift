@@ -129,7 +129,7 @@ final class MetalSurfaceView: PlatformView {
         #if os(macOS)
         Double(window?.backingScaleFactor ?? 2.0)
         #else
-        Double(window?.screen.scale ?? traitCollection.displayScale)
+        Double(traitCollection.displayScale)
         #endif
     }
 
@@ -169,7 +169,7 @@ final class MetalSurfaceView: PlatformView {
         #if os(macOS)
         window?.screen?.maximumFramesPerSecond ?? 0
         #else
-        window?.screen.maximumFramesPerSecond ?? 0
+        window?.windowScene?.screen.maximumFramesPerSecond ?? 0
         #endif
     }
 
@@ -231,6 +231,8 @@ final class MetalSurfaceView: PlatformView {
         let recognizer = NSClickGestureRecognizer(target: self, action: #selector(clicked(_:)))
         recognizer.buttonMask = 0x1
         recognizer.numberOfClicksRequired = 1
+        // macOS 27 accepts direct touch by default and macOS 26 does not (SKY-108).
+        recognizer.allowedTouchTypes = .direct
         addGestureRecognizer(recognizer)
     }
 
@@ -241,7 +243,7 @@ final class MetalSurfaceView: PlatformView {
     /// `location(in: self)` is from this unflipped view's bottom-left corner, so it is turned into view
     /// space against `bounds.height` before it is posted (FR-004, research R3).
     @objc private func clicked(_ recognizer: NSClickGestureRecognizer) {
-        guard !NSEvent.modifierFlags.contains(.control) else { return }
+        guard !recognizer.modifierFlags.contains(.control) else { return }
         let location = recognizer.location(in: self)
         let viewPoint = ClickPosition.viewPoint(
             fromBottomLeft: Vector2(x: Double(location.x), y: Double(location.y)),

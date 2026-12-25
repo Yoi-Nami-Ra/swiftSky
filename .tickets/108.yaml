@@ -32,7 +32,7 @@ description: |
   or Sidecar on macOS 27 if one is available, otherwise the report says that
   check was not run.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: medium
 parent: null
