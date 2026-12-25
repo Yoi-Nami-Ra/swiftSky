@@ -28,7 +28,7 @@ description: |
   Done when: the Debug build, the instrumented build and ./Scripts/verify.sh
   all pass with the flags in place.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: low
 parent: null
