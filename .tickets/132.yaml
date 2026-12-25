@@ -1,0 +1,20 @@
+id: 132
+title: "Balance pass: ship capacities and commodity sizes"
+type: feature
+description: |
+  Follow-up from SKY-93.
+
+  Assign capacities to the current ships (starting from the current
+  20 CU, direction 20-500) and sizes to the current commodities (a few
+  bulk ones 2-5, the rest 1). Check 3-5 trade routes on paper: profit
+  per CU, travel time, risk and fuel/jump cost if such costs exist.
+
+  Done when: a balance table lands in the specification or an ADR, not
+  just numbers in JSON, and the data files carry the chosen values.
+platform: macos
+status: refine
+phase: Phase1
+priority: medium
+parent: 93
+blocked_by: [129]
+designs: []
