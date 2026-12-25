@@ -30,6 +30,6 @@ Signatures and decisions are in [plan.md](plan.md); each phase ends with `./Scri
 
 ## Phase 4: Check and document
 
-- [ ] T014 Run quickstart.md on macOS and the iOS simulator with the instrumented build and record the
+- [x] T014 Run quickstart.md on macOS and the iOS simulator with the instrumented build and record the
       results there (SC-003, SC-004)
-- [ ] T015 `CLAUDE.md` entries; ticket 94 to `done`; `/simplify`; `./Scripts/verify.sh` (SC-005)
+- [x] T015 `CLAUDE.md` entries; ticket 94 to `done`; `/simplify`; `./Scripts/verify.sh` (SC-005)

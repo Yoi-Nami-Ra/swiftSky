@@ -49,6 +49,10 @@ public final class Renderer {
     /// draws none.
     public var pauseHUD: PauseHUDTextures?
 
+    /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
+    /// layer, which also takes its taps.
+    public var hasPauseButton = false
+
     /// The GPU side of text, or `nil` if it could not be set up. Text is not essential: a failure is
     /// logged and the renderer carries on without it — it never becomes a `RendererError` (FR-018).
     private let text: TextRenderer?
@@ -345,7 +349,7 @@ public final class Renderer {
         guard drawsPauseHUD else { return }
         #endif
         pauseHUD?.encode(
-            paused: state.paused, docked: state.docked != nil, surface: surface,
+            paused: state.paused, showsButton: hasPauseButton && state.docked == nil, surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder
         )
     }

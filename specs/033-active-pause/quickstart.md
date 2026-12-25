@@ -52,3 +52,21 @@ macOS too: Accessibility Inspector shows the value and the Pause / Resume action
 Instrumented build, `--no-save`, a long flight order: summaries show `allocs=0 allocframes=0` flying and
 paused, on both platforms. Note `worst=` and `dropped=` against `main` for the same flight (iOS draws one
 quad more). With `--no-pause-hud` on iOS, `specs/021-ios-gpu-frame-capture/probe.sh` still passes.
+
+## Results, 2026-12-25
+
+iOS simulator (iPhone 17, iOS 27.3, landscape), instrumented build:
+
+- Button in mid-turn: paused, value "Paused", tick count, heading and turn rate unchanged 6 s later; no order
+  logged for that tap. A dock order given while paused was drawn and logged, and after Space it was flown and docked.
+- Hardware Space resumed. Space on the docked screen did nothing: after Leave the game was not paused.
+- Text size accessibility-XXXL and back to large while paused: the label followed at once, and stayed sharp.
+- Rotated by 180°: button and label stayed inside the safe area.
+- `allocs=0 allocframes=0` flying and paused, from the second or third summary (start-up allocates in the first).
+- The plate's opacity went from 0.6 to 0.8: over the star the text was hard to read.
+
+macOS: instrumented build launched and quit cleanly, `allocs=0` in every summary, no HUD while running.
+
+Not done: Space, the label and the accessibility action on macOS (needs a person at the keyboard); pausing
+mid-jump by hand (tested automatically); an iPad window; VoiceOver speech and the magic tap (need a device).
+`probe.sh` of 021 exits 1: lldb attaches while the app is still starting. It failed before this feature too.

@@ -76,7 +76,8 @@ enum PauseHUDBitmaps {
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
         context.scaleBy(x: scale, y: scale)
-        context.setFillColor(CGColor(gray: 0, alpha: 0.6))
+        // Blending is linear, so a lighter plate over the star leaves white text under 4.5:1 contrast.
+        context.setFillColor(CGColor(gray: 0, alpha: 0.8))
         context.addPath(CGPath(
             roundedRect: CGRect(origin: .zero, size: size), cornerWidth: 10, cornerHeight: 10, transform: nil
         ))

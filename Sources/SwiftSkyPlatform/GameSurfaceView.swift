@@ -381,6 +381,9 @@ public struct GameSurfaceView: View {
         do {
             let renderer = try Renderer(device: device, pixelFormat: .bgra8Unorm_srgb, textFont: textFont())
             renderer.pauseHUD = try renderer.pauseHUDBuilder.textures(PauseHUDBitmaps.images())
+            #if os(iOS)
+            renderer.hasPauseButton = true
+            #endif
 
             // The star system, loaded once at launch (024 FR-008, research R4) — deliberately OUTSIDE
             // the instrumentation conditional: every build draws bodies (024 contract C32). A failure

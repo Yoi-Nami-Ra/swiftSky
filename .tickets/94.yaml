@@ -22,7 +22,7 @@ description: |
   paused apply on resume, the indicator is announced by VoiceOver, and
   pausing is refused while docked.
 platform: macos
-status: in-progress
+status: done
 phase: Phase1
 priority: medium
 parent: null

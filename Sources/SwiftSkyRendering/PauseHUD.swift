@@ -39,16 +39,15 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
         lhs === rhs
     }
 
-    /// Draws the label while paused and, on iOS, the button while not docked (033 FR-006, FR-007),
+    /// Draws the label while paused and, when asked, the button (033 FR-006, FR-007),
     /// through the ship's pipeline. At most two quads; allocates nothing.
     func encode(
         paused: Bool,
-        docked: Bool,
+        showsButton: Bool,
         surface: RenderSurface,
         pipelineState: any MTLRenderPipelineState,
         encoder: any MTLRenderCommandEncoder
     ) {
-        let showsButton = Self.hasButton && !docked
         if paused {
             let rect = PauseHUDPlacement.labelRect(size: wordSize, surface: surface, showsButton: showsButton)
             Self.draw(word, in: rect, surface: surface, pipelineState: pipelineState, encoder: encoder)
@@ -59,15 +58,6 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
                 surface: surface, pipelineState: pipelineState, encoder: encoder
             )
         }
-    }
-
-    /// The button is iOS's: macOS pauses by key.
-    private static var hasButton: Bool {
-        #if os(iOS)
-        true
-        #else
-        false
-        #endif
     }
 
     private static func draw(

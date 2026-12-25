@@ -81,6 +81,9 @@ never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState`
 `Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
 `nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
 `specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch).
+`specs/033-active-pause` (SKY-94: Space, the iOS pause button or VoiceOver's Pause / Resume action stop the
+ticks while frames keep being drawn; orders given while paused are flown on resume; refused while docked,
+not saved).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
 byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
@@ -213,6 +216,16 @@ artifacts, keep them consistent with these templates.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
   step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 t  free 20`, then one line per commodity held.
   Names are written with `TextBuffer.write(asciiBytes:limit:)`, which copies bytes without allocating.
+- `Sources/SwiftSkySimulation/Pause.swift` (033, SKY-94) — `SimulationState.togglePause()`, the only way to
+  change `paused`. Both `Simulation.advance` overloads return early while it is set, and `FrameLoop` does not
+  feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
+  publishes the flag to `ScreenModel` with a sequence of its own: `ScreenChannel` publishes only around docking.
+- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to; only `pause` so far.
+- `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
+  `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
+  the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
+  the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area.
+  `--no-pause-hud` (instrumented builds) draws neither.
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
@@ -443,7 +456,7 @@ artifacts, keep them consistent with these templates.
   `--no-background` draws plain black instead of the space image (SKY-35) and
   `--no-bodies` stops the star system's bodies (024); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
-  expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
+  expect; on iOS add `--no-pause-hud` (033). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable

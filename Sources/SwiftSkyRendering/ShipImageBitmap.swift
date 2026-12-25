@@ -69,34 +69,34 @@ struct ShipImageBitmap: Sendable {
 
     /// The same conversion for an image already in memory: the pause HUD's pictures (033 research R5).
     init(image: CGImage) throws(ShipImageError) {
-        let (expectedWidth, expectedHeight) = (image.width, image.height)
+        let (width, height) = (image.width, image.height)
 
         // Drawing into an 8-bit sRGB context converts depth and colour space in one step (research R2).
         // Same size in and out, so nothing is resampled.
-        let bytesPerRow = expectedWidth * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * expectedHeight)
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard
                 let space = CGColorSpace(name: CGColorSpace.sRGB),
                 let context = CGContext(
                     data: buffer.baseAddress,
-                    width: expectedWidth,
-                    height: expectedHeight,
+                    width: width,
+                    height: height,
                     bitsPerComponent: 8,
                     bytesPerRow: bytesPerRow,
                     space: space,
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
                 )
             else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: expectedWidth, height: expectedHeight))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
         guard drawn else { throw .undecodable }
 
         // A bitmap context's memory is laid out top row first, the same as the texture's, so the rows
         // need no flipping.
-        self.widthPixels = expectedWidth
-        self.heightPixels = expectedHeight
+        self.widthPixels = width
+        self.heightPixels = height
         self.bytes = pixels
     }
 
