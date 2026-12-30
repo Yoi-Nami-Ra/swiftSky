@@ -10,6 +10,23 @@ description: |
 
   Done when: headless tests cover all three classes, undocking delay and
   energy costs.
+  Refine (2026-12-30):
+  - Blocked by SKY-119 (energy/battery) only.
+  - Class is a property of the fitted shield generator; swapping class
+    means swapping the generator, no in-flight class change.
+  - Undocking delay applies to all three classes; on-demand regeneration
+    during the delay is rejected with a named reason.
+  - Reset class: wait starts at full depletion, any hit during the wait
+    does not restart it (decide in spec if tests say otherwise).
+  - Shield state (current, class timers) is saved; older saves default to
+    full shield of the fitted class.
+
+  Done when:
+  - Headless tests cover all three classes: continuous regen rate,
+    reset wait and refill, on-demand cost/cooldown/rejection, undocking
+    delay for each class, energy draw through SKY-119, save/load.
+  - Manual test: undock under fire scenario or debug equivalent shows the
+    delay; shield readout matches simulation (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase1

@@ -22,6 +22,23 @@ description: |
     is continuous, whether it is smoothed, and Reduce Motion for any
     smoothing.
   - The background (SKY-35) is fixed to the screen, so it doesn't zoom.
+  Refine (2026-12-30):
+  - Continuous zoom, smoothed; Reduce Motion makes it step instantly to
+    the target span instead of animating.
+  - Ship, planet and order overlay scale with the world (one scale for
+    every world-to-view conversion); no fixed-size marker exception in v1.
+  - macOS scroll in this ticket; iOS pinch is a follow-up ticket, but the
+    scale model must not assume scroll input.
+  - Zoom range and default span are named constants with tests at both
+    limits; zooming past a limit clamps, never wraps or inverts.
+
+  Done when:
+  - Headless tests cover: world-view-clip conversions at min, default and
+    max span, tap-to-order conversion at non-default zoom, clamping at
+    both limits, Reduce Motion instant step.
+  - Manual test on macOS: scroll zoom in/out around the ship, orders land
+    where clicked at every zoom, background does not zoom; allocs=0 and
+    frame times within budget (manual-test checklist in the PR).
 platform: macos
 status: refine
 phase: Phase1

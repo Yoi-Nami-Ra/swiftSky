@@ -18,6 +18,24 @@ description: |
   - Open: which objects count as important (planets, stations, the order's
     destination?), whether indicators differ by object type, how many can
     show at once, and what happens when two point the same way.
+  Refine (2026-12-30):
+  - SKY-40's planet arrow is the first indicator; this ticket generalises
+    it into a radar layer, it does not redraw the arrow.
+  - Important objects for v1: planets and stations. Order destination is
+    out of scope until missions exist.
+  - One indicator per object, clamped to the screen edge with safe-area
+    insets; indicators for objects in the same direction stack along the
+    edge instead of overlapping.
+  - Pure placement maths, headless-testable like SKY-40; no allocation in
+    the frame loop (fixed-capacity indicator list).
+
+  Done when:
+  - Headless tests cover: on-screen object shows no indicator, off-screen
+    planet and station each show one, edge clamping with insets, stacking
+    for same-direction objects, capacity limit behaviour.
+  - Manual test on macOS and iOS: fly away from planet and station, both
+    arrows point correctly, fly back, arrows disappear; allocs=0 and
+    frame times within budget (manual-test checklist in the PR).
 platform: macos
 status: refine
 phase: Phase1
