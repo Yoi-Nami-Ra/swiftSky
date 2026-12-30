@@ -49,6 +49,21 @@ description: |
   Xcode 27 on a pull request; CLAUDE.md and .github/CI.md no longer mention
   Xcode 26.5 or the both-versions rule; the required checks on main still
   pass for that pull request.
+  Refine (2026-12-30):
+  - Still waiting on the outside release; checked state from
+    2026-12-20 stands until a CodeQL release lists Swift 6.4.
+  - Re-check trigger: CodeQL changelog or supported-languages page
+    change, not a calendar guess. Whoever notices it flips this
+    ticket to ready and links the release.
+  - Scope is exactly the three edits listed above (codeql.yml,
+    CLAUDE.md rule, .github/CI.md); SKY-114 unblocks afterwards and
+    is not part of this ticket.
+
+  Done when:
+  - Both CodeQL jobs pass on Xcode 27 on a pull request.
+  - CLAUDE.md and .github/CI.md no longer mention Xcode 26.5 or the
+    both-versions rule.
+  - Required checks on main still pass for that pull request.
 platform: macos
 status: refine
 phase: Phase1
