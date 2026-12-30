@@ -34,10 +34,16 @@ struct MarketTextTests {
         #expect(!credits.contains("%"))
         #expect(!credits.hasPrefix("market."))
 
-        let hold = UserFacingText.marketHold(used: 5, capacity: 20)
-        #expect(hold == "5 / 20 cargo, 15 free")
+        #expect(UserFacingText.marketHold(used: 5, capacity: 20) == "5 / 20 cargo")
+        #expect(UserFacingText.marketHoldFree(used: 5, capacity: 20) == "Free cargo space: 15")
         // Over capacity (SKY-130): the overfill shows, a negative free space does not.
-        #expect(UserFacingText.marketHold(used: 60, capacity: 20) == "60 / 20 cargo, 0 free")
+        #expect(UserFacingText.marketHold(used: 60, capacity: 20) == "60 / 20 cargo")
+        #expect(UserFacingText.marketHoldFree(used: 60, capacity: 20) == "Free cargo space: 0")
+        #expect(
+            UserFacingText.marketHoldAccessibilityLabel(used: 5, capacity: 20)
+                == "Cargo capacity: 20, used: 5"
+        )
+        #expect(UserFacingText.marketItemSize(3) == "Cargo space per item: 3")
 
         let held = UserFacingText.marketAmountHeld(3)
         #expect(held.contains("3"))
@@ -46,6 +52,26 @@ struct MarketTextTests {
 
         // The stepper draws no value of its own: the label must show the chosen amount.
         #expect(UserFacingText.marketAmount(7) == "Amount: 7")
+    }
+
+    @Test("A row shows the most that can be bought, or why nothing can (SKY-131)")
+    func buyLimitWording() {
+        // The same money and space, for an item of size 1 and of size 3.
+        #expect(MarketScreen.buyLimitText(for: BuyLimit(credits: 1_000, price: 10, size: 1, free: 20)) == "Most you can buy: 20")
+        #expect(MarketScreen.buyLimitText(for: BuyLimit(credits: 1_000, price: 10, size: 3, free: 20)) == "Most you can buy: 6")
+        #expect(
+            MarketScreen.buyLimitText(for: BuyLimit(credits: 9, price: 10, size: 1, free: 20))
+                == "Most you can buy: 0. Not enough credits."
+        )
+        #expect(
+            MarketScreen.buyLimitText(for: BuyLimit(credits: 1_000, price: 10, size: 3, free: 2))
+                == "Most you can buy: 0. Not enough hold space."
+        )
+        // Over capacity: the same reason, not a negative maximum.
+        #expect(
+            MarketScreen.buyLimitText(for: BuyLimit(credits: 1_000, price: 10, size: 1, free: -40))
+                == "Most you can buy: 0. Not enough hold space."
+        )
     }
 
     @Test("A row's controls name their commodity to assistive technology (C7)")

@@ -263,6 +263,8 @@ artifacts, keep them consistent with these templates.
   wallet on a sell — applied through `CargoHold.add`/`remove` so 022's rules stay the last word, or rejected
   with a `TradeRejection` that leaves wallet and hold bit-for-bit unchanged. `openMarket(markets:system:)`
   opens only while docked at a station with a table; `closeMarket()` and 026's `undock()` clear the flag.
+  `BuyLimit` (SKY-131) is the display's buy maximum from credits, price, size and free space, with the rejection
+  a buy of 1 would report when it is 0; change it together with `trade`'s buy checks (a test compares them).
 - `Sources/SwiftSkySimulation/Autopilot.swift` and `AutopilotLaw.swift` — the move order, phases,
   arrival tolerances and the autopilot value held in `SimulationState`, and the per-tick law.
   `Simulation.advance(_:ticks:)` is flown by the autopilot when there is an order;
@@ -429,8 +431,10 @@ artifacts, keep them consistent with these templates.
   `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the
   host's single conditional exactly while the model's published `marketOpen` flag is true (Back
   returns to the docked screen; the closing publish removes the layer). One row per commodity —
-  name, the station's buy and sell prices told apart by wording never colour, items held, an
-  amount stepper, Buy and Sell — plus the wallet and the hold's used and free cargo space once, the rejected
+  name, the station's buy and sell prices told apart by wording never colour, the cargo space per item, items
+  held, the most that can be bought or why nothing can (`BuyLimit`, SKY-131; it disables no control), an
+  amount stepper, Buy and Sell — plus the wallet, the hold's used and total cargo space, and its free space as
+  a separate element for VoiceOver, the rejected
   receipt rendered as the catalog message with assistive focus (never a silent no-op), and Back
   posting `closeMarketRequested` (Escape activates Back on macOS, never Leave). Fixed-width digits
   on every numeric text; no raw user-facing string literal — every wording through

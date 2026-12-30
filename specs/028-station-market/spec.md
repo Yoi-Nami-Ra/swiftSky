@@ -27,6 +27,10 @@ sell-there run works on iOS and macOS.
 commodity's `size` in free cargo units. FR-008's zero trade is accepted except as a buy into a hold that is over
 capacity, where every buy is rejected.
 
+**Amended by SKY-131**: FR-013's rows also show the cargo space one item takes and the most items that can be
+bought, limited by the wallet and the free cargo space, or the reason when that is 0. The hold's free space is
+an element of its own, apart from used and capacity. Station stock does not limit the maximum yet (SKY-68).
+
 ## Overview
 
 022 gave the ship a hold full of nothing and a list of commodities with base prices that nothing

@@ -88,6 +88,33 @@ public struct TradeReceipt: Sendable, Equatable {
     }
 }
 
+/// The most items of one commodity the player can buy now, and why not even one can be (SKY-131).
+///
+/// For display: `SimulationState.trade` stays the rule. The two agree on every loaded price and size: a buy
+/// of `maximum` items is accepted, one more is rejected, and `blocked` is the reason a buy of 1 item reports.
+/// The one exception is a hold over capacity, where the rule rejects even a buy of 0 items.
+public struct BuyLimit: Sendable, Equatable {
+    /// Whole items, never below 0.
+    public let maximum: Int
+    /// Why `maximum` is 0, or `nil` when at least one item can be bought.
+    public let blocked: TradeRejection?
+
+    /// - Parameters:
+    ///   - credits: The wallet.
+    ///   - price: Credits the player pays per item. The zeroed rows of a closed market have no price; money
+    ///     sets no limit then.
+    ///   - size: Cargo units one item takes.
+    ///   - free: The hold's free cargo units, negative while it is over capacity.
+    public init(credits: Int, price: Int, size: Int, free: Int) {
+        // Divisions only, so no product can overflow.
+        let fitting = size >= 1 && free >= 0 ? free / size : 0
+        let affordable = price >= 1 ? max(0, credits) / price : Int.max
+        maximum = min(fitting, affordable)
+        // Space before credits, the trade rule's order.
+        blocked = fitting == 0 ? .notEnoughHoldSpace : affordable == 0 ? .notEnoughCredits : nil
+    }
+}
+
 extension SimulationState {
     /// The one trade rule (028 spec FR-006–FR-009, contracts/trade.md C3–C10, research R4):
     /// checks in one fixed order, so the reason a rejection reports is deterministic —

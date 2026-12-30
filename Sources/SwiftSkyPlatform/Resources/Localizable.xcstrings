@@ -289,6 +289,30 @@
         }
       }
     },
+    "market.buyBlocked" : {
+      "comment" : "Shown instead of the buy maximum when not even one item can be bought. %@ is the reason, one of the market.rejection sentences.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most you can buy: 0. %@"
+          }
+        }
+      }
+    },
+    "market.buyMaximum" : {
+      "comment" : "The most items of the row's commodity the player can buy now. %d is the number of items.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most you can buy: %d"
+          }
+        }
+      }
+    },
     "market.buyPrice" : {
       "comment" : "The station's buy price — what the player pays per item. %d is whole credits.",
       "extractionState" : "manual",
@@ -314,13 +338,49 @@
       }
     },
     "market.hold" : {
-      "comment" : "The hold's used, total and free cargo space. %1$d used, %2$d capacity, %3$d free.",
+      "comment" : "The hold's used and total cargo space. %1$d used, %2$d capacity.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$d / %2$d cargo, %3$d free"
+            "value" : "%1$d / %2$d cargo"
+          }
+        }
+      }
+    },
+    "market.hold.accessibilityLabel" : {
+      "comment" : "Accessibility label of the hold line. %1$d is the capacity, %2$d the used space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargo capacity: %1$d, used: %2$d"
+          }
+        }
+      }
+    },
+    "market.holdFree" : {
+      "comment" : "The hold's free cargo space. %d is the space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free cargo space: %d"
+          }
+        }
+      }
+    },
+    "market.itemSize" : {
+      "comment" : "The cargo space one item of the row's commodity takes. %d is the space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargo space per item: %d"
           }
         }
       }

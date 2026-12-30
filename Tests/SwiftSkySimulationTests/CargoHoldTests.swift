@@ -227,6 +227,15 @@ struct CargoHoldTests {
         #expect(hold.free == 1)
     }
 
+    @Test func sizeBelowOneIsRejectedNotATrap() {
+        var hold = CargoHold.launch
+        for size in [0, -1, Int.min] {
+            #expect(!hold.hasSpace(for: 1, size: size))
+            #expect(hold.add(1, of: 0, size: size) == .overCapacity)
+        }
+        #expect(hold == CargoHold.launch)
+    }
+
     @Test func restoreRecomputesTheLoadFromCurrentSizes() throws {
         var expected = CargoHold.launch
         _ = expected.add(3, of: 0, size: 2)
