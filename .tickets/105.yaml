@@ -21,7 +21,7 @@ description: |
   protection of `main` is removed or matches the repository's current settings.
   Its notes on Git and GitHub access stay.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: medium
 parent: null

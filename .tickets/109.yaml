@@ -27,7 +27,7 @@ description: |
   order the ship while a plain, Command, Option and Shift click do (009
   clarification).
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: low
 parent: null

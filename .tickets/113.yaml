@@ -29,7 +29,7 @@ description: |
   Swift call sites in FrameLoop and AllocationCounterTests compile
   unchanged.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: low
 parent: null

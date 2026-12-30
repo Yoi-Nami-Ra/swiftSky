@@ -214,20 +214,25 @@ struct CameraTests {
         #expect(up.x == base.x)
     }
 
-    @Test("Points beyond the surface map off it, unclamped and finite")
-    func offSurface() throws {
+    @Test(
+        "Points beyond the surface map off it, unclamped and finite",
+        arguments: [
+            Vector2(x: 1e6, y: 1e6), Vector2(x: -1e6, y: 1e6), Vector2(x: 1e6, y: -1e6), Vector2(x: -1e6, y: -1e6),
+        ] as [Vector2]
+    )
+    func offSurface(world: Vector2) throws {
         let camera = try camera(widthPoints: 1920, heightPoints: 1080, centre: .zero)
-        let farAway = [(1e6, 1e6), (-1e6, 1e6), (1e6, -1e6), (-1e6, -1e6)].map { Vector2(x: $0.0, y: $0.1) }
-        for world in farAway {
-            let view = camera.view(fromWorld: world)
-            let clip = camera.clip(fromWorld: world)
-            #expect(view.x.isFinite && view.y.isFinite && clip.x.isFinite && clip.y.isFinite)
-            #expect(view.x < 0 || view.x > 1920)
-            #expect(view.y < 0 || view.y > 1080)
-            #expect(abs(clip.x) > 1 && abs(clip.y) > 1)
-        }
+        let view = camera.view(fromWorld: world)
+        let clip = camera.clip(fromWorld: world)
+        #expect(view.x.isFinite && view.y.isFinite && clip.x.isFinite && clip.y.isFinite)
+        #expect(view.x < 0 || view.x > 1920)
+        #expect(view.y < 0 || view.y > 1080)
+        #expect(abs(clip.x) > 1 && abs(clip.y) > 1)
+    }
 
-        // And back: a pointer dragged past the window edge gives the world point that would be there.
+    @Test("A pointer dragged past the window edge gives the world point that would be there")
+    func offSurfaceBack() throws {
+        let camera = try camera(widthPoints: 1920, heightPoints: 1080, centre: .zero)
         #expect(camera.world(fromView: Vector2(x: -100, y: 1200)) == Vector2(x: -1060, y: -660))
         #expect(camera.world(fromView: Vector2(x: 1e6, y: -1e6)) == Vector2(x: 1e6 - 960, y: 1e6 + 540))
     }
@@ -299,20 +304,21 @@ struct CameraTests {
 
     // MARK: - Every display and window size (US3)
 
-    @Test("The same point size gives the same camera at 1×, 2× and 3×")
-    func backingScaleIndependence() throws {
+    @Test(
+        "The same point size gives the same camera at 1×, 2× and 3×",
+        arguments: [.zero, Vector2(x: 123.25, y: -45.5), Vector2(x: -500.5, y: 333.5)] as [Vector2]
+    )
+    func backingScaleIndependence(world: Vector2) throws {
         let cameras = try [1.0, 2, 3].map {
             try camera(widthPoints: 1001, heightPoints: 667, scale: $0, centre: .zero)
         }
         #expect(cameras[0] == cameras[1])
         #expect(cameras[1] == cameras[2])
 
-        for world in [Vector2.zero, Vector2(x: 123.25, y: -45.5), Vector2(x: -500.5, y: 333.5)] {
-            let views = cameras.map { $0.view(fromWorld: world) }
-            let clips = cameras.map { $0.clip(fromWorld: world) }
-            #expect(views.allSatisfy { $0 == views[0] })
-            #expect(clips.allSatisfy { $0 == clips[0] })
-        }
+        let views = cameras.map { $0.view(fromWorld: world) }
+        let clips = cameras.map { $0.clip(fromWorld: world) }
+        #expect(views.allSatisfy { $0 == views[0] })
+        #expect(clips.allSatisfy { $0 == clips[0] })
     }
 
     @Test("A resize puts the origin at the new centre, including odd point sizes")

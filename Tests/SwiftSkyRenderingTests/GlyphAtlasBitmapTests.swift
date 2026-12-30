@@ -29,12 +29,14 @@ struct GlyphAtlasBitmapTests {
         #expect(Set(images).count == GlyphAtlasBitmap.glyphCount)
     }
 
-    @Test("Character codes map to cells; anything unprintable maps to the replacement glyph")
+    @Test("Printable character codes map to their cells")
     func cellMapping() {
         #expect(GlyphAtlasBitmap.cell(for: 0x20) == 0)
         #expect(GlyphAtlasBitmap.cell(for: 0x7E) == 94)
-        for code: UInt8 in [0x0A, 0x1F, 0x7F, 0xC3, 0xFF] {
-            #expect(GlyphAtlasBitmap.cell(for: code) == 31)
-        }
+    }
+
+    @Test("Anything unprintable maps to the replacement glyph", arguments: [0x0A, 0x1F, 0x7F, 0xC3, 0xFF] as [UInt8])
+    func unprintableCellMapping(code: UInt8) {
+        #expect(GlyphAtlasBitmap.cell(for: code) == 31)
     }
 }
