@@ -15,9 +15,8 @@ description: |
     re-scoped to build the layer. Decide when this is refined.
   - Only meaningful once the camera follows the ship (SKY-42); with today's
     fixed camera nothing important ever leaves the screen.
-  - Open: which objects count as important (planets, stations, the order's
-    destination?), whether indicators differ by object type, how many can
-    show at once, and what happens when two point the same way.
+  - Open: whether indicators differ by object type (shape/colour per
+    planet vs station) is left open for spec.
   Refine (2026-12-30):
   - SKY-40's planet arrow is the first indicator; this ticket generalises
     it into a radar layer, it does not redraw the arrow.
@@ -27,20 +26,23 @@ description: |
     insets; indicators for objects in the same direction stack along the
     edge instead of overlapping.
   - Pure placement maths, headless-testable like SKY-40; no allocation in
-    the frame loop (fixed-capacity indicator list).
+    the frame loop. Indicator capacity is 16 (a system holds at most 16
+    drawn bodies); beyond capacity the nearest objects win.
 
   Done when:
   - Headless tests cover: on-screen object shows no indicator, off-screen
     planet and station each show one, edge clamping with insets, stacking
-    for same-direction objects, capacity limit behaviour.
-  - Manual test on macOS and iOS: fly away from planet and station, both
-    arrows point correctly, fly back, arrows disappear; allocs=0 and
-    frame times within budget (manual-test checklist in the PR).
+    for same-direction objects, capacity limit behaviour at 16 indicators.
+  - Manual test on macOS and iOS in Haven (planets Thistle and Marrow,
+    stations Cradle and Forge): fly away so Thistle and Cradle leave the
+    screen, their arrows point correctly; fly back to Thistle and its
+    arrow disappears while Cradle's remains; allocs=0 and frame times
+    within budget (manual-test checklist in the PR).
 platform: macos
 status: refine
 phase: Phase1
 priority: medium
 parent: null
-blocked_by: []
+blocked_by: [40]
 designs: []
 quest: side

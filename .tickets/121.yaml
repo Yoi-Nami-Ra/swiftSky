@@ -9,26 +9,27 @@ description: |
   penetration. Open decision: whether 100% penetration at half armour is
   intended, or the formula needs a cap or softer curve.
 
-  Done when: headless tests cover the formula, internal-component weighting,
-  cargo damage and resistant components.
   Refine (2026-12-30):
-  - SKY-99 is done; blocked by SKY-120 only.
   - Open decision stays open until spec: 100% penetration at half armour
     vs cap/softer curve. Spec must pick one and record why; tests pin the
     chosen curve at full, three-quarter, half and zero armour.
-  - Randomness is seeded/deterministic per simulation, so penetration
-    outcomes are reproducible in tests and replays.
+  - Randomness is seeded/deterministic per simulation; this ticket adds
+    the simulation RNG. Its state (seed and draw count) is saved, so
+    outcomes stay reproducible after a load and never re-roll.
   - Component list and sizes come from ship data (SKY-74 direction);
     until outfits exist, a fixed component table for the starting ship.
-  - Cargo damage uses hold fullness at hit time; damaged cargo is removed
-    or marked per SKY-93 cargo model, never silently duplicated.
+  - Cargo damage uses hold fullness at hit time (used/capacity in cargo
+    units). Open for spec: damaged cargo removed vs marked; SKY-93 does
+    not decide this. Whether SKY-130 blocks this ticket is also open.
 
   Done when:
   - Headless tests cover the penetration curve at the pinned points, 70%
     internal-damage step, size-weighted component choice, cargo damage by
     fullness (empty hold never loses cargo), resistant components,
     determinism with a fixed seed.
-  - Armour and internal damage state save/load round trip.
+  - Save/load round trip covers armour, internal damage and RNG state;
+    older saves default to full armour, no internal damage and a fresh
+    RNG seed.
 platform: macos
 status: refine
 phase: Phase1

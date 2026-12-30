@@ -8,25 +8,31 @@ description: |
   short time after undocking, and the class rules apply then too. This builds
   on SKY-59 without reopening it.
 
-  Done when: headless tests cover all three classes, undocking delay and
-  energy costs.
   Refine (2026-12-30):
   - Blocked by SKY-119 (energy/battery) only.
   - Class is a property of the fitted shield generator; swapping class
     means swapping the generator, no in-flight class change.
   - Undocking delay applies to all three classes; on-demand regeneration
     during the delay is rejected with a named reason.
-  - Reset class: wait starts at full depletion, any hit during the wait
-    does not restart it (decide in spec if tests say otherwise).
-  - Shield state (current, class timers) is saved; older saves default to
-    full shield of the fitted class.
+  - Reset class: wait starts at full depletion; a hit during the wait
+    does not restart it. Decided here, not left to tests.
+  - The starting ship's class is the continuous class (SKY-59's delayed
+    recharge is that class) until outfits (SKY-74) let the player swap
+    generators.
+  - Shield state (current, class timers) is saved. Older saves keep
+    their stored shields and shieldDelayTicks; only the new class fields
+    (class, wait and cooldown timers) get defaults.
+  - Manual testing needs a debug damage hook and an on-demand trigger
+    (debug input/UI) in scope, since nothing deals damage yet (weapons
+    are SKY-60); both are debug-only, not player controls.
 
   Done when:
   - Headless tests cover all three classes: continuous regen rate,
     reset wait and refill, on-demand cost/cooldown/rejection, undocking
     delay for each class, energy draw through SKY-119, save/load.
-  - Manual test: undock under fire scenario or debug equivalent shows the
-    delay; shield readout matches simulation (manual-test checklist).
+  - Manual test with the debug damage hook: undocking delay, reset wait
+    and on-demand regeneration via the debug trigger; shield readout
+    matches simulation (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase1
