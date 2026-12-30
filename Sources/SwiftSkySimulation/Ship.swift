@@ -115,6 +115,9 @@ public struct Ship: Sendable, Equatable {
     /// `SimulationState.damage(_:)`.
     public internal(set) var health: ShipHealth
 
+    /// Generator and battery (SKY-119). Motion and autopilot never read it.
+    public internal(set) var energy: ShipEnergy
+
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
     public init(limits: ShipLimits = .default, hold: CargoHold = .launch) {
         self.init(position: .zero, velocity: .zero, heading: 0, angularVelocity: 0, limits: limits, hold: hold)
@@ -137,6 +140,15 @@ public struct Ship: Sendable, Equatable {
         self.limits = limits
         self.hold = hold
         self.health = .launch
+        self.energy = .launch
+    }
+
+    /// One tick of what the ship restores by itself, flying or docked: shields, then energy. A destroyed
+    /// ship restores neither.
+    mutating func tickSystems() {
+        guard !health.isDestroyed else { return }
+        health.tick()
+        energy.tick()
     }
 
     /// `heading` brought into (−π, π] (004 FR-005, research R5).

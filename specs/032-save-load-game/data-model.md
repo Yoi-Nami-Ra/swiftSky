@@ -19,7 +19,8 @@
     "hold": { "ore": 3 },
     "hull": 100,
     "shields": 100,
-    "shieldDelayTicks": 0
+    "shieldDelayTicks": 0,
+    "batteryCharge": 100
   },
   "docked": "station"
 }
@@ -48,6 +49,7 @@ At most one of `docked`, `order`, `jump`:
 | `ship.hull` | double | 100 | finite, `0...100` |
 | `ship.shields` | double | 100 | finite, `0...100` |
 | `ship.shieldDelayTicks` | int | 0 | `≥ 0` |
+| `ship.batteryCharge` | double | 100 (full) | finite, `≥ 0`; above the battery's capacity it loads as full (SKY-119) |
 | `docked` | body id | absent | a dockable body of `system`, else `unknownID` |
 | `order.destination` | `{x, y}` | absent | finite |
 | `order.dockBody` | body id | absent | as `docked` |
@@ -61,7 +63,8 @@ fail in the decoder as `malformed`; the finite checks cover values built in code
 0 items are not written. Extra keys are ignored.
 
 Not saved: planned path, autopilot phase, market screen, trade receipt, arrival fade, `screenOpen`,
-ship limits and maximum hull and shields (the code's defaults), other ships.
+ship limits, maximum hull and shields, battery capacity and generator output (the code's defaults), other
+ships.
 
 ## State after a load
 

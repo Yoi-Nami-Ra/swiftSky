@@ -25,7 +25,7 @@ description: |
   - allocs=0 in the frame loop from energy bookkeeping, unconditionally
     (manual checklist, 011 check 25).
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: high
 parent: 58

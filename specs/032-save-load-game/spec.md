@@ -100,8 +100,8 @@ to after the ship is destroyed.
 
 - **FR-001**: A save MUST carry a format version (1) and: tick count, current system, credits, the
   player's ship (position, velocity, heading, turn rate, cargo capacity, hold, hull, shields, shield
-  recharge delay), the player's ship ID, the next ship ID, the docked body, the move or dock order,
-  and the jump in progress. It MUST be JSON.
+  recharge delay and, since SKY-119, battery charge), the player's ship ID, the next ship ID, the
+  docked body, the move or dock order, and the jump in progress. It MUST be JSON.
 - **FR-002**: Systems, bodies and commodities MUST be stored by id, never by position in a list.
 - **FR-003**: Every key except the essential ones (version, current system, ship position) MUST be
   optional with a safe default equal to the new game's value.
@@ -114,7 +114,8 @@ to after the ship is destroyed.
 
 - **FR-006**: Loading MUST restore every stored value exactly, and MUST issue a move or dock order
   again from the saved ship, order an aligning jump again, and load a transitioning jump as arrived:
-  at the destination's edge, at rest, facing inward, with no fade.
+  at the destination's edge, at rest, facing inward, with no fade. One exception to "exactly": a
+  battery charge above the ship's current capacity loads as a full battery (SKY-119).
 - **FR-007**: A docked save MUST load docked, so the docked screen opens, with the market closed.
 - **FR-008**: The first frame after a load MUST draw the ship at its loaded pose, not blended from
   the origin.

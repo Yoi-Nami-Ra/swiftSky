@@ -87,8 +87,8 @@ public enum Simulation {
                 state.lastEngineActivity = .zero
             }
             if state.jumpFadeTicksRemaining > 0 { state.jumpFadeTicksRemaining -= 1 }
-            // Shields recharge every tick, docked or not: nothing pauses (SKY-59, SKY-95).
-            state.ships[state.playerShipSlot].health.tick()
+            // Shields and battery recharge every tick, docked or not (SKY-59, SKY-95, SKY-119).
+            state.ships[state.playerShipSlot].tickSystems()
         }
         state.tickCount += UInt64(ticks)
     }
@@ -171,9 +171,9 @@ public enum Simulation {
             // does not move between ticks while docked.
             previousPose = ShipPose(state.playerShip)
         }
-        // Shields recharge whether or not the ship moved (SKY-59, SKY-95).
+        // Shields and battery recharge whether or not the ship moved (SKY-59, SKY-95, SKY-119).
         for _ in 0..<ticks {
-            state.ships[state.playerShipSlot].health.tick()
+            state.ships[state.playerShipSlot].tickSystems()
         }
         state.tickCount += UInt64(ticks)
     }

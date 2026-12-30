@@ -40,6 +40,7 @@ public struct SavedGame: Codable, Equatable, Sendable {
         var hull: Double
         var shields: Double
         var shieldDelayTicks: Int
+        var batteryCharge: Double
     }
 
     /// Exactly one of the two keys.
@@ -106,7 +107,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
             hold: hold,
             hull: player.health.hull,
             shields: player.health.shields,
-            shieldDelayTicks: player.health.rechargeDelayRemaining
+            shieldDelayTicks: player.health.rechargeDelayRemaining,
+            batteryCharge: player.energy.charge
         )
         if let target = state.docked {
             docked = try bodyID(target.bodyIndex)
@@ -193,6 +195,7 @@ public struct SavedGame: Codable, Equatable, Sendable {
             shields: ship.shields,
             rechargeDelayRemaining: ship.shieldDelayTicks
         )
+        player.energy = ShipEnergy(charge: ship.batteryCharge)
 
         var state = SimulationState()
         // Before any order: the planned path records the tick.
@@ -255,6 +258,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         try require((0...ShipHealth.defaultHull).contains(ship.hull), "ship.hull")
         try require((0...ShipHealth.defaultShields).contains(ship.shields), "ship.shields")
         try require(ship.shieldDelayTicks >= 0, "ship.shieldDelayTicks")
+        // No upper rule: the battery may have shrunk since the save (SKY-119).
+        try require(ship.batteryCharge.isFinite && ship.batteryCharge >= 0, "ship.batteryCharge")
         if let order {
             try require((order.destination == nil) != (order.dockBody == nil), "order")
             try require(order.destination?.isFinite ?? true, "order.destination")
@@ -302,6 +307,7 @@ extension SavedGame.SavedShip {
         shields = try keys.decodeIfPresent(Double.self, forKey: .shields) ?? new.health.shields
         shieldDelayTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldDelayTicks)
             ?? new.health.rechargeDelayRemaining
+        batteryCharge = try keys.decodeIfPresent(Double.self, forKey: .batteryCharge) ?? new.energy.charge
     }
 }
 

@@ -35,6 +35,7 @@ struct SavedGameTests {
         state.credits = 940
         state.insertShip(Ship())
         state.damage(130)
+        _ = state.playerShip.energy.draw(62.7)
         return state
     }
 
@@ -47,6 +48,7 @@ struct SavedGameTests {
         #expect(loaded.nextShipID == state.nextShipID)
         #expect(bits(loaded.playerShip) == bits(state.playerShip))
         #expect(bits(loaded.playerShip.health) == bits(state.playerShip.health))
+        #expect(bits(loaded.playerShip.energy) == bits(state.playerShip.energy))
         #expect(loaded.playerShip.hold == state.playerShip.hold)
         #expect(bits(loaded.docked) == bits(state.docked))
         #expect(loaded.autopilot.order == state.autopilot.order)
@@ -208,6 +210,7 @@ struct SavedGameTests {
             (#", "hull": 101"#, "ship.hull"),
             (#", "shields": -1"#, "ship.shields"),
             (#", "shieldDelayTicks": -1"#, "ship.shieldDelayTicks"),
+            (#", "batteryCharge": -1"#, "ship.batteryCharge"),
         ]
         for (ship, key) in ships {
             #expect(rejection(file(ship: ship)) == .invalidValue(key: key), "\(ship)")
@@ -254,6 +257,19 @@ struct SavedGameTests {
         #expect(again.playerShip.hold == state.playerShip.hold)
         // With the shipped sizes the same file is the full hold it was.
         #expect(try old.state(galaxy: galaxy, commodities: commodities).playerShip.hold.free == 0)
+    }
+
+    @Test func batteryChargeIsSavedAndDefaultsToFull() throws {
+        func charge(_ ship: String) throws -> Double {
+            try SavedGame.decode(Data(file(ship: ship).utf8))
+                .state(galaxy: galaxy, commodities: commodities).playerShip.energy.charge
+        }
+        #expect(try charge(#", "batteryCharge": 12.5"#) == 12.5)
+        #expect(try charge(#", "batteryCharge": 0"#) == 0)
+        // A save from before SKY-119.
+        #expect(try charge("") == ShipEnergy.defaultCapacity)
+        // A save from when the battery was larger: full, not rejected.
+        #expect(try charge(#", "batteryCharge": 250"#) == ShipEnergy.defaultCapacity)
     }
 
     @Test func extraKeysAreIgnored() {
