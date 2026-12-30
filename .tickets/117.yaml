@@ -10,10 +10,35 @@ description: |
 
   Done when: headless tests cover chart states, legal and unlicensed routes,
   unknown routes and a visible-but-unreachable system.
+  Refine (2026-12-30):
+  - SKY-55 is done, so this ticket is unblocked. GalaxyMap already
+    holds systems, map positions, two-way lanes and BFS route
+    finding; this ticket adds chart/licence state on top, it does
+    not rebuild the map.
+  - Chart state lives per lane and per system: unknown,
+    known-unlicensed, licensed, story-hidden. State is saved;
+    older saves default every lane to licensed so existing routes
+    keep working.
+  - Route finding uses known lanes only and reports legality per
+    leg; an unlicensed leg is reported, not silently dropped or
+    silently allowed.
+  - A visible-but-unreachable system (New Eden on old charts) is a
+    first-class case: shown on the chart, route returns none with
+    a named reason.
+  - Wormholes stay story events, not ordinary lanes; no wormhole
+    mechanics in this ticket.
+
+  Done when:
+  - Headless tests cover all four chart states, legal route,
+    route with an unlicensed leg flagged per leg, unknown lanes
+    excluded from routing, visible-but-unreachable system,
+    save/load round trip of chart state.
+  - Existing GalaxyMap route tests still pass unchanged for the
+    all-licensed default.
 platform: macos
 status: refine
 phase: Phase1
 priority: high
 parent: 48
-blocked_by: [55]
+blocked_by: []
 designs: []
