@@ -96,3 +96,38 @@ checked): iPad Air 11-inch (M4) simulator, AF43981D-D1F6-464D-9A68-5E7A31055687,
 `=== COUNTS PASSED`. Locations 27, 53, 10, 15, 8, 4; hits 0, 0, 0, 205, 205, 205 (same order as the table
 above). Both samples bound `swiftSky.fullscreenQuad` at 0x00000001026109c0 and `swiftSky.quadVertices` at
 0x0000000102610900 (offset 0, index 0, 32 bytes, `-1 -1 1 -1 -1 1 1 1`) and drew 4, 0, 4.
+
+## Both probes repaired and re-run (2026-12-25)
+
+Both probes exited 1 on `main` (1d1d926). Three causes, each reproduced there; the count checks are unchanged:
+
+- **Bodies drawn.** Since 024 the star system's five bodies are drawn too: 620 draws for 103 presents on
+  macOS. Both probes now pass `--no-bodies`. `--no-background`, passed since SKY-35, is still needed: without
+  it the space image is drawn instead of the quad the samples expect.
+- **Attached during start-up (iOS).** lldb attached 4 s after launch, while the renderer was still being
+  built: `pipeline_new` hit 2 and `present` 0. The probe now waits for the first presented frame.
+- **Interrupt race (both).** `process interrupt` fails with "Process is not running" when it lands while lldb
+  handles an auto-continue breakpoint, and `--batch` then skips `breakpoint list`, so no breakpoint had a
+  location or a count. `probe_lldb.py` tries the stop again until it lasts.
+
+After the repair, Xcode 27.3 (27C47), Debug builds, both probes run at the same time, exit 0,
+`=== COUNTS PASSED`:
+
+| Breakpoint | iOS locations | iOS hits | macOS locations | macOS hits |
+|------------|------|------|------|------|
+| `pipeline_new` | 27 | 0 | 63 | 0 |
+| `buffer_new` | 53 | 0 | 63 | 0 |
+| `set_viewport` | 10 | 0 | 15 | 0 |
+| `set_pipeline` | 15 | 157 | 23 | 374 |
+| `draw` | 8 | 156 | 15 | 374 |
+| `present` | 4 | 156 | 5 | 373 |
+
+- iOS: iPad Air 11-inch (M4) simulator, 7B254DB1-6DCE-4A73-ABC4-FFA68BAF37E6, iOS 27.3. Pipeline
+  `swiftSky.fullscreenQuad` at 0x00000001041fc780, buffer `swiftSky.quadVertices` at 0x00000001041fc6c0.
+- macOS 27.2.1, Apple silicon. Pipeline `swiftSky.fullscreenQuad` at 0x0000007b7e8e1800, buffer
+  `swiftSky.quadVertices` at 0x0000007b7eab9c00.
+- On both, both samples had the same addresses, offset 0, index 0, length 32, `-1 -1 1 -1 -1 1 1 1`, and
+  drew 4, 0, 4.
+
+The repaired probe still fails when it should: without `--no-bodies` the counts fail on both platforms
+(612 draws for 101 presents on macOS), and on a process that presents nothing it exits 1 after the 60 s wait.
