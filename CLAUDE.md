@@ -220,6 +220,12 @@ artifacts, keep them consistent with these templates.
   after the last damage, on every tick, docked too. All damage goes through `SimulationState.damage(_:)`,
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Nothing deals damage yet.
+- `Sources/SwiftSkySimulation/ShipEnergy.swift` (SKY-119) — `Ship.energy`: a battery (100 points, full at launch)
+  and a generator (10 per second), both placeholders written there only. A consumer calls `draw(_:)` on
+  `ships[playerShipSlot].energy` once per tick it runs, before `Ship.tickSystems()` at the end of the tick, which
+  recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
+  served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
+  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. Nothing draws energy yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it

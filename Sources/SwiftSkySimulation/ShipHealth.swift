@@ -53,10 +53,9 @@ public struct ShipHealth: Sendable, Equatable {
         rechargeDelayRemaining = Self.rechargeDelayTicks
     }
 
-    /// One tick of recovery: counts the delay down, then restores shields up to the maximum. A
-    /// destroyed ship recovers nothing.
+    /// One tick of recovery: counts the delay down, then restores shields up to the maximum. Called
+    /// through `Ship.tickSystems()`, which skips a destroyed ship.
     mutating func tick() {
-        guard !isDestroyed else { return }
         if rechargeDelayRemaining > 0 {
             rechargeDelayRemaining -= 1
         } else {

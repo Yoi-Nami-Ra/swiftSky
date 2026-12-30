@@ -12,7 +12,8 @@
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
-    [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health) + bits(state.autopilot) + bits(state.plannedPath)
+    [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health)
+        + bits(state.playerShip.energy) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
@@ -110,4 +111,9 @@ func bits(_ ship: Ship) -> [UInt64] {
 func bits(_ health: ShipHealth) -> [UInt64] {
     [health.maxHull, health.maxShields, health.hull, health.shields].map(\.bitPattern)
         + [UInt64(health.rechargeDelayRemaining)]
+}
+
+/// Generator and battery's exact bits (SKY-119), apart from the ship's for the same reason.
+func bits(_ energy: ShipEnergy) -> [UInt64] {
+    [energy.capacity, energy.outputPerSecond, energy.charge].map(\.bitPattern)
 }
