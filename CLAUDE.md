@@ -79,10 +79,11 @@ still-open docked screen reached from its Trade entry, its data through 025's sn
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
 never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState` — no
 `Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
-`nextShipID` is kept for SKY-57's save; stored ships are not simulated yet, SKY-63) and
+`nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
 `specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
 rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
 ship from its blended pose, steady under Reduce Motion; no art) and
+`specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch) and
 `specs/034-central-planet-arrow` (SKY-40: a Metal arrow on the screen edge pointing
 back to the current system's star while its disc is entirely off screen — 024
 FR-015 superseded the ticket's original landmark planet, so the star is the
@@ -204,9 +205,15 @@ artifacts, keep them consistent with these templates.
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
   the player's ship is flown, damaged, traded with or drawn; other active ships are stored.
+- Save and load (032, SKY-57): `Sources/SwiftSkySimulation/SavedGame.swift` (the version-1 JSON shape and its
+  rejections; a new state field that must survive a restart goes here) and, in `Sources/SwiftSkyPlatform/`,
+  `SaveStore.swift` (`resume.json` and `checkpoint.json` in Application Support/bundle id; a rejected file is
+  renamed aside), `SaveTriggers.swift` (which state goes to which slot) and `SaveWriter.swift` (a serial
+  queue). `FrameLoop.saveNow()` and the quit path work without a frame, within 1 s. `readCheckpoint` is not
+  wired (SKY-64).
 - `Sources/SwiftSkySimulation/Ship.swift` and `ShipMotion.swift` — the ship, its limits, the control
   input and the per-tick rule. `ShipMotion.swift` imports
-  `Darwin` for `cos`/`sin`; `Commodity.swift` is the one file that imports `Foundation`. Angles are radians in code; tests compare states bit for bit with
+  `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
   shields absorb first, the overflow goes into the hull, and shields recharge at 10 points per second 3 s
@@ -214,8 +221,8 @@ artifacts, keep them consistent with these templates.
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Nothing deals damage yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
-  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so the
-  logic layer's only `Foundation` file, and `Ship.hold`: a capacity in tons and an amount per commodity, with
+  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so it
+  imports `Foundation`, and `Ship.hold`: a capacity in tons and an amount per commodity, with
   add and remove that reject a negative amount, an unknown commodity and a total over capacity, leaving the
   hold unchanged. `Package.swift` declares the resource; the logic layer still has no package dependencies.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
@@ -225,8 +232,8 @@ artifacts, keep them consistent with these templates.
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
   commodities in whole credits with `buy > sell`, and tuned so ore and electronics route profitably between the
-  two stations. It is loaded once on the launch path into `StationMarketData` (the logic layer's second
-  `Foundation` file beside `Commodity.swift`, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
+  two stations. It is loaded once on the launch path into `StationMarketData` (a
+  `Foundation` file, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
   missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
   JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
   the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`).
@@ -296,7 +303,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkyRendering/EngineFlamePlacement.swift` and `EngineFlames.swift` (031,
   SKY-41) — the engine flames: pure placement (nozzle fractions of `GameSpace.shipLength`,
   pair by angular-acceleration sign, whole-pixel centre shared with the sprite) and one
-  additive instanced pipeline of at most three procedural plumes, drawn just before the
+  instanced pipeline of at most three procedural plumes, blended "over" with extra coverage at
+  the edge so they show in front of the star (research R5), drawn just before the
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
@@ -313,7 +321,7 @@ artifacts, keep them consistent with these templates.
   stores the launch system (`systems.first`, loaded once from the bundled JSON with `Bundle.module`)
   and builds the frame's value in step 4d at the frame's last completed tick, `?? .empty` for the
   load-failed launch, so nothing draws. `StarSystem.swift` imports Darwin only, for `cos`/`sin`;
-  `StarSystemList.swift` is the logic layer's second Foundation file (after `Commodity.swift`),
+  `StarSystemList.swift` is a Foundation file,
   launch-time only, and a file breaking any rule fails to load whole with a `StarSystemListError`
   naming the rule — never a partial list. `Package.swift` declares the resource.
   Since 026 a body may carry `dockingRadius: Double?` (finite, at least `max(2, size·√2/2)`, never on
@@ -469,7 +477,9 @@ artifacts, keep them consistent with these templates.
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
   body nearest the ship, opening the docked screen at launch, and `--debug-docked-quiet` the same
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
-  docked screen). `--debug-text` draws the test string with live FPS, and
+  docked screen). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  loading (032); `--debug-docked`, `--debug-docked-quiet` and `--debug-ship-spin` imply `--no-save`, which wins.
+  `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`
   runs `./Scripts/verify.sh` on `xcode-27` (Xcode 27.2; it only makes sure the Metal toolchain is there
@@ -488,8 +498,16 @@ artifacts, keep them consistent with these templates.
   it blocks force pushes and deletion (`CI.md`). **Never attach a self-hosted
   runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
   GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
+  **Manual tests**: a pull request whose change needs testing by hand carries the GitHub label `manual-test`
+  and has a **Manual tests** section in its description: a checklist of what to check, on which platform
+  (macOS/iOS), and what counts as passed. The author adds the label, or a reviewer asks for it, and it stays
+  on for good. The person testing ticks the checklist off and adds the label `manual-test-passed`. That
+  sign-off holds for the tested head only: whoever pushes a later commit removes `manual-test-passed` and
+  unticks what must be tested again. Never merge a pull request that has `manual-test` without
+  `manual-test-passed`, even with green checks: GitHub does not enforce this rule.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
-  simulator with `--no-ship --no-debug-overlay`, attaches lldb and counts Metal calls over 10 s (presents,
+  simulator with `--no-ship --no-debug-overlay --no-background --no-bodies --no-save`, attaches lldb, waits for the
+  first frame and counts Metal calls over 10 s (presents,
   draws, pipeline bindings, `setViewport:`, pipeline-state and buffer creation), then samples the bound
   pipeline, vertex buffer and draw twice, 5 s apart, on the frame-loop thread of the process the counts
   checked. It exits 1, before the

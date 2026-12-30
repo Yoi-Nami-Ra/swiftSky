@@ -67,6 +67,22 @@ public enum Docking {
     /// loader's validation takes `max` of this and the body's circumscribed radius.
     public static let minimumRadius: Double = 2
 
+    /// The body at `index` as a dock target, or `nil` when it is not dockable (026 FR-002): the one
+    /// statement of the rule, for the walks below and a loaded save (032).
+    ///
+    /// The dockability flag is the radius's presence; the star and orbiting bodies are excluded
+    /// twice over — the loader already rejects a radius on either (C11), and the defence here keeps
+    /// a hand-built system honest (FR-014: no match, no crash). A dockable body is fixed, so its
+    /// centre is its stored position.
+    static func dockTarget(at index: Int, in system: StarSystem) -> DockTarget? {
+        let body = system.bodies[index]
+        guard let radius = body.dockingRadius,
+              body.kind != .star,
+              case .fixed(let centre) = body.placement
+        else { return nil }
+        return DockTarget(bodyIndex: index, centre: centre, dockingRadius: radius)
+    }
+
     /// The hit-test (026 FR-001, contracts/docking.md C3): the dockable body whose closed zone
     /// contains `point` — distance from the body's centre at most its docking radius, inclusive —
     /// for the order-time dock decision in `SimulationState.setOrder(to:system:)`.
@@ -82,20 +98,14 @@ public enum Docking {
         guard point.x.isFinite, point.y.isFinite else { return nil }
         var target: DockTarget?
         var bestDistance = Double.infinity
-        for (index, body) in system.bodies.enumerated() {
-            // The dockability flag is the radius's presence (FR-002); the star and orbiting
-            // bodies are excluded twice over — the loader already rejects a radius on either
-            // (C11), and the defence here keeps a hand-built system honest (FR-014: no match, no
-            // crash). A dockable body is fixed, so its centre is its stored position.
-            guard let radius = body.dockingRadius else { continue }
-            guard body.kind != .star else { continue }
-            guard case .fixed(let centre) = body.placement else { continue }
-            let dx = point.x - centre.x
-            let dy = point.y - centre.y
+        for index in system.bodies.indices {
+            guard let candidate = dockTarget(at: index, in: system) else { continue }
+            let dx = point.x - candidate.centre.x
+            let dy = point.y - candidate.centre.y
             let distance = (dx * dx + dy * dy).squareRoot()
             // Inclusive on the zone's edge; strict on the best, so a tie keeps the earlier body.
-            if distance <= radius && distance < bestDistance {
-                target = DockTarget(bodyIndex: index, centre: centre, dockingRadius: radius)
+            if distance <= candidate.dockingRadius && distance < bestDistance {
+                target = candidate
                 bestDistance = distance
             }
         }
@@ -118,20 +128,14 @@ public enum Docking {
         guard position.x.isFinite, position.y.isFinite else { return nil }
         var target: DockTarget?
         var bestDistance = Double.infinity
-        for (index, body) in system.bodies.enumerated() {
-            // The dockability flag is the radius's presence (FR-002); the star and orbiting
-            // bodies are excluded twice over — the loader already rejects a radius on either
-            // (C11), and the defence here keeps a hand-built system honest (FR-014: no match, no
-            // crash). A dockable body is fixed, so its centre is its stored position.
-            guard let radius = body.dockingRadius else { continue }
-            guard body.kind != .star else { continue }
-            guard case .fixed(let centre) = body.placement else { continue }
-            let dx = position.x - centre.x
-            let dy = position.y - centre.y
+        for index in system.bodies.indices {
+            guard let candidate = dockTarget(at: index, in: system) else { continue }
+            let dx = position.x - candidate.centre.x
+            let dy = position.y - candidate.centre.y
             let distance = (dx * dx + dy * dy).squareRoot()
             // Strict on the best, so a tie keeps the earlier body (FR-001).
             if distance < bestDistance {
-                target = DockTarget(bodyIndex: index, centre: centre, dockingRadius: radius)
+                target = candidate
                 bestDistance = distance
             }
         }

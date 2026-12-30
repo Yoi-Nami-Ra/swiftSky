@@ -68,7 +68,7 @@ let package = Package(
         // Its imports are the C library (Darwin), for cos/sin in ShipMotion.swift (004 research R3),
         // and Foundation in Commodity.swift, StarSystemList.swift and StationMarketData.swift, for
         // Bundle.module and JSONDecoder (022 research R1, SKY-52; 024 research R1, SKY-49; 028
-        // research R2, SKY-53).
+        // research R2, SKY-53), and in SavedGame.swift for the save's JSON (032, SKY-57).
         .target(
             name: "SwiftSkySimulation",
             resources: [
@@ -110,7 +110,16 @@ let package = Package(
         // Depended on by the platform layer only.
         .target(
             name: "SwiftSkyAllocationCounter",
-            cSettings: [.define("SWIFTSKY_INSTRUMENTATION", .when(configuration: .debug))]
+            cSettings: [
+                .define("SWIFTSKY_INSTRUMENTATION", .when(configuration: .debug)),
+                // Hardening warnings (SKY-111): Xcode's target-level warning settings never reach a
+                // package target. `unsafeFlags` is allowed because this is the root package.
+                .unsafeFlags([
+                    "-Werror=return-type", "-Werror=implicit-function-declaration",
+                    "-Wuninitialized", "-Wconditional-uninitialized",
+                    "-Wimplicit-fallthrough", "-Wshorten-64-to-32",
+                ]),
+            ]
         ),
 
         // PLATFORM LAYER — depends on both. Owns the frame loop, surface hosting, and lifecycle.
@@ -127,6 +136,8 @@ let package = Package(
         .testTarget(
             name: "SwiftSkySimulationTests",
             dependencies: ["SwiftSkySimulation"],
+            // The checked-in essential-keys save (032, SKY-57).
+            resources: [.copy("Fixtures")],
             swiftSettings: layerSettings
         ),
 

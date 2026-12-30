@@ -1,0 +1,237 @@
+import Foundation
+import Testing
+
+@testable import SwiftSkySimulation
+
+/// The save file (032, SKY-57): round trips of every state shape, defaults and rejections.
+@Suite("Saved game")
+struct SavedGameTests {
+    private let galaxy: GalaxyMap
+    private let commodities: CommodityList
+    private let haven: StarSystem
+
+    init() throws {
+        galaxy = try GalaxyMap.load()
+        commodities = try CommodityList.load()
+        haven = galaxy.systems[0].system
+    }
+
+    /// Saves, reads the bytes back and rebuilds the state.
+    private func reload(_ state: SimulationState) throws -> SimulationState {
+        let data = try SavedGame(state, galaxy: galaxy, commodities: commodities).encoded()
+        return try SavedGame.decode(data).state(galaxy: galaxy, commodities: commodities)
+    }
+
+    /// A ship mid-flight with every saved value away from its default.
+    private func flying(at position: Vector2 = Vector2(x: 120.5, y: -0.0)) -> SimulationState {
+        var ship = Ship(
+            position: position,
+            velocity: Vector2(x: -0.0, y: 3.25),
+            heading: 1.5,
+            angularVelocity: 0.125
+        )
+        _ = ship.hold.add(3, of: "ore", in: commodities)
+        var state = SimulationState(tickCount: 5_400, ship: ship)
+        state.credits = 940
+        state.insertShip(Ship())
+        state.damage(130)
+        return state
+    }
+
+    /// Exact equality of everything a save keeps.
+    private func expectSaved(_ loaded: SimulationState, equals state: SimulationState) {
+        #expect(loaded.tickCount == state.tickCount)
+        #expect(loaded.currentSystemIndex == state.currentSystemIndex)
+        #expect(loaded.credits == state.credits)
+        #expect(loaded.playerShipID == state.playerShipID)
+        #expect(loaded.nextShipID == state.nextShipID)
+        #expect(bits(loaded.playerShip) == bits(state.playerShip))
+        #expect(bits(loaded.playerShip.health) == bits(state.playerShip.health))
+        #expect(loaded.playerShip.hold == state.playerShip.hold)
+        #expect(bits(loaded.docked) == bits(state.docked))
+        #expect(loaded.autopilot.order == state.autopilot.order)
+        #expect(loaded.jump == state.jump)
+        #expect(!loaded.marketOpen)
+        #expect(loaded.tradeReceipt == SimulationState().tradeReceipt)
+        #expect(loaded.jumpFadeAlpha == (state.jump?.transitionProgress ?? 0))
+    }
+
+    @Test func freeShip() throws {
+        let state = flying()
+        let loaded = try reload(state)
+        expectSaved(loaded, equals: state)
+        #expect(loaded.plannedPath == .empty)
+    }
+
+    @Test func moveOrderIsIssuedAgainAndStaysPlain() throws {
+        var state = flying()
+        // Inside Cradle's dock zone, given without a system: a plain order.
+        state.setOrder(to: Vector2(x: 400, y: -0.0))
+        let loaded = try reload(state)
+        expectSaved(loaded, equals: state)
+        #expect(loaded.autopilot.order?.dockTarget == nil)
+        #expect(bits(loaded.plannedPath) == bits(state.plannedPath))
+    }
+
+    @Test func dockOrder() throws {
+        var state = flying()
+        state.setOrder(to: Vector2(x: 410, y: 0), system: haven)
+        let loaded = try reload(state)
+        #expect(loaded.autopilot.order?.dockTarget?.bodyIndex == 3)
+        expectSaved(loaded, equals: state)
+        #expect(bits(loaded.plannedPath) == bits(state.plannedPath))
+    }
+
+    @Test func aligningJumpIsOrderedAgain() throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        #expect(state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: true) == nil)
+        let loaded = try reload(state)
+        expectSaved(loaded, equals: state)
+        #expect(loaded.jump?.phase == .aligning)
+        #expect(loaded.jump?.reduceMotion == true)
+    }
+
+    @Test func transitioningJumpLoadsArrivedWithoutFade() throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false)
+        while !state.isJumpTransitioning { state = Simulation.advance(state, ticks: 1) }
+        let loaded = try reload(state)
+        let arrived = Simulation.advance(state, ticks: Jump.transitionTicks)
+        #expect(arrived.currentSystemIndex == 1)
+        #expect(loaded.currentSystemIndex == 1)
+        #expect(loaded.jump == nil)
+        #expect(loaded.jumpFadeAlpha == 0)
+        #expect(bits(loaded.playerShip) == bits(arrived.playerShip))
+    }
+
+    @Test func dockedLoadsDockedWithTheMarketClosed() throws {
+        var state = flying(at: Vector2(x: 400, y: 0))
+        state.dock(at: try #require(Docking.dockTarget(under: Vector2(x: 400, y: 0), in: haven)))
+        state.marketOpen = true
+        let loaded = try reload(state)
+        #expect(loaded.docked != nil)
+        expectSaved(loaded, equals: state)
+    }
+
+    @Test func arrivedOrderLoadsArrived() throws {
+        var state = SimulationState()
+        state.setOrder(to: Vector2(x: 0, y: 50))
+        state = Simulation.advance(state, ticks: 600)
+        #expect(state.autopilot.phase == .arrived)
+        #expect(try reload(state).autopilot.phase == .arrived)
+    }
+
+    @Test func jumpOverAMissingLaneIsDropped() throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false)
+        var saved = try SavedGame(state, galaxy: galaxy, commodities: commodities)
+        // Anvil has no lane from Haven.
+        saved.jump?.destination = "anvil"
+        let loaded = try saved.state(galaxy: galaxy, commodities: commodities)
+        #expect(loaded.jump == nil)
+        #expect(loaded.currentSystemIndex == 0)
+    }
+
+    @Test func essentialKeysAloneLoadWithDefaults() throws {
+        let url = try #require(Bundle.module.url(
+            forResource: "save-v1-essential", withExtension: "json", subdirectory: "Fixtures"
+        ))
+        let loaded = try SavedGame.decode(Data(contentsOf: url))
+            .state(galaxy: galaxy, commodities: commodities)
+        let expected = SimulationState(
+            tickCount: 0,
+            ship: Ship(position: Vector2(x: 120.5, y: -40), velocity: .zero, heading: 0, angularVelocity: 0)
+        )
+        #expect(loaded == expected)
+    }
+
+    /// The reason a file is refused, from either step of a load; `nil` when it loads.
+    private func rejection(_ json: String) -> SaveRejection? {
+        do {
+            _ = try SavedGame.decode(Data(json.utf8)).state(galaxy: galaxy, commodities: commodities)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// A version-1 file with `top` added beside the essential keys and `ship` inside the ship.
+    private func file(_ top: String = "", ship: String = "", system: String = "haven") -> String {
+        """
+        {"version": 1, "system": "\(system)", "ship": {"position": {"x": 0, "y": 0}\(ship)}\(top)}
+        """
+    }
+
+    @Test func brokenFilesAreMalformed() {
+        let files = [
+            "",
+            "not json",
+            "{}",
+            #"{"version": 1, "ship": {"position": {"x": 0, "y": 0}}}"#,
+            #"{"version": 1, "system": "haven"}"#,
+            #"{"version": 1, "system": "haven", "ship": {}}"#,
+            file(#", "credits": "many""#),
+            file(#", "tickCount": -1"#),
+            file(#", "credits": 1e999"#),
+            file(#", "jump": {"phase": "aligning"}"#),
+        ]
+        for json in files {
+            guard case .malformed = rejection(json) else {
+                Issue.record("not malformed: \(json)")
+                continue
+            }
+        }
+    }
+
+    @Test func newerVersionWithAnotherShape() {
+        #expect(rejection(#"{"version": 2, "world": []}"#) == .newerVersion(2))
+        #expect(rejection(#"{"version": 0}"#) == .invalidValue(key: "version"))
+    }
+
+    @Test func unknownIDs() {
+        #expect(rejection(file(system: "nowhere")) == .unknownID("nowhere"))
+        #expect(rejection(file(ship: #", "hold": {"gold": 1}"#)) == .unknownID("gold"))
+        #expect(rejection(file(#", "docked": "nope""#)) == .unknownID("nope"))
+        // A star and a planet are not dockable.
+        #expect(rejection(file(#", "docked": "star""#)) == .unknownID("star"))
+        #expect(rejection(file(#", "order": {"dockBody": "planet-a"}"#)) == .unknownID("planet-a"))
+        let jump = #", "jump": {"destination": "nowhere", "phase": "aligning"}"#
+        #expect(rejection(file(jump)) == .unknownID("nowhere"))
+    }
+
+    @Test func valuesOutsideTheirRules() {
+        let ships: [(String, String)] = [
+            (#", "heading": 4"#, "ship.heading"),
+            (#", "cargoCapacity": -1"#, "ship.cargoCapacity"),
+            (#", "hold": {"ore": -1}"#, "ship.hold"),
+            (#", "hold": {"ore": 11, "food": 10}"#, "ship.hold"),
+            (#", "hull": 101"#, "ship.hull"),
+            (#", "shields": -1"#, "ship.shields"),
+            (#", "shieldDelayTicks": -1"#, "ship.shieldDelayTicks"),
+        ]
+        for (ship, key) in ships {
+            #expect(rejection(file(ship: ship)) == .invalidValue(key: key), "\(ship)")
+        }
+        let order = #""order": {"destination": {"x": 0, "y": 0}}"#
+        let jump = #""jump": {"destination": "vesper", "phase": "aligning"}"#
+        let tops: [(String, String)] = [
+            (#""tickCount": 9223372036854775808"#, "tickCount"),
+            (#""credits": -1"#, "credits"),
+            (#""playerShipID": 0"#, "playerShipID"),
+            (#""playerShipID": 2"#, "nextShipID"),
+            (#""order": {}"#, "order"),
+            (#""order": {"destination": {"x": 0, "y": 0}, "dockBody": "station"}"#, "order"),
+            (#""docked": "station", "# + order, "order"),
+            (#""docked": "station", "# + jump, "jump"),
+            (order + ", " + jump, "jump"),
+            (#""jump": {"destination": "vesper", "phase": "arrived"}"#, "jump.phase"),
+        ]
+        for (top, key) in tops {
+            #expect(rejection(file(", " + top)) == .invalidValue(key: key), "\(top)")
+        }
+    }
+
+    @Test func extraKeysAreIgnored() {
+        #expect(rejection(file(#", "fuel": 3"#, ship: #", "armour": 1"#)) == nil)
+    }
+}

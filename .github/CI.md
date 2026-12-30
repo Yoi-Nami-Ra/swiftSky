@@ -35,6 +35,9 @@ Every one of these workflows runs on every pull request against `main` (no path 
 check is never missing for a reason other than a failed or unapproved run. A new path filter would make a
 required check wait forever. That is why a ticket-only change skips steps inside the jobs, not the jobs.
 
+A pull request labelled `manual-test` also needs the label `manual-test-passed` before it is merged. GitHub
+does not enforce this one; see "Manual tests" in `CLAUDE.md`.
+
 A pull request runs its own copy of the workflows and `Scripts/verify.sh`, so read its changes to
 `.github/` and `Scripts/` before trusting its checks.
 

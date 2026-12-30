@@ -316,7 +316,7 @@ if [ -d swiftSky.xcodeproj ]; then
             -derivedDataPath .build/release-check CLANG_MODULES_PRUNE_AFTER=0 \
             CODE_SIGNING_ALLOWED=NO -quiet || return 1
         found=$(strings -a .build/release-check/Build/Products/Release/swiftSky.app/Contents/MacOS/swiftSky |
-            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | t  free |debug-docked|no-bodies|no-background|market open|screen leave applied' || true)
+            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | t  free |debug-docked|no-save|reset-save|no-bodies|no-background|market open|screen leave applied' || true)
         if [ -n "$found" ]; then
             printf 'instrumentation found in the Release executable:\n%s\n' "$found"
             return 1

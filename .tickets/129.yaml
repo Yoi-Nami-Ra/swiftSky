@@ -1,0 +1,20 @@
+id: 129
+title: "Commodity size in cargo units"
+type: feature
+description: |
+  Follow-up from SKY-93 (findings in that ticket, survey in
+  specs/sky-93-cargo-spike.md).
+
+  Add `size` (CU per item, default 1) to the commodity model and data.
+  Most commodities stay size = 1; a few bulk ones get size = 2-5 in the
+  balance pass (SKY-132), not here.
+
+  Done when: data validation rejects size < 1 and duplicate IDs (as
+  today); decoding and validation tests cover a missing size meaning 1.
+platform: macos
+status: ready
+phase: Phase1
+priority: high
+parent: 93
+blocked_by: []
+designs: []

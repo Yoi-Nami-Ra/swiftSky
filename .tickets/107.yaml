@@ -33,7 +33,7 @@ description: |
   unfolding mid-flight keeps the order, the planned path and the overlay
   correct.
 platform: ios
-status: ready
+status: done
 phase: Backlog
 priority: medium
 parent: null

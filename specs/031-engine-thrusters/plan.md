@@ -19,7 +19,7 @@ particle system or general effects abstraction (Principle V).
   activity. Nozzle positions are fractions of `GameSpace.shipLength`; the centre is
   snapped to a whole pixel exactly as `ShipSpritePlacement` snaps the sprite, so
   flames and sprite share the drawn pose. At most three flames: main plus one pair.
-- `EngineFlames` (rendering): one pipeline, additive blending, instanced quads
+- `EngineFlames` (rendering): one pipeline, premultiplied blending (R5), instanced quads
   expanded in the vertex shader; fragment shader shapes a teardrop plume with a hot
   core, cooling edge and optional flicker. Uniforms carry surface size, time and
   flicker amount (0 under Reduce Motion).

@@ -1,0 +1,19 @@
+id: 133
+title: "Cargo missions use the same hold"
+type: feature
+description: |
+  Follow-up from SKY-93, for when cargo missions exist.
+
+  A mission reserves a specific number of CU in the same hold as
+  trade. The UI shows trade and mission cargo separately, but the
+  limit is shared.
+
+  Done when: accepting a mission with an almost full hold is tested,
+  including the rejection path.
+platform: macos
+status: idea
+phase: Phase2
+priority: low
+parent: 93
+blocked_by: [130]
+designs: []
