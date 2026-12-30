@@ -7,12 +7,27 @@ description: |
   boosters and shield regeneration draw from the shared energy model.
   Ballistic weapons use minimal energy.
 
-  Done when: headless tests cover production, battery charging and capacity,
-  energy consumption and insufficient-energy rejection.
+  Refine (2026-12-30):
+  - Scope is the player's ship only, matching Simulation.advance today;
+    other ships get energy with SKY-63 (stored-ship simulation).
+  - Production, consumption and battery charge are tick-based and
+    deterministic; identical inputs give bit-identical energy state.
+  - Consumers register a per-tick draw; insufficient energy rejects the
+    action with a named reason, never a negative battery.
+  - Save format: battery charge is saved (SKY-57 defaults apply to older
+    saves); generator/battery capacities come from ship data, not the save.
+
+  Done when:
+  - Headless tests cover production, battery charging to capacity,
+    overflow surplus discarded, shared consumption by two consumers,
+    insufficient-energy rejection with named reason, determinism over a
+    long run, save/load round trip of battery charge.
+  - allocs=0 in the frame loop from energy bookkeeping, unconditionally
+    (manual checklist, 011 check 25).
 platform: macos
 status: refine
 phase: Phase1
 priority: high
 parent: 58
-blocked_by: [99]
+blocked_by: []
 designs: []
