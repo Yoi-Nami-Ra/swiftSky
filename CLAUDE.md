@@ -220,7 +220,8 @@ artifacts, keep them consistent with these templates.
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Nothing deals damage yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
-  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so it
+  the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
+  missing, not used by the hold until SKY-130) loaded once from the bundled JSON with `Bundle.module`, so it
   imports `Foundation`, and `Ship.hold`: a capacity in tons and an amount per commodity, with
   add and remove that reject a negative amount, an unknown commodity and a total over capacity, leaving the
   hold unchanged. `Package.swift` declares the resource; the logic layer still has no package dependencies.

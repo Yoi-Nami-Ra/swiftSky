@@ -6,16 +6,19 @@
 
 import Foundation
 
-/// One commodity: a stable id, a display name and a base price in whole credits.
+/// One commodity: a stable id, a display name, a base price in whole credits and the size of one item.
 public struct Commodity: Sendable, Equatable {
     public let id: String
     public let name: String
     public let basePrice: Int
+    /// Cargo units one item takes, at least 1 (SKY-129). The hold does not use it yet (SKY-130).
+    public let size: Int
 
-    public init(id: String, name: String, basePrice: Int) {
+    public init(id: String, name: String, basePrice: Int, size: Int) {
         self.id = id
         self.name = name
         self.basePrice = basePrice
+        self.size = size
     }
 }
 
@@ -29,9 +32,11 @@ public enum CommodityListError: Error, Equatable, Sendable {
     case emptyName(id: String)
     case emptyID
     case nonPositivePrice(id: String)
+    case nonPositiveSize(id: String)
 }
 
-/// The ordered, validated commodity list (1...16 entries, unique non-empty ids and names, positive prices).
+/// The ordered, validated commodity list (1...16 entries, unique non-empty ids and names, positive prices
+/// and sizes).
 public struct CommodityList: Sendable, Equatable {
     /// The most commodities a list (and a hold) can have.
     public static let maxCommodities = 16
@@ -52,11 +57,12 @@ public struct CommodityList: Sendable, Equatable {
             let id: String
             let name: String
             let basePrice: Int
+            let size: Int?
         }
         let commodities: [Entry]
     }
 
-    /// Decodes and validates `{ "commodities": [ { "id", "name", "basePrice" } ] }`.
+    /// Decodes and validates `{ "commodities": [ { "id", "name", "basePrice", "size" } ] }`. A missing `size` means 1.
     public init(decoding data: Data) throws(CommodityListError) {
         let file: FileShape
         do {
@@ -74,7 +80,9 @@ public struct CommodityList: Sendable, Equatable {
             if !seen.insert(entry.id).inserted { throw .duplicateID(entry.id) }
             if entry.name.isEmpty { throw .emptyName(id: entry.id) }
             if entry.basePrice <= 0 { throw .nonPositivePrice(id: entry.id) }
-            list.append(Commodity(id: entry.id, name: entry.name, basePrice: entry.basePrice))
+            let size = entry.size ?? 1
+            if size < 1 { throw .nonPositiveSize(id: entry.id) }
+            list.append(Commodity(id: entry.id, name: entry.name, basePrice: entry.basePrice, size: size))
         }
         commodities = list
     }

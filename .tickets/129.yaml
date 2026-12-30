@@ -12,7 +12,7 @@ description: |
   Done when: data validation rejects size < 1 and duplicate IDs (as
   today); decoding and validation tests cover a missing size meaning 1.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: high
 parent: 93
