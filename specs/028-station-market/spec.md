@@ -23,6 +23,10 @@ the spread between stations. User-facing strings live in the String Catalog (SKY
 tests cover buy and sell maths, not enough credits and a full hold; a profitable buy-here
 sell-there run works on iOS and macOS.
 
+**Amended by SKY-130**: trades are in items, not tons. Prices are per item, and a buy needs amount × the
+commodity's `size` in free cargo units. FR-008's zero trade is accepted except as a buy into a hold that is over
+capacity, where every buy is rejected.
+
 ## Overview
 
 022 gave the ship a hold full of nothing and a list of commodities with base prices that nothing

@@ -204,7 +204,7 @@ struct SavedGameTests {
             (#", "heading": 4"#, "ship.heading"),
             (#", "cargoCapacity": -1"#, "ship.cargoCapacity"),
             (#", "hold": {"ore": -1}"#, "ship.hold"),
-            (#", "hold": {"ore": 11, "food": 10}"#, "ship.hold"),
+            (#", "hold": {"ore": 9223372036854775807, "food": 1}"#, "ship.hold"),
             (#", "hull": 101"#, "ship.hull"),
             (#", "shields": -1"#, "ship.shields"),
             (#", "shieldDelayTicks": -1"#, "ship.shieldDelayTicks"),
@@ -229,6 +229,31 @@ struct SavedGameTests {
         for (top, key) in tops {
             #expect(rejection(file(", " + top)) == .invalidValue(key: key), "\(top)")
         }
+    }
+
+    /// The shipped list with every size replaced (SKY-130).
+    private func resized(to size: Int) throws -> CommodityList {
+        let entries = commodities.commodities.map {
+            #"{"id": "\#($0.id)", "name": "\#($0.name)", "basePrice": \#($0.basePrice), "size": \#(size)}"#
+        }
+        return try CommodityList(decoding: Data("{\"commodities\": [\(entries.joined(separator: ","))]}".utf8))
+    }
+
+    @Test func holdIsRebuiltWithTheCurrentSizesEvenOverCapacity() throws {
+        // A save from before the sizes: 20 ore, a full hold.
+        let old = try SavedGame.decode(Data(file(ship: #", "hold": {"ore": 20}"#).utf8))
+        let bulky = try resized(to: 3)
+        let ore = try #require(bulky.index(ofID: "ore"))
+        let state = try old.state(galaxy: galaxy, commodities: bulky)
+        #expect(state.playerShip.hold.amount(of: ore) == 20)
+        #expect(state.playerShip.hold.used == 60)
+        #expect(state.playerShip.hold.free == -40)
+        // The overfilled hold saves and loads again.
+        let data = try SavedGame(state, galaxy: galaxy, commodities: bulky).encoded()
+        let again = try SavedGame.decode(data).state(galaxy: galaxy, commodities: bulky)
+        #expect(again.playerShip.hold == state.playerShip.hold)
+        // With the shipped sizes the same file is the full hold it was.
+        #expect(try old.state(galaxy: galaxy, commodities: commodities).playerShip.hold.free == 0)
     }
 
     @Test func extraKeysAreIgnored() {

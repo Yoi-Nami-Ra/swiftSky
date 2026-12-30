@@ -82,10 +82,10 @@ struct ScreenSnapshotMarketTests {
         return state
     }
 
-    /// An open-market snapshot built from the fixtures, with the hold carrying `tons` of water.
-    private func openSnapshot(tonsOfWater: Int = 0) throws -> ScreenSnapshot {
+    /// An open-market snapshot built from the fixtures, with the hold carrying `amountOfWater` items of water.
+    private func openSnapshot(amountOfWater: Int = 0) throws -> ScreenSnapshot {
         var state = dockedState(marketOpen: true)
-        _ = state.playerShip.hold.add(tonsOfWater, of: 0)
+        _ = state.playerShip.hold.add(amountOfWater, of: 0, size: 1)
         return ScreenSnapshot(state: state, system: system(), market: try market())
     }
 
@@ -94,8 +94,8 @@ struct ScreenSnapshotMarketTests {
     @Test("An open market carries the wallet, the receipt, both prices per row and the hold facts")
     func openMarketCarriesData() throws {
         var state = dockedState(marketOpen: true)
-        _ = state.playerShip.hold.add(5, of: 0)
-        state.trade(.buy, commodity: 0, tons: 2, market: try market(), system: system())
+        _ = state.playerShip.hold.add(5, of: 0, size: 1)
+        state.trade(.buy, commodity: 0, amount: 2, market: try market(), system: system())
         let snapshot = ScreenSnapshot(state: state, system: system(), market: try market())
 
         #expect(snapshot.marketOpen)
@@ -104,8 +104,8 @@ struct ScreenSnapshotMarketTests {
         #expect(snapshot.marketPriceCount == 2)
         #expect(snapshot.marketPrices[0] == MarketPriceRow(buy: 12, sell: 7))
         #expect(snapshot.marketPrices[1] == MarketPriceRow(buy: 34, sell: 22))
-        #expect(snapshot.holdTons[0] == 7)
-        #expect(snapshot.holdTons[1] == 0)
+        #expect(snapshot.holdAmounts[0] == 7)
+        #expect(snapshot.holdAmounts[1] == 0)
         #expect(snapshot.holdUsed == 7)
         #expect(snapshot.holdCapacity == 20)
         // The receipt is the state's own — the last applied trade, seq included (C3).
@@ -120,8 +120,8 @@ struct ScreenSnapshotMarketTests {
         var state = dockedState(marketOpen: false)
         // Cargo and a trade exist — and still nothing is carried: a closed market has no
         // consumer, whatever the hold and the receipt hold (FR-017).
-        _ = state.playerShip.hold.add(5, of: 0)
-        state.trade(.buy, commodity: 0, tons: 1, market: try market(), system: system())
+        _ = state.playerShip.hold.add(5, of: 0, size: 1)
+        state.trade(.buy, commodity: 0, amount: 1, market: try market(), system: system())
         let snapshot = ScreenSnapshot(state: state, system: system(), market: try market())
 
         #expect(!snapshot.marketOpen)
@@ -129,7 +129,7 @@ struct ScreenSnapshotMarketTests {
         #expect(snapshot.tradeReceipt == ScreenSnapshot.noTrade)
         #expect(snapshot.marketPriceCount == 0)
         #expect(snapshot.marketPrices[0] == MarketPriceRow(buy: 0, sell: 0))
-        #expect(snapshot.holdTons[0] == 0)
+        #expect(snapshot.holdAmounts[0] == 0)
         #expect(snapshot.holdUsed == 0)
         #expect(snapshot.holdCapacity == 0)
     }
@@ -161,18 +161,18 @@ struct ScreenSnapshotMarketTests {
             seq: base.tradeReceipt.seq + 1,
             direction: base.tradeReceipt.direction,
             commodityIndex: base.tradeReceipt.commodityIndex,
-            tons: base.tradeReceipt.tons,
+            amount: base.tradeReceipt.amount,
             accepted: base.tradeReceipt.accepted,
             rejection: base.tradeReceipt.rejection
         )
         var buy = base; buy.marketPrices[0] = MarketPriceRow(buy: 99, sell: 7)
-        var tons = base; tons.holdTons[0] = 1
+        var amount = base; amount.holdAmounts[0] = 1
         var used = base; used.holdUsed = 1
         var count = base; count.marketPriceCount = 1
         #expect(base != credits)
         #expect(base != receipt)
         #expect(base != buy)
-        #expect(base != tons)
+        #expect(base != amount)
         #expect(base != used)
         #expect(base != count)
         // And the identity case: an equal build is equal.
@@ -186,10 +186,10 @@ struct ScreenSnapshotMarketTests {
         var state = dockedState(marketOpen: true)
         let market = try market(), system = system()
         // Two identical buys, each beyond the hold's space: the same reason, the same commodity,
-        // the same tons — the receipt's seq is the only difference.
-        let first = state.trade(.buy, commodity: 1, tons: 100, market: market, system: system)
+        // the same items — the receipt's seq is the only difference.
+        let first = state.trade(.buy, commodity: 1, amount: 100, market: market, system: system)
         let receiptOne = state.tradeReceipt
-        let second = state.trade(.buy, commodity: 1, tons: 100, market: market, system: system)
+        let second = state.trade(.buy, commodity: 1, amount: 100, market: market, system: system)
         let receiptTwo = state.tradeReceipt
         #expect(first == .rejected(.notEnoughHoldSpace))
         #expect(second == .rejected(.notEnoughHoldSpace))
@@ -313,8 +313,8 @@ struct ScreenSnapshotMarketTests {
     ) -> ScreenSnapshot {
         var prices = InlineArray<16, MarketPriceRow>(repeating: MarketPriceRow(buy: 0, sell: 0))
         prices[0] = MarketPriceRow(buy: waterBuy, sell: 7)
-        var tons = InlineArray<16, Int>(repeating: 0)
-        tons[0] = waterHeld
+        var amount = InlineArray<16, Int>(repeating: 0)
+        amount[0] = waterHeld
         return ScreenSnapshot(
             isDocked: true,
             dockedBodyName: "Port",
@@ -322,12 +322,12 @@ struct ScreenSnapshotMarketTests {
             marketOpen: marketOpen,
             credits: credits,
             tradeReceipt: TradeReceipt(
-                seq: receiptSeq, direction: .buy, commodityIndex: 0, tons: 0,
+                seq: receiptSeq, direction: .buy, commodityIndex: 0, amount: 0,
                 accepted: receiptSeq == 0, rejection: nil
             ),
             marketPrices: prices,
             marketPriceCount: 1,
-            holdTons: tons,
+            holdAmounts: amount,
             holdUsed: waterHeld,
             holdCapacity: 20
         )
@@ -354,7 +354,7 @@ struct ScreenSnapshotMarketTests {
         #expect(model.tradeReceipt == open.tradeReceipt)
         #expect(model.marketPrices[0] == MarketPriceRow(buy: 12, sell: 7))
         #expect(model.marketPriceCount == 2)
-        #expect(model.holdTons[0] == 0)
+        #expect(model.holdAmounts[0] == 0)
         #expect(model.holdUsed == 0)
         #expect(model.holdCapacity == 20)
 
@@ -366,7 +366,7 @@ struct ScreenSnapshotMarketTests {
             _ = model.credits
             _ = model.tradeReceipt
             _ = model.marketPrices[0]
-            _ = model.holdTons[0]
+            _ = model.holdAmounts[0]
             _ = model.holdUsed
         } onChange: {
             anyChange.set()
@@ -382,10 +382,10 @@ struct ScreenSnapshotMarketTests {
 
         let creditsChanged = ChangeFlag()
         let receiptChanged = ChangeFlag()
-        let tonsChanged = ChangeFlag()
+        let amountsChanged = ChangeFlag()
         withObservationTracking { _ = model.credits } onChange: { creditsChanged.set() }
         withObservationTracking { _ = model.tradeReceipt } onChange: { receiptChanged.set() }
-        withObservationTracking { _ = model.holdTons[0] } onChange: { tonsChanged.set() }
+        withObservationTracking { _ = model.holdAmounts[0] } onChange: { amountsChanged.set() }
 
         var sold = try openSnapshot()
         sold.credits = 1_000 + 16
@@ -394,17 +394,17 @@ struct ScreenSnapshotMarketTests {
         #expect(model.credits == 1_016)
         #expect(creditsChanged.isSet)
         #expect(!receiptChanged.isSet)
-        #expect(!tonsChanged.isSet)
+        #expect(!amountsChanged.isSet)
 
-        // A tons-only publish (a buy): only the hold fields fire.
+        // A hold-only publish (a buy): only the hold fields fire.
         let creditsChangedAgain = ChangeFlag()
         withObservationTracking { _ = model.credits } onChange: { creditsChangedAgain.set() }
         var bought = sold
-        bought.holdTons[0] = 3
+        bought.holdAmounts[0] = 3
         bought.holdUsed = 3
         model.apply(bought, sequence: 3)
-        #expect(model.holdTons[0] == 3)
-        #expect(tonsChanged.isSet)
+        #expect(model.holdAmounts[0] == 3)
+        #expect(amountsChanged.isSet)
         #expect(!creditsChangedAgain.isSet)
     }
 

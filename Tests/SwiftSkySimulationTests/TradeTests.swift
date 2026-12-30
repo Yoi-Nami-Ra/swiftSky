@@ -5,7 +5,7 @@ import Testing
 
 /// The buy rule pinned exactly (028 US1, spec FR-006, FR-008, FR-009, FR-011, contracts/trade.md
 /// C3–C6 and C10, research R4, R6, R14, quickstart checks 4–7): the wallet and hold deltas, the
-/// exact boundaries (a buy costing exactly the wallet, a buy of exactly the free tons), every
+/// exact boundaries (a buy costing exactly the wallet, a buy of exactly the free cargo units), every
 /// rejection reason with the wallet and hold bit-for-bit unchanged, the deterministic check
 /// order, and the receipt — `seq + 1` on **every** applied trade, accepted or rejected (R6).
 ///
@@ -19,7 +19,7 @@ import Testing
 /// system (`StarSystemList.load()`, the `MoveOrderRequestTests` precedent — the station Cradle,
 /// body index 3, id `"station"`, fixed at (400, 0); the planet Thistle at index 1; the second
 /// station Forge at index 4) and a crafted market whose table prices exactly what the task's
-/// maths needs — water at 10 cr/t for the nominal 5 t, ore at 200 for the exact-wallet boundary,
+/// maths needs — water at 10 cr each for the nominal 5 items, ore at 200 for the exact-wallet boundary,
 /// gold at 1001 for the one-credit-short rejection, and a crafted price at `Int.max` for the
 /// overflow case (R14's own edge: the product is rejected, never wrapped). A missing or bad
 /// bundled system file fails the tests here rather than passing them vacuously.
@@ -46,8 +46,8 @@ struct TradeTests {
     """
 
     /// The crafted market, one table for the shipped station `"station"`: water buy 10 (the
-    /// nominal 5 t = 50 cr) and sell 8 (the nominal 2-t sell = +16 cr, C7), ore buy 200 (5 t =
-    /// the whole 1,000-credit launch wallet) and sell 120, gold buy 1001 (1 t = one credit
+    /// nominal 5 items = 50 cr) and sell 8 (the nominal 2-item sell = +16 cr, C7), ore buy 200 (5 items =
+    /// the whole 1,000-credit launch wallet) and sell 120, gold buy 1001 (1 item = one credit
     /// short of it) and sell 500, and the crafted `Int.max` buy price the overflow case
     /// multiplies (R14). Every price passes the loader's own validation (`buy > sell > 0`).
     private static let marketJSON = """
@@ -69,11 +69,11 @@ struct TradeTests {
     }
 
     /// The crafted boundary market — the sell side's own numeric edge (R14): antique's sell
-    /// price is `Int.max − 1_000`, so a 1-ton sell from the 1,000-credit launch wallet lands
+    /// price is `Int.max − 1_000`, so a 1-item sell from the 1,000-credit launch wallet lands
     /// the wallet at exactly `Int.max` — the credits range's documented ceiling, reached
     /// through the transition alone — and any further sell overflows the wallet's sum, the
     /// sell-proceeds branch of `amountOverflow` (FR-009's second half). The same price's
-    /// 2-ton product overflows first: the product branch the buy half already pins, on the
+    /// 2-item product overflows first: the product branch the buy half already pins, on the
     /// sell side. Every price passes the loader's own validation (`buy > sell > 0`).
     private static let boundaryMarketJSON = """
     { "stations": [
@@ -98,7 +98,7 @@ struct TradeTests {
     private let station = DockTarget(bodyIndex: 3, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
 
     /// A state docked at the crafted market's station with the launch wallet (1,000 credits)
-    /// and the launch hold (20 t free). The logic layer's docked fact recorded directly, the
+    /// and the launch hold (20 cargo units free). The logic layer's docked fact recorded directly, the
     /// placement rules being the state's whatever got it there (026's own suite's precedent).
     /// `tickCount` 7 pins that the transition moves nothing but the wallet, the hold and the
     /// receipt.
@@ -110,7 +110,7 @@ struct TradeTests {
 
     /// The state's exact bits with the receipt's block masked out (StateBits's receipt block is
     /// 6 slots, `screenOpen` the last one) — the comparison a rejection's atomicity pin and a
-    /// zero-ton trade's only-the-receipt pin both need: everything but the receipt bit-equal.
+    /// zero-amount trade's only-the-receipt pin both need: everything but the receipt bit-equal.
     private func bitsExcludingReceipt(_ state: SimulationState) -> [UInt64] {
         var all = bits(state)
         let screenOpen = all.removeLast()
@@ -119,14 +119,14 @@ struct TradeTests {
         return all
     }
 
-    /// A crafted loaded hold — `tonsPerCommodity[i]` tons of commodity `i` in a 20-t hold: the
+    /// A crafted loaded hold — `amountPerCommodity[i]` items of commodity `i` in a 20-unit hold: the
     /// sell cases' stock, a crafted initial condition exactly like the docked fact itself (the
     /// placement rules got the state docked; here the hold's contents are simply given).
-    private func loadedHold(_ tonsPerCommodity: [Int]) -> CargoHold {
+    private func loadedHold(_ amountPerCommodity: [Int]) -> CargoHold {
         var hold = CargoHold(capacity: 20)
         var index = 0
-        while index < tonsPerCommodity.count {
-            _ = hold.add(tonsPerCommodity[index], of: index)
+        while index < amountPerCommodity.count {
+            _ = hold.add(amountPerCommodity[index], of: index, size: 1)
             index += 1
         }
         return hold
@@ -152,20 +152,20 @@ struct TradeTests {
 
     // MARK: - C3: the buy maths (quickstart check 4)
 
-    @Test("5 t at 10 cr/t from a 1,000-credit docked wallet: credits 950, hold 5 t, seq advances (C3)")
+    @Test("5 items at 10 cr each from a 1,000-credit docked wallet: credits 950, hold 5 items, seq advances (C3)")
     func buyMovesWalletAndHoldExactly() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState()
         let before = state
 
-        let outcome = state.trade(.buy, commodity: 0, tons: 5, market: market, system: system)
+        let outcome = state.trade(.buy, commodity: 0, amount: 5, market: market, system: system)
 
         #expect(outcome == .accepted)
-        // Exactly 5 × 10 out of the wallet, exactly 5 t into the hold — whole-credit integer
+        // Exactly 5 × 10 out of the wallet, exactly 5 items into the hold — whole-credit integer
         // arithmetic, exact by construction (FR-006).
         #expect(state.credits == 950)
-        #expect(state.playerShip.hold.tons(of: 0) == 5)
+        #expect(state.playerShip.hold.amount(of: 0) == 5)
         #expect(state.playerShip.hold.used == 5)
         #expect(state.playerShip.hold.free == 15)
         // The receipt records the acceptance with seq + 1 (C3, R6) and everything else is
@@ -173,7 +173,7 @@ struct TradeTests {
         #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 1)
         #expect(state.tradeReceipt.direction == .buy)
         #expect(state.tradeReceipt.commodityIndex == 0)
-        #expect(state.tradeReceipt.tons == 5)
+        #expect(state.tradeReceipt.amount == 5)
         #expect(state.tradeReceipt.accepted == true)
         #expect(state.tradeReceipt.rejection == nil)
     }
@@ -184,24 +184,24 @@ struct TradeTests {
         let system = try launchSystem()
         var state = dockedState()
 
-        // Ore at 200 cr/t: 5 t is exactly the 1,000-credit launch wallet.
-        let outcome = state.trade(.buy, commodity: 1, tons: 5, market: market, system: system)
+        // Ore at 200 cr each: 5 items is exactly the 1,000-credit launch wallet.
+        let outcome = state.trade(.buy, commodity: 1, amount: 5, market: market, system: system)
 
         #expect(outcome == .accepted)
         #expect(state.credits == 0)
-        #expect(state.playerShip.hold.tons(of: 1) == 5)
+        #expect(state.playerShip.hold.amount(of: 1) == 5)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
     }
 
-    @Test("A buy of exactly the free tons fills the hold — the hold boundary is inclusive (check 5)")
-    func buyOfExactlyTheFreeTons() throws {
+    @Test("A buy of exactly the free cargo units fills the hold — the hold boundary is inclusive (check 5)")
+    func buyOfExactlyTheFreeSpace() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState()
 
-        // The launch hold's 20 free tons, exactly: accepted, the hold full, nothing rejected.
-        let outcome = state.trade(.buy, commodity: 0, tons: 20, market: market, system: system)
+        // The launch hold's 20 free cargo units, exactly: accepted, the hold full, nothing rejected.
+        let outcome = state.trade(.buy, commodity: 0, amount: 20, market: market, system: system)
 
         #expect(outcome == .accepted)
         #expect(state.credits == 800)
@@ -210,16 +210,16 @@ struct TradeTests {
         #expect(state.tradeReceipt.accepted == true)
     }
 
-    // MARK: - C6: the zero-ton trade (quickstart check 7)
+    // MARK: - C6: the zero-amount trade (quickstart check 7)
 
-    @Test("A buy of 0 t is accepted and nothing changes but the receipt (C6, FR-008)")
-    func zeroTonBuy() throws {
+    @Test("A buy of 0 items is accepted and nothing changes but the receipt (C6, FR-008)")
+    func zeroAmountBuy() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState()
         let before = state
 
-        let outcome = state.trade(.buy, commodity: 0, tons: 0, market: market, system: system)
+        let outcome = state.trade(.buy, commodity: 0, amount: 0, market: market, system: system)
 
         #expect(outcome == .accepted)
         // Nothing but the receipt: the wallet, the hold, the docked fact, the tick — all
@@ -227,9 +227,9 @@ struct TradeTests {
         #expect(state.credits == before.credits)
         #expect(state.playerShip == before.playerShip)
         #expect(bitsExcludingReceipt(state) == bitsExcludingReceipt(before))
-        // The receipt is the one change: seq + 1, an accepted trade of 0 t.
+        // The receipt is the one change: seq + 1, an accepted trade of 0 items.
         #expect(state.tradeReceipt.seq == 1)
-        #expect(state.tradeReceipt.tons == 0)
+        #expect(state.tradeReceipt.amount == 0)
         #expect(state.tradeReceipt.accepted == true)
         #expect(state.tradeReceipt.rejection == nil)
     }
@@ -243,22 +243,22 @@ struct TradeTests {
         var state = dockedState()
         let before = state
 
-        // Gold at 1001 cr/t against the 1,000-credit wallet: exactly one credit short, with
-        // tons of hold space to spare — the money rule is the one violated.
-        let outcome = state.trade(.buy, commodity: 2, tons: 1, market: market, system: system)
+        // Gold at 1001 cr each against the 1,000-credit wallet: exactly one credit short, with
+        // hold space to spare — the money rule is the one violated.
+        let outcome = state.trade(.buy, commodity: 2, amount: 1, market: market, system: system)
         expectRejection(outcome, .notEnoughCredits, applied: state, before: before)
     }
 
-    @Test("One ton more than the hold's free space is notEnoughHoldSpace, unchanged (C5)")
-    func oneTonShort() throws {
+    @Test("One item more than the hold's free space is notEnoughHoldSpace, unchanged (C5)")
+    func oneItemTooMany() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState()
         let before = state
 
-        // 21 t against the launch hold's 20 free tons, affordable at 210 cr — the hold rule is
+        // 21 items against the launch hold's 20 free cargo units, affordable at 210 cr — the hold rule is
         // the one violated.
-        let outcome = state.trade(.buy, commodity: 0, tons: 21, market: market, system: system)
+        let outcome = state.trade(.buy, commodity: 0, amount: 21, market: market, system: system)
         expectRejection(outcome, .notEnoughHoldSpace, applied: state, before: before)
     }
 
@@ -269,7 +269,7 @@ struct TradeTests {
         var state = dockedState()
         let before = state
 
-        let outcome = state.trade(.buy, commodity: 0, tons: -1, market: market, system: system)
+        let outcome = state.trade(.buy, commodity: 0, amount: -1, market: market, system: system)
         expectRejection(outcome, .negativeAmount, applied: state, before: before)
     }
 
@@ -283,7 +283,7 @@ struct TradeTests {
         for index in [4, 99, -1] {
             var state = dockedState()
             let before = state
-            let outcome = state.trade(.buy, commodity: index, tons: 1, market: market, system: system)
+            let outcome = state.trade(.buy, commodity: index, amount: 1, market: market, system: system)
             expectRejection(outcome, .unknownCommodity, applied: state, before: before)
             #expect(state.tradeReceipt.commodityIndex == index)
         }
@@ -302,7 +302,7 @@ struct TradeTests {
             dockingRadius: 200
         )
         var before = planetDocked
-        var outcome = planetDocked.trade(.buy, commodity: 0, tons: 1, market: market, system: system)
+        var outcome = planetDocked.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: planetDocked, before: before)
 
         // The second station, Forge (index 4): a station the crafted market has no table for —
@@ -314,7 +314,7 @@ struct TradeTests {
             dockingRadius: 100
         )
         before = tablelessStation
-        outcome = tablelessStation.trade(.buy, commodity: 0, tons: 1, market: market, system: system)
+        outcome = tablelessStation.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: tablelessStation, before: before)
 
         // A stale body index no system could resolve (the docked fact built against another
@@ -322,40 +322,40 @@ struct TradeTests {
         var stale = dockedState()
         stale.docked = DockTarget(bodyIndex: 99, centre: .zero, dockingRadius: 100)
         before = stale
-        outcome = stale.trade(.buy, commodity: 0, tons: 1, market: market, system: system)
+        outcome = stale.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: stale, before: before)
 
         // An undocked ship: no docked fact at all.
         var flying = SimulationState(tickCount: 7)
         before = flying
-        outcome = flying.trade(.buy, commodity: 0, tons: 1, market: market, system: system)
+        outcome = flying.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: flying, before: before)
 
         // No system at all — the load-failed safe degradation: nothing is a station with a
         // table, however docked the state claims to be.
         var noSystem = dockedState()
         before = noSystem
-        outcome = noSystem.trade(.buy, commodity: 0, tons: 1, market: market, system: nil)
+        outcome = noSystem.trade(.buy, commodity: 0, amount: 1, market: market, system: nil)
         expectRejection(outcome, .notDockedAtStation, applied: noSystem, before: before)
     }
 
-    @Test("A crafted price whose tons × price overflows is amountOverflow, never wrapped (C5, FR-009, R14)")
+    @Test("A crafted price whose amount × price overflows is amountOverflow, never wrapped (C5, FR-009, R14)")
     func amountOverflow() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState()
         let before = state
 
-        // The documented limit (R14): a price at Int.max that 2 tons multiply past the whole-
+        // The documented limit (R14): a price at Int.max that 2 items multiply past the whole-
         // credit range. The product is rejected before any wallet or hold arithmetic happens.
-        let outcome = state.trade(.buy, commodity: 3, tons: 2, market: market, system: system)
+        let outcome = state.trade(.buy, commodity: 3, amount: 2, market: market, system: system)
         expectRejection(outcome, .amountOverflow, applied: state, before: before)
 
-        // The same price at 1 t does not overflow the product (Int.max itself), so the ordinary
+        // The same price for 1 item does not overflow the product (Int.max itself), so the ordinary
         // rules answer instead: unaffordable against the 1,000-credit wallet.
         var single = dockedState()
         let singleBefore = single
-        let singleOutcome = single.trade(.buy, commodity: 3, tons: 1, market: market, system: system)
+        let singleOutcome = single.trade(.buy, commodity: 3, amount: 1, market: market, system: system)
         expectRejection(singleOutcome, .notEnoughCredits, applied: single, before: singleBefore)
     }
 
@@ -369,17 +369,17 @@ struct TradeTests {
         // Undocked and negative and unknown: docked-at-station answers first (step 1).
         var flying = SimulationState(tickCount: 7)
         var before = flying
-        var outcome = flying.trade(.buy, commodity: 99, tons: -1, market: market, system: system)
+        var outcome = flying.trade(.buy, commodity: 99, amount: -1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: flying, before: before)
 
         // Docked, negative and unknown: negativeAmount answers before unknownCommodity (2 < 3).
         var negative = dockedState()
         before = negative
-        outcome = negative.trade(.buy, commodity: 99, tons: -1, market: market, system: system)
+        outcome = negative.trade(.buy, commodity: 99, amount: -1, market: market, system: system)
         expectRejection(outcome, .negativeAmount, applied: negative, before: before)
 
-        // Overflow against a hold with one free ton: the crafted price's product overflows and
-        // 2 t does not fit either — overflow answers before hold space (4 < 5), and before the
+        // Overflow against a hold with one free cargo unit: the crafted price's product overflows and
+        // 2 items do not fit either — overflow answers before hold space (4 < 5), and before the
         // credits the 1,000-credit wallet would also fail (4 < 6). A hold of capacity 1 is the
         // smallest state that violates both at once.
         let tightShip = Ship(
@@ -391,21 +391,71 @@ struct TradeTests {
         )
         var overflowFirst = dockedState(tightShip)
         before = overflowFirst
-        outcome = overflowFirst.trade(.buy, commodity: 3, tons: 2, market: market, system: system)
+        outcome = overflowFirst.trade(.buy, commodity: 3, amount: 2, market: market, system: system)
         expectRejection(outcome, .amountOverflow, applied: overflowFirst, before: before)
 
-        // Hold space against credits: an empty wallet that also has no room for the tons —
+        // Hold space against credits: an empty wallet that also has no room for the items —
         // notEnoughHoldSpace answers before notEnoughCredits (5 < 6). The empty wallet is
-        // reached through the transition itself (C4's zero wallet): 5 t of ore at 200 spends
-        // exactly the launch wallet, leaving 15 free tons, and 21 t of water then violates
+        // reached through the transition itself (C4's zero wallet): 5 items of ore at 200 spends
+        // exactly the launch wallet, leaving 15 free cargo units, and 21 items of water then violates
         // both rules at once.
         var spent = dockedState()
-        #expect(spent.trade(.buy, commodity: 1, tons: 5, market: market, system: system) == .accepted)
+        #expect(spent.trade(.buy, commodity: 1, amount: 5, market: market, system: system) == .accepted)
         #expect(spent.credits == 0)
         #expect(spent.playerShip.hold.free == 15)
         before = spent
-        outcome = spent.trade(.buy, commodity: 0, tons: 21, market: market, system: system)
+        outcome = spent.trade(.buy, commodity: 0, amount: 21, market: market, system: system)
         expectRejection(outcome, .notEnoughHoldSpace, applied: spent, before: before)
+    }
+
+    // MARK: - SKY-130: item sizes
+
+    /// The crafted market over a list whose ore takes 3 cargo units; everything else stays at 1.
+    private func bulkyOreMarket() throws -> StationMarketData {
+        let json = Self.listJSON.replacingOccurrences(of: #""basePrice": 40 "#, with: #""basePrice": 40, "size": 3 "#)
+        let list = try CommodityList(decoding: Data(json.utf8))
+        try #require(list[1].size == 3)
+        return try StationMarketData(decoding: Data(Self.marketJSON.utf8), stationIDs: ["station"], list: list)
+    }
+
+    @Test("A buy takes amount × size cargo units and pays per item; a sell gives them back")
+    func tradesCountTheItemSize() throws {
+        let market = try bulkyOreMarket()
+        let system = try launchSystem()
+        var state = dockedState()
+
+        #expect(state.trade(.buy, commodity: 1, amount: 4, market: market, system: system) == .accepted)
+        #expect(state.credits == 200)
+        #expect(state.playerShip.hold.used == 12)
+        // 8 cargo units free: 3 more ore need 9. Space answers before the credits they also lack.
+        let before = state
+        let outcome = state.trade(.buy, commodity: 1, amount: 3, market: market, system: system)
+        expectRejection(outcome, .notEnoughHoldSpace, applied: state, before: before)
+        // Water fills the rest exactly.
+        #expect(state.trade(.buy, commodity: 0, amount: 8, market: market, system: system) == .accepted)
+        #expect(state.playerShip.hold.free == 0)
+
+        #expect(state.trade(.sell, commodity: 1, amount: 4, market: market, system: system) == .accepted)
+        #expect(state.playerShip.hold.used == 8)
+    }
+
+    @Test("An overfilled hold rejects every buy and sells normally until it fits again")
+    func overfilledHoldOnlySells() throws {
+        let market = try bulkyOreMarket()
+        let system = try launchSystem()
+        var amounts = InlineArray<16, Int>(repeating: 0)
+        var sizes = InlineArray<16, Int>(repeating: 0)
+        amounts[1] = 7
+        sizes[1] = 3
+        let hold = try #require(CargoHold(capacity: 20, restoring: amounts, sizes: sizes))
+        var state = dockedState(Ship(hold: hold))
+        let before = state
+
+        let outcome = state.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
+        expectRejection(outcome, .notEnoughHoldSpace, applied: state, before: before)
+        #expect(state.trade(.sell, commodity: 1, amount: 1, market: market, system: system) == .accepted)
+        #expect(state.playerShip.hold.free == 2)
+        #expect(state.trade(.buy, commodity: 0, amount: 2, market: market, system: system) == .accepted)
     }
 
     // MARK: - R6: the sequence advances on every applied trade, accepted or rejected
@@ -419,9 +469,9 @@ struct TradeTests {
 
         // An accepted trade, then a rejected one: the seq is the count of trades applied, not
         // of successes (R6) — what makes a repeated identical rejection a publishable change.
-        #expect(state.trade(.buy, commodity: 0, tons: 1, market: market, system: system) == .accepted)
+        #expect(state.trade(.buy, commodity: 0, amount: 1, market: market, system: system) == .accepted)
         #expect(state.tradeReceipt.seq == 1)
-        #expect(state.trade(.buy, commodity: 2, tons: 1, market: market, system: system) == .rejected(.notEnoughCredits))
+        #expect(state.trade(.buy, commodity: 2, amount: 1, market: market, system: system) == .rejected(.notEnoughCredits))
         #expect(state.tradeReceipt.seq == 2)
         #expect(state.tradeReceipt.accepted == false)
         #expect(state.tradeReceipt.rejection == .notEnoughCredits)
@@ -429,20 +479,20 @@ struct TradeTests {
 
     // MARK: - C7: the sell maths (quickstart check 5, sell side)
 
-    @Test("2 t at 8 cr/t out of a loaded hold: +16 credits, −2 t, seq advances (C7)")
+    @Test("2 items at 8 cr each out of a loaded hold: +16 credits, −2 items, seq advances (C7)")
     func sellMovesWalletAndHoldExactly() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState(Ship(hold: loadedHold([5])))
         let before = state
 
-        let outcome = state.trade(.sell, commodity: 0, tons: 2, market: market, system: system)
+        let outcome = state.trade(.sell, commodity: 0, amount: 2, market: market, system: system)
 
         #expect(outcome == .accepted)
-        // Exactly 2 × 8 into the wallet, exactly 2 t out of the hold — the buy maths' mirror,
+        // Exactly 2 × 8 into the wallet, exactly 2 items out of the hold — the buy maths' mirror,
         // whole-credit integer arithmetic, exact by construction (FR-007).
         #expect(state.credits == before.credits + 16)
-        #expect(state.playerShip.hold.tons(of: 0) == 3)
+        #expect(state.playerShip.hold.amount(of: 0) == 3)
         #expect(state.playerShip.hold.used == 3)
         #expect(state.playerShip.hold.free == 17)
         // The receipt records the acceptance with seq + 1 (C7, R6) and everything else is
@@ -450,7 +500,7 @@ struct TradeTests {
         #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 1)
         #expect(state.tradeReceipt.direction == .sell)
         #expect(state.tradeReceipt.commodityIndex == 0)
-        #expect(state.tradeReceipt.tons == 2)
+        #expect(state.tradeReceipt.amount == 2)
         #expect(state.tradeReceipt.accepted == true)
         #expect(state.tradeReceipt.rejection == nil)
     }
@@ -461,26 +511,26 @@ struct TradeTests {
         let system = try launchSystem()
         var state = dockedState(Ship(hold: loadedHold([5, 3, 1])))
 
-        // All 3 t of ore at 120 cr/t: accepted, the commodity at exactly 0 (US2-3), the wallet
+        // All 3 items of ore at 120 cr each: accepted, the commodity at exactly 0 (US2-3), the wallet
         // up by exactly 360 and the hold down by exactly 3.
-        let outcome = state.trade(.sell, commodity: 1, tons: 3, market: market, system: system)
+        let outcome = state.trade(.sell, commodity: 1, amount: 3, market: market, system: system)
 
         #expect(outcome == .accepted)
         #expect(state.credits == 1_360)
-        #expect(state.playerShip.hold.tons(of: 1) == 0)
+        #expect(state.playerShip.hold.amount(of: 1) == 0)
         #expect(state.playerShip.hold.used == 6)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
     }
 
-    @Test("A sell of 0 t is accepted and nothing changes but the receipt (C6)")
-    func zeroTonSell() throws {
+    @Test("A sell of 0 items is accepted and nothing changes but the receipt (C6)")
+    func zeroAmountSell() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState(Ship(hold: loadedHold([5])))
         let before = state
 
-        let outcome = state.trade(.sell, commodity: 0, tons: 0, market: market, system: system)
+        let outcome = state.trade(.sell, commodity: 0, amount: 0, market: market, system: system)
 
         #expect(outcome == .accepted)
         // Nothing but the receipt: the wallet, the hold and its stock, the docked fact, the
@@ -488,25 +538,25 @@ struct TradeTests {
         #expect(state.credits == before.credits)
         #expect(state.playerShip == before.playerShip)
         #expect(bitsExcludingReceipt(state) == bitsExcludingReceipt(before))
-        // The receipt is the one change: seq + 1, an accepted sell of 0 t.
+        // The receipt is the one change: seq + 1, an accepted sell of 0 items.
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.direction == .sell)
-        #expect(state.tradeReceipt.tons == 0)
+        #expect(state.tradeReceipt.amount == 0)
         #expect(state.tradeReceipt.accepted == true)
         #expect(state.tradeReceipt.rejection == nil)
     }
 
     // MARK: - C8: the sell's rejections, each leaving wallet and hold bit-for-bit unchanged
 
-    @Test("One ton more than held is notEnoughCargoHeld, unchanged (C8)")
-    func oneTonMoreThanHeld() throws {
+    @Test("One item more than held is notEnoughCargoHeld, unchanged (C8)")
+    func oneItemMoreThanHeld() throws {
         let market = try market()
         let system = try launchSystem()
         var state = dockedState(Ship(hold: loadedHold([2])))
         let before = state
 
-        // 3 t asked of a hold carrying 2: the stock rule is the one violated.
-        let outcome = state.trade(.sell, commodity: 0, tons: 3, market: market, system: system)
+        // 3 items asked of a hold carrying 2: the stock rule is the one violated.
+        let outcome = state.trade(.sell, commodity: 0, amount: 3, market: market, system: system)
         expectRejection(outcome, .notEnoughCargoHeld, applied: state, before: before)
     }
 
@@ -518,7 +568,7 @@ struct TradeTests {
         // An undocked ship: no docked fact at all.
         var flying = SimulationState(tickCount: 7, ship: Ship(hold: loadedHold([5])))
         var before = flying
-        var outcome = flying.trade(.sell, commodity: 0, tons: 1, market: market, system: system)
+        var outcome = flying.trade(.sell, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: flying, before: before)
 
         // A docked planet — Thistle, body index 1: docked, but not at a station.
@@ -529,33 +579,33 @@ struct TradeTests {
             dockingRadius: 200
         )
         before = planetDocked
-        outcome = planetDocked.trade(.sell, commodity: 0, tons: 1, market: market, system: system)
+        outcome = planetDocked.trade(.sell, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(outcome, .notDockedAtStation, applied: planetDocked, before: before)
 
         // A negative amount, docked and stocked: the sell's own amount rule.
         var negative = dockedState(Ship(hold: loadedHold([5])))
         before = negative
-        outcome = negative.trade(.sell, commodity: 0, tons: -1, market: market, system: system)
+        outcome = negative.trade(.sell, commodity: 0, amount: -1, market: market, system: system)
         expectRejection(outcome, .negativeAmount, applied: negative, before: before)
 
         // An unpriced commodity index: unknown, never a crash — even with stock in slot 99's
         // place being irrelevant, the priced list's bound answers first.
         var unknown = dockedState(Ship(hold: loadedHold([5])))
         before = unknown
-        outcome = unknown.trade(.sell, commodity: 4, tons: 1, market: market, system: system)
+        outcome = unknown.trade(.sell, commodity: 4, amount: 1, market: market, system: system)
         expectRejection(outcome, .unknownCommodity, applied: unknown, before: before)
     }
 
-    @Test("A sell whose tons × sell price overflows is amountOverflow, unchanged (C8, FR-009, R14)")
+    @Test("A sell whose amount × sell price overflows is amountOverflow, unchanged (C8, FR-009, R14)")
     func sellProductOverflow() throws {
         let market = try boundaryMarket()
         let system = try launchSystem()
         var state = dockedState(Ship(hold: loadedHold([0, 0, 0, 2])))
         let before = state
 
-        // 2 t of the crafted `Int.max − 1_000` sell price: the product overflows before the
+        // 2 items of the crafted `Int.max − 1_000` sell price: the product overflows before the
         // stock or the wallet is even consulted — rejected, never wrapped (FR-009, R14).
-        let outcome = state.trade(.sell, commodity: 3, tons: 2, market: market, system: system)
+        let outcome = state.trade(.sell, commodity: 3, amount: 2, market: market, system: system)
         expectRejection(outcome, .amountOverflow, applied: state, before: before)
     }
 
@@ -566,14 +616,14 @@ struct TradeTests {
         var state = dockedState(Ship(hold: loadedHold([1, 0, 0, 1])))
         let before = state
 
-        // 1 t of antique at `Int.max − 1_000` into the 1,000-credit wallet: the proceeds and
+        // 1 item of antique at `Int.max − 1_000` into the 1,000-credit wallet: the proceeds and
         // the wallet sum to exactly `Int.max` — no overflow, accepted. The credits range's
         // documented ceiling (R14: `0 ≤ credits ≤ Int.max`), reached through the transition
         // alone.
-        let outcome = state.trade(.sell, commodity: 3, tons: 1, market: market, system: system)
+        let outcome = state.trade(.sell, commodity: 3, amount: 1, market: market, system: system)
         #expect(outcome == .accepted)
         #expect(state.credits == Int.max)
-        #expect(state.playerShip.hold.tons(of: 3) == 0)
+        #expect(state.playerShip.hold.amount(of: 3) == 0)
         #expect(state.tradeReceipt.seq == 1)
         #expect(state.tradeReceipt.accepted == true)
 
@@ -581,7 +631,7 @@ struct TradeTests {
         // sell-proceeds branch of `amountOverflow` (FR-009's second half, R14's "a sell whose
         // proceeds overflow is rejected"), wallet and hold bit-for-bit unchanged.
         let atLimit = state
-        let next = state.trade(.sell, commodity: 0, tons: 1, market: market, system: system)
+        let next = state.trade(.sell, commodity: 0, amount: 1, market: market, system: system)
         expectRejection(next, .amountOverflow, applied: state, before: atLimit)
         // And the sequence advanced through both trades.
         #expect(state.tradeReceipt.seq == before.tradeReceipt.seq + 2)
@@ -595,24 +645,24 @@ struct TradeTests {
         // Negative and unknown: negativeAmount answers before unknownCommodity (2 < 3).
         var negative = dockedState(Ship(hold: loadedHold([5])))
         var before = negative
-        var outcome = negative.trade(.sell, commodity: 99, tons: -1, market: market, system: system)
+        var outcome = negative.trade(.sell, commodity: 99, amount: -1, market: market, system: system)
         expectRejection(outcome, .negativeAmount, applied: negative, before: before)
 
-        // Product overflow against a stock the sell also lacks: 2 t of the crafted price with
+        // Product overflow against a stock the sell also lacks: 2 items of the crafted price with
         // none held — the product overflows (step 4) before the stock is consulted (step 5).
         var productFirst = dockedState()
         before = productFirst
-        outcome = productFirst.trade(.sell, commodity: 3, tons: 2, market: market, system: system)
+        outcome = productFirst.trade(.sell, commodity: 3, amount: 2, market: market, system: system)
         expectRejection(outcome, .amountOverflow, applied: productFirst, before: before)
 
-        // Stock against the wallet: a wallet grown to `Int.max` by an accepted sell, then 2 t
+        // Stock against the wallet: a wallet grown to `Int.max` by an accepted sell, then 2 items
         // of gold asked of 1 held — the stock is short and the wallet's sum would overflow,
         // and the stock answers first (C10's sell order: stock before the credits check).
         var rich = dockedState(Ship(hold: loadedHold([0, 0, 1, 1])))
-        #expect(rich.trade(.sell, commodity: 3, tons: 1, market: market, system: system) == .accepted)
+        #expect(rich.trade(.sell, commodity: 3, amount: 1, market: market, system: system) == .accepted)
         #expect(rich.credits == Int.max)
         before = rich
-        outcome = rich.trade(.sell, commodity: 2, tons: 2, market: market, system: system)
+        outcome = rich.trade(.sell, commodity: 2, amount: 2, market: market, system: system)
         expectRejection(outcome, .notEnoughCargoHeld, applied: rich, before: before)
     }
 
@@ -625,7 +675,7 @@ struct TradeTests {
         var state = dockedState(Ship(hold: loadedHold([5, 3, 1])))
 
         // A fixed-seed LCG: the sequence is deterministic and reproducible, different every
-        // step — no clock, no randomness. The tons span −2…22 (negatives, zero, the hold's
+        // step — no clock, no randomness. The amounts span −2…22 (negatives, zero, the hold's
         // boundaries and past them); the commodity index spans 0–4 (the fourth is unpriced).
         var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
         var acceptedBuys = 0
@@ -636,9 +686,9 @@ struct TradeTests {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             let direction: TradeDirection = (seed >> 33) & 1 == 0 ? .buy : .sell
             let commodity = Int((seed >> 40) % 5)
-            let tons = Int((seed >> 50) % 25) - 2
+            let amount = Int((seed >> 50) % 25) - 2
             let before = state
-            let outcome = state.trade(direction, commodity: commodity, tons: tons, market: market, system: system)
+            let outcome = state.trade(direction, commodity: commodity, amount: amount, market: market, system: system)
 
             // SC-002: credits never negative, the whole run long.
             #expect(state.credits >= 0)
@@ -647,9 +697,9 @@ struct TradeTests {
             var slot = 0
             var sum = 0
             while slot < CargoHold.maxCommodities {
-                let tonsHeld = state.playerShip.hold.tons(of: slot)
-                #expect(tonsHeld >= 0)
-                sum += tonsHeld
+                let amountHeld = state.playerShip.hold.amount(of: slot)
+                #expect(amountHeld >= 0)
+                sum += amountHeld
                 slot += 1
             }
             #expect(sum == state.playerShip.hold.used)
@@ -695,7 +745,7 @@ struct TradeTests {
     /// Forge's dock target in the shipped system: body index 4, fixed at (2200, 0), radius 100.
     private let forge = DockTarget(bodyIndex: 4, centre: Vector2(x: 2200, y: 0), dockingRadius: 100)
 
-    @Test("Buy 1 t and sell it back at the same station: credits strictly decrease (US3-3, FR-002)")
+    @Test("Buy 1 item and sell it back at the same station: credits strictly decrease (US3-3, FR-002)")
     func sameStationRoundTripLosesStrictly() throws {
         let market = try shippedMarket()
         let system = try launchSystem()
@@ -709,9 +759,9 @@ struct TradeTests {
             var state = dockedState()
             let start = state.credits
             let both = market.prices(ofStation: "station")![index]
-            #expect(state.trade(.buy, commodity: index, tons: 1, market: market, system: system) == .accepted)
+            #expect(state.trade(.buy, commodity: index, amount: 1, market: market, system: system) == .accepted)
             #expect(state.credits == start - both.buy)
-            #expect(state.trade(.sell, commodity: index, tons: 1, market: market, system: system) == .accepted)
+            #expect(state.trade(.sell, commodity: index, amount: 1, market: market, system: system) == .accepted)
             #expect(state.credits == start - both.buy + both.sell)
             #expect(state.credits < start)
             #expect(state.playerShip.hold.used == 0)
@@ -739,13 +789,13 @@ struct TradeTests {
         #expect(route != nil)
         let commodity = route!
 
-        // The run: 1 t bought at Cradle's asking price out of the 1,000-credit launch wallet…
+        // The run: 1 item bought at Cradle's asking price out of the 1,000-credit launch wallet…
         var state = dockedState()
         let before = state.credits
         let buy = market.prices(ofStation: "station")![commodity].buy
-        #expect(state.trade(.buy, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
+        #expect(state.trade(.buy, commodity: commodity, amount: 1, market: market, system: system) == .accepted)
         #expect(state.credits == before - buy)
-        #expect(state.playerShip.hold.tons(of: commodity) == 1)
+        #expect(state.playerShip.hold.amount(of: commodity) == 1)
 
         // …the ship flies to Forge — headlessly, the docked fact names Forge's body now —…
         state.docked = forge
@@ -753,7 +803,7 @@ struct TradeTests {
         // the sale is strictly above the wallet before it (US3-4, SC-004's headless half).
         let sell = market.prices(ofStation: "station-b")![commodity].sell
         #expect(sell > buy)
-        #expect(state.trade(.sell, commodity: commodity, tons: 1, market: market, system: system) == .accepted)
+        #expect(state.trade(.sell, commodity: commodity, amount: 1, market: market, system: system) == .accepted)
         #expect(state.credits == before - buy + sell)
         #expect(state.credits > before)
         #expect(state.playerShip.hold.used == 0)

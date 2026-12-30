@@ -342,21 +342,21 @@ struct Instrumentation {
     /// Logs one applied trade (028 contracts/trade.md C16, research R8): `trade buy water 5
     /// accepted` / `trade sell ore 3 rejected notEnoughCredits` — direction, the commodity's id
     /// (resolved by the frame loop through the loaded commodity ids, the docked line's
-    /// name-resolution shape, with the index as the honest fallback), the whole tons, and the
+    /// name-resolution shape, with the index as the honest fallback), the amount, and the
     /// outcome with its named reason on a rejection. Called after the counted stretch, like
     /// `recordOrder`, so the allocations of writing the line are not counted as the event's
     /// (011 FR-004). `Logger` defers the formatting and builds no `String` here (FR-011).
     func recordTrade(request: TradeRequest, outcome: TradeOutcome, commodity: String) {
         let direction = request.direction == .buy ? "buy" : "sell"
-        let tons = request.tons
+        let amount = request.amount
         switch outcome {
         case .accepted:
             Self.log.notice(
-                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) accepted"
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(amount, privacy: .public) accepted"
             )
         case .rejected(let rejection):
             Self.log.notice(
-                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(tons, privacy: .public) rejected \(String(describing: rejection), privacy: .public)"
+                "trade \(direction, privacy: .public) \(commodity, privacy: .public) \(amount, privacy: .public) rejected \(String(describing: rejection), privacy: .public)"
             )
         }
     }

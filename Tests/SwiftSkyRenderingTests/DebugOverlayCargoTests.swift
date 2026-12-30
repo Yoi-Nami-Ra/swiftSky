@@ -55,35 +55,35 @@ struct DebugOverlayCargoTests {
     func emptyHold() {
         let result = written(state { _ in })
         let tail = Array(result.lines.drop { !$0.hasPrefix("hold") })
-        #expect(tail == ["hold    0 / 20 t  free 20"])
+        #expect(tail == ["hold    0 / 20 cargo  free 20"])
     }
 
     @Test("A partial hold lists only the non-zero commodities")
     func partialHold() {
         let result = written(state { hold in
-            _ = hold.add(5, of: 0)
-            _ = hold.add(7, of: 2)
+            _ = hold.add(5, of: 0, size: 1)
+            _ = hold.add(7, of: 2, size: 1)
         })
         let tail = Array(result.lines.drop { !$0.hasPrefix("hold") })
-        #expect(tail == ["hold    12 / 20 t  free 8", "  Ore 5", "  Fuel 7"])
+        #expect(tail == ["hold    12 / 20 cargo  free 8", "  Ore 5", "  Fuel 7"])
     }
 
     @Test("A full hold shows free 0")
     func fullHold() {
-        let result = written(state { hold in _ = hold.add(20, of: 3) })
+        let result = written(state { hold in _ = hold.add(20, of: 3, size: 1) })
         let tail = Array(result.lines.drop { !$0.hasPrefix("hold") })
-        #expect(tail == ["hold    20 / 20 t  free 0", "  Alloys 20"])
+        #expect(tail == ["hold    20 / 20 cargo  free 0", "  Alloys 20"])
     }
 
     @Test("Non-ASCII names write ?, long names are cut to ten columns, missing names write ?")
     func nameEncoding() {
         let result = written(state { hold in
-            _ = hold.add(1, of: 0)
-            _ = hold.add(1, of: 1)
-            _ = hold.add(1, of: 2)
+            _ = hold.add(1, of: 0, size: 1)
+            _ = hold.add(1, of: 1, size: 1)
+            _ = hold.add(1, of: 2, size: 1)
         }, names: ["Zażółć", "Extraordinarily long", ])
         let tail = Array(result.lines.drop { !$0.hasPrefix("hold") })
-        #expect(tail == ["hold    3 / 20 t  free 17", "  Za???? 1", "  Extraordin 1", "  ? 1"])
+        #expect(tail == ["hold    3 / 20 cargo  free 17", "  Za???? 1", "  Extraordin 1", "  ? 1"])
     }
 
     @Test("The worst case, 16 commodities held, fits the text capacity: 17 cargo lines, no overflow")
@@ -93,7 +93,7 @@ struct DebugOverlayCargoTests {
         ship.hold = CargoHold(capacity: 100_000_000, commodityCount: 16)
         var index = 0
         while index < 16 {
-            _ = ship.hold.add(1_000_000, of: index)
+            _ = ship.hold.add(1_000_000, of: index, size: 1)
             index += 1
         }
         let result = written(SimulationState(tickCount: 99, ship: ship), names: longNames)
@@ -105,7 +105,7 @@ struct DebugOverlayCargoTests {
 
     @Test("showsCargo == false removes every cargo line and changes nothing else")
     func cargoOff() {
-        let held = state { hold in _ = hold.add(5, of: 0) }
+        let held = state { hold in _ = hold.add(5, of: 0, size: 1) }
         let on = written(held)
         let off = written(held, showsCargo: false)
         #expect(!off.lines.contains { $0.hasPrefix("hold") || $0.hasPrefix("  ") })
@@ -115,7 +115,7 @@ struct DebugOverlayCargoTests {
 
     @Test("The snapshot reads the hold of the state it is taken from")
     func snapshot() {
-        let held = state { hold in _ = hold.add(4, of: 1) }
+        let held = state { hold in _ = hold.add(4, of: 1, size: 1) }
         let cargo = try! #require(DebugOverlayShip(held).cargo)
         #expect(cargo.capacity == 20 && cargo.used == 4 && cargo.free == 16 && cargo.count == 16)
         #expect(cargo.amounts[1] == 4 && cargo.amounts[0] == 0)
@@ -124,15 +124,15 @@ struct DebugOverlayCargoTests {
     @Test("More than 16 names: only the first 16 are kept, and slot 15 shows the 16th")
     func moreNamesThanSlots() {
         let names = (0..<20).map { "N\($0)" }
-        let result = written(state { hold in _ = hold.add(2, of: 15) }, names: names)
+        let result = written(state { hold in _ = hold.add(2, of: 15, size: 1) }, names: names)
         let tail = Array(result.lines.drop { !$0.hasPrefix("hold") })
-        #expect(tail == ["hold    2 / 20 t  free 18", "  N15 2"])
+        #expect(tail == ["hold    2 / 20 cargo  free 18", "  N15 2"])
     }
 
     @Test("Cargo snapshots differing in any field are not equal")
     func cargoEquality() {
-        let base = DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.playerShip.hold)
-        #expect(base == DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2) }.playerShip.hold))
+        let base = DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2, size: 1) }.playerShip.hold)
+        #expect(base == DebugOverlayShip.Cargo(state { hold in _ = hold.add(3, of: 2, size: 1) }.playerShip.hold))
         var amount = base
         amount.amounts[2] = 4
         #expect(amount != base)

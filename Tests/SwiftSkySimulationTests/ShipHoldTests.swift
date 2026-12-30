@@ -5,7 +5,7 @@ import Testing
 /// The ship carries a hold (022 FR-001, FR-012, FR-013); motion and autopilot never read it.
 @Suite("Ship hold")
 struct ShipHoldTests {
-    @Test("The launch ship has a 20 t hold, empty")
+    @Test("The launch ship has a 20-unit hold, empty")
     func launchHold() {
         let ship = Ship()
         #expect(ship.hold.capacity == CargoHold.defaultCapacity)
@@ -17,8 +17,8 @@ struct ShipHoldTests {
     @Test("Adding cargo to state.playerShip.hold mutates in place")
     func mutatesInPlace() {
         var state = SimulationState()
-        #expect(state.playerShip.hold.add(5, of: 0) == nil)
-        #expect(state.playerShip.hold.tons(of: 0) == 5)
+        #expect(state.playerShip.hold.add(5, of: 0, size: 1) == nil)
+        #expect(state.playerShip.hold.amount(of: 0) == 5)
         #expect(state.playerShip.hold.used == 5)
     }
 
@@ -27,7 +27,7 @@ struct ShipHoldTests {
         let empty = Ship()
         var loaded = Ship()
         #expect(empty == loaded)
-        _ = loaded.hold.add(1, of: 0)
+        _ = loaded.hold.add(1, of: 0, size: 1)
         #expect(empty != loaded)
     }
 
@@ -35,13 +35,13 @@ struct ShipHoldTests {
     func cargoLeavesMotionAlone() {
         var plain = SimulationState()
         var laden = SimulationState()
-        _ = laden.playerShip.hold.add(7, of: 1)
+        _ = laden.playerShip.hold.add(7, of: 1, size: 1)
         _ = plain.setOrder(to: Vector2(x: 300, y: -150))
         _ = laden.setOrder(to: Vector2(x: 300, y: -150))
         let a = Simulation.advance(plain, ticks: 240)
         let b = Simulation.advance(laden, ticks: 240)
         #expect(bits(a) == bits(b))
         #expect(a.playerShip.hold != b.playerShip.hold)
-        #expect(b.playerShip.hold.tons(of: 1) == 7)
+        #expect(b.playerShip.hold.amount(of: 1) == 7)
     }
 }

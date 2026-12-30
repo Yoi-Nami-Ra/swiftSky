@@ -113,7 +113,7 @@ public struct SimulationState: Sendable, Equatable {
     public internal(set) var marketOpen: Bool
 
     /// The last applied trade (028 research R6, contracts/trade.md C1): its direction,
-    /// commodity, tons, outcome and — on a rejection — the reason, with a `seq` that advances
+    /// commodity, amount, outcome and — on a rejection — the reason, with a `seq` that advances
     /// on every applied trade so a repeated rejection still publishes. The zero receipt at
     /// launch (`seq == 0`, `accepted == false`, no rejection) names no trade and shows nothing.
     /// The setter is module-internal, like the wallet's.
@@ -176,7 +176,7 @@ public struct SimulationState: Sendable, Equatable {
         self.credits = 1_000
         self.marketOpen = false
         self.tradeReceipt = TradeReceipt(
-            seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+            seq: 0, direction: .buy, commodityIndex: 0, amount: 0, accepted: false, rejection: nil
         )
     }
 
