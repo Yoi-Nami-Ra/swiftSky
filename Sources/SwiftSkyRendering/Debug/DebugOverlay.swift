@@ -82,7 +82,7 @@ public struct DebugOverlayShip: Sendable, Equatable {
         public var used: Int
         public var free: Int
         public var count: Int
-        /// Tons per commodity index; slots from `count` on are 0.
+        /// Items per commodity index; slots from `count` on are 0.
         public var amounts: InlineArray<16, Int>
 
         public init(capacity: Int, used: Int, free: Int, count: Int, amounts: InlineArray<16, Int>) {
@@ -101,7 +101,7 @@ public struct DebugOverlayShip: Sendable, Equatable {
             var amounts = InlineArray<16, Int>(repeating: 0)
             var index = 0
             while index < CargoHold.maxCommodities {
-                amounts[index] = hold.tons(of: index)
+                amounts[index] = hold.amount(of: index)
                 index += 1
             }
             self.amounts = amounts
@@ -393,10 +393,10 @@ public final class DebugOverlay {
 
     static let holdLabel: StaticString = "hold    "
     static let holdSeparator: StaticString = " / "
-    static let holdUnit: StaticString = " t  free "
+    static let holdUnit: StaticString = " cargo  free "
     static let cargoIndent: StaticString = "  "
 
-    /// `hold    <used> / <capacity> t  free <free>`, then `  <name> <tons>` per non-zero commodity (022).
+    /// `hold    <used> / <capacity> cargo  free <free>`, then `  <name> <amount>` per non-zero commodity (022).
     /// Allocates nothing: numbers go through `write(UInt64)`, names from the pre-encoded table.
     private func writeCargo(_ cargo: DebugOverlayShip.Cargo, into buffer: TextBuffer) {
         buffer.newline()
@@ -408,8 +408,8 @@ public final class DebugOverlay {
         buffer.write(UInt64(max(0, cargo.free)), limit: buffer.remainingCapacity)
         var slot = 0
         while slot < min(cargo.count, CargoHold.maxCommodities) {
-            let tons = cargo.amounts[slot]
-            if tons > 0 {
+            let amount = cargo.amounts[slot]
+            if amount > 0 {
                 buffer.newline()
                 buffer.write(Self.cargoIndent, limit: buffer.remainingCapacity)
                 nameBytes.withUnsafeBufferPointer { all in
@@ -418,7 +418,7 @@ public final class DebugOverlay {
                     buffer.write(asciiBytes: name, limit: buffer.remainingCapacity)
                 }
                 buffer.write(" ", limit: buffer.remainingCapacity)
-                buffer.write(UInt64(tons), limit: buffer.remainingCapacity)
+                buffer.write(UInt64(amount), limit: buffer.remainingCapacity)
             }
             slot += 1
         }

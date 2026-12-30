@@ -87,9 +87,9 @@ public struct SavedGame: Codable, Equatable, Sendable {
 
         let player = state.playerShip
         var hold: [String: Int] = [:]
-        for index in 0..<CargoHold.maxCommodities where player.hold.tons(of: index) != 0 {
+        for index in 0..<CargoHold.maxCommodities where player.hold.amount(of: index) != 0 {
             guard index < commodities.count else { throw .invalidValue(key: "ship.hold") }
-            hold[commodities[index].id] = player.hold.tons(of: index)
+            hold[commodities[index].id] = player.hold.amount(of: index)
         }
 
         version = Self.currentVersion
@@ -172,10 +172,15 @@ public struct SavedGame: Codable, Equatable, Sendable {
             return target
         }
 
-        var hold = CargoHold(capacity: ship.cargoCapacity)
-        for (id, tons) in self.ship.hold {
-            guard hold.add(tons, of: id, in: commodities) == nil else { throw .unknownID(id) }
+        var amounts = InlineArray<16, Int>(repeating: 0)
+        var sizes = InlineArray<16, Int>(repeating: 0)
+        for (id, amount) in self.ship.hold {
+            guard let index = commodities.index(ofID: id) else { throw .unknownID(id) }
+            amounts[index] = amount
+            sizes[index] = commodities[index].size
         }
+        guard let hold = CargoHold(capacity: ship.cargoCapacity, restoring: amounts, sizes: sizes)
+        else { throw .invalidValue(key: "ship.hold") }
         var player = Ship(
             position: ship.position.vector,
             velocity: ship.velocity.vector,
@@ -245,12 +250,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         try require(ship.heading > -.pi && ship.heading <= .pi, "ship.heading")
         try require(ship.turnRate.isFinite, "ship.turnRate")
         try require(ship.cargoCapacity >= 0, "ship.cargoCapacity")
-        var free = ship.cargoCapacity
-        for tons in ship.hold.values {
-            // Compared with the room left, so the total cannot overflow.
-            try require(tons >= 0 && tons <= free, "ship.hold")
-            free -= tons
-        }
+        // The capacity is no rule here: a commodity may have grown since the save (SKY-130).
+        try require(ship.hold.values.allSatisfy { $0 >= 0 }, "ship.hold")
         try require((0...ShipHealth.defaultHull).contains(ship.hull), "ship.hull")
         try require((0...ShipHealth.defaultShields).contains(ship.shields), "ship.shields")
         try require(ship.shieldDelayTicks >= 0, "ship.shieldDelayTicks")

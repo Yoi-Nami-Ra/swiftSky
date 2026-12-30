@@ -190,7 +190,7 @@ struct StationMarketDataTests {
         var state = SimulationState(tickCount: 7)
         state.docked = DockTarget(bodyIndex: 3, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
         let system = try launchSystem()
-        #expect(state.trade(.buy, commodity: 0, tons: 1, market: empty, system: system)
+        #expect(state.trade(.buy, commodity: 0, amount: 1, market: empty, system: system)
             == .rejected(.notDockedAtStation))
         #expect(state.openMarket(markets: empty, system: system) == false)
         #expect(state.marketOpen == false)

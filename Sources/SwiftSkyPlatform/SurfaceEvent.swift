@@ -80,7 +80,7 @@ public enum SurfaceEvent: Sendable, Equatable {
 
     /// The player asked to trade at the docked station (028 spec FR-014, contracts/trade.md):
     /// the market screen's Buy and Sell actions, one event per action, each naming its
-    /// direction, commodity row and whole tons in the `TradeRequest` payload.
+    /// direction, commodity row and whole items in the `TradeRequest` payload.
     ///
     /// Posted from the main thread through this one queue — the payload is built on the posting
     /// thread, so posting allocates there and never on the loop's (025 FR-010) — and applied at

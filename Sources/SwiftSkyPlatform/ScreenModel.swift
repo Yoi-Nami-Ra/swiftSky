@@ -60,13 +60,13 @@ final class ScreenModel {
     /// How many market rows are priced (C4): `0` while the market is closed.
     private(set) var marketPriceCount: Int
 
-    /// Tons of each commodity the hold carries (FR-013): the market screen's per-row held figure.
-    private(set) var holdTons: InlineArray<16, Int>
+    /// Items of each commodity the hold carries (FR-013): the market screen's per-row held figure.
+    private(set) var holdAmounts: InlineArray<16, Int>
 
-    /// The hold's used tons (FR-013): the market screen's hold line.
+    /// The hold's used cargo units (FR-013): the market screen's hold line.
     private(set) var holdUsed: Int
 
-    /// The hold's capacity in tons (FR-013): the market screen's hold line; the free tons are a
+    /// The hold's capacity in cargo units (FR-013): the market screen's hold line; the free space is a
     /// pure derivation from these two.
     private(set) var holdCapacity: Int
 
@@ -103,7 +103,7 @@ final class ScreenModel {
         self.tradeReceipt = ScreenSnapshot.noTrade
         self.marketPrices = InlineArray(repeating: MarketPriceRow(buy: 0, sell: 0))
         self.marketPriceCount = 0
-        self.holdTons = InlineArray(repeating: 0)
+        self.holdAmounts = InlineArray(repeating: 0)
         self.holdUsed = 0
         self.holdCapacity = 0
     }
@@ -130,8 +130,8 @@ final class ScreenModel {
         if !ScreenSnapshot.rowsEqual(marketPrices, snapshot.marketPrices) {
             marketPrices = snapshot.marketPrices
         }
-        if !ScreenSnapshot.tonsEqual(holdTons, snapshot.holdTons) {
-            holdTons = snapshot.holdTons
+        if !ScreenSnapshot.amountsEqual(holdAmounts, snapshot.holdAmounts) {
+            holdAmounts = snapshot.holdAmounts
         }
         if holdUsed != snapshot.holdUsed { holdUsed = snapshot.holdUsed }
         if holdCapacity != snapshot.holdCapacity { holdCapacity = snapshot.holdCapacity }

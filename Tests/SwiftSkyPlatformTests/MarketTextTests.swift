@@ -34,26 +34,24 @@ struct MarketTextTests {
         #expect(!credits.contains("%"))
         #expect(!credits.hasPrefix("market."))
 
-        let hold = UserFacingText.marketHold(used: 5, capacity: 20, free: 15)
-        #expect(hold.contains("5"))
-        #expect(hold.contains("20"))
-        #expect(hold.contains("15"))
-        #expect(!hold.contains("%"))
-        #expect(!hold.hasPrefix("market."))
+        let hold = UserFacingText.marketHold(used: 5, capacity: 20)
+        #expect(hold == "5 / 20 cargo, 15 free")
+        // Over capacity (SKY-130): the overfill shows, a negative free space does not.
+        #expect(UserFacingText.marketHold(used: 60, capacity: 20) == "60 / 20 cargo, 0 free")
 
-        let held = UserFacingText.marketTonsHeld(3)
+        let held = UserFacingText.marketAmountHeld(3)
         #expect(held.contains("3"))
         #expect(!held.contains("%"))
         #expect(!held.hasPrefix("market."))
 
-        // The stepper draws no value of its own: the label must show the chosen tons.
-        #expect(UserFacingText.marketAmount(7) == "Amount: 7 tons")
+        // The stepper draws no value of its own: the label must show the chosen amount.
+        #expect(UserFacingText.marketAmount(7) == "Amount: 7")
     }
 
     @Test("A row's controls name their commodity to assistive technology (C7)")
     func rowControlsNameTheCommodity() {
         #expect(UserFacingText.marketAmountAccessibilityLabel("Water") == "Water amount")
-        #expect(UserFacingText.marketAmountAccessibilityValue(7) == "7 tons")
+        #expect(UserFacingText.marketAmountAccessibilityValue(7) == "7")
         #expect(UserFacingText.marketBuyAccessibilityLabel("Water") == "Buy Water")
         #expect(UserFacingText.marketSellAccessibilityLabel("Water") == "Sell Water")
     }
@@ -111,19 +109,19 @@ struct MarketTextTests {
     func receiptMessageDerivation() {
         // The zero launch receipt: no trade applied, nothing shown.
         let launch = TradeReceipt(
-            seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+            seq: 0, direction: .buy, commodityIndex: 0, amount: 0, accepted: false, rejection: nil
         )
         #expect(MarketScreen.rejectionMessage(for: launch) == nil)
 
         // An accepted trade: the numbers refresh, no message.
         let accepted = TradeReceipt(
-            seq: 1, direction: .buy, commodityIndex: 0, tons: 3, accepted: true, rejection: nil
+            seq: 1, direction: .buy, commodityIndex: 0, amount: 3, accepted: true, rejection: nil
         )
         #expect(MarketScreen.rejectionMessage(for: accepted) == nil)
 
         // A rejection: its reason's message.
         let rejected = TradeReceipt(
-            seq: 2, direction: .buy, commodityIndex: 1, tons: 5, accepted: false,
+            seq: 2, direction: .buy, commodityIndex: 1, amount: 5, accepted: false,
             rejection: .notEnoughCredits
         )
         #expect(
@@ -133,7 +131,7 @@ struct MarketTextTests {
 
         // A repeated identical rejection differs in seq alone — the message shows again (C3).
         let repeated = TradeReceipt(
-            seq: 3, direction: .buy, commodityIndex: 1, tons: 5, accepted: false,
+            seq: 3, direction: .buy, commodityIndex: 1, amount: 5, accepted: false,
             rejection: .notEnoughCredits
         )
         #expect(

@@ -12,31 +12,35 @@
 import Foundation
 
 /// One station's prices, indexed by commodity index in 022's list order (028 data-model):
-/// whole credits per ton, `buy` being what the player pays the station, `sell` what the station
+/// whole credits per item, `buy` being what the player pays the station, `sell` what the station
 /// pays the player. Inline storage like the hold's — a fixed 16-slot capacity, no heap.
 public struct MarketPrices: Sendable, Equatable {
     /// The most commodities a table can price, equal to `CommodityList.maxCommodities`.
     public static let maxCommodities = 16
 
-    /// Credits the player pays the station per ton of the commodity at each index.
+    /// Credits the player pays the station per item of the commodity at each index.
     public let buy: InlineArray<16, Int>
 
-    /// Credits the station pays the player per ton of the commodity at each index.
+    /// Credits the station pays the player per item of the commodity at each index.
     public let sell: InlineArray<16, Int>
+
+    /// Cargo units one item takes, from the commodity list the table was validated against (SKY-130).
+    public let size: InlineArray<16, Int>
 
     /// How many commodity slots are priced — the validated list's own count, `1...16`; indices
     /// outside `0..<count` are not this table's to answer for (the trade rule's
     /// `unknownCommodity` check reads this).
     public let count: Int
 
-    /// Both prices for the commodity at `index`, in whole credits per ton.
+    /// Both prices for the commodity at `index`, in whole credits per item.
     public subscript(commodityIndex: Int) -> (buy: Int, sell: Int) {
         (buy[commodityIndex], sell[commodityIndex])
     }
 
-    init(buy: InlineArray<16, Int>, sell: InlineArray<16, Int>, count: Int) {
+    init(buy: InlineArray<16, Int>, sell: InlineArray<16, Int>, size: InlineArray<16, Int>, count: Int) {
         self.buy = buy
         self.sell = sell
+        self.size = size
         self.count = count
     }
 
@@ -46,7 +50,7 @@ public struct MarketPrices: Sendable, Equatable {
         guard lhs.count == rhs.count else { return false }
         var i = 0
         while i < Self.maxCommodities {
-            if lhs.buy[i] != rhs.buy[i] || lhs.sell[i] != rhs.sell[i] { return false }
+            if lhs.buy[i] != rhs.buy[i] || lhs.sell[i] != rhs.sell[i] || lhs.size[i] != rhs.size[i] { return false }
             i += 1
         }
         return true
@@ -140,6 +144,8 @@ public struct StationMarketData: Sendable, Equatable {
 
         var covered = Set(stationIDs)
         var tables: [String: MarketPrices] = [:]
+        var size = InlineArray<16, Int>(repeating: 0)
+        for index in 0..<list.count { size[index] = list[index].size }
         tables.reserveCapacity(file.stations.count)
         for station in file.stations {
             // A second table for an id already built is a duplicate; a table for an id the
@@ -179,7 +185,7 @@ public struct StationMarketData: Sendable, Equatable {
                     throw .missingPrice(station: station.id, commodity: commodity.id)
                 }
             }
-            tables[station.id] = MarketPrices(buy: buy, sell: sell, count: list.count)
+            tables[station.id] = MarketPrices(buy: buy, sell: sell, size: size, count: list.count)
         }
         // No covered station without a table (C2) — the spec's edge case: a station without
         // prices is a data error, in `stationIDs` order for a deterministic name.

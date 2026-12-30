@@ -11,7 +11,7 @@ public struct Commodity: Sendable, Equatable {
     public let id: String
     public let name: String
     public let basePrice: Int
-    /// Cargo units one item takes, at least 1 (SKY-129). The hold does not use it yet (SKY-130).
+    /// Cargo units one item takes, at least 1 (SKY-129).
     public let size: Int
 
     public init(id: String, name: String, basePrice: Int, size: Int) {
@@ -106,21 +106,21 @@ public struct CommodityList: Sendable, Equatable {
 }
 
 extension CargoHold {
-    /// Adds `tons` of the commodity with this `id`, which must be in `list` (022 FR-004, US2 scenario 2).
-    /// The checks run in the order negative, unknown id, then `add(_:of:)`'s own; a rejection leaves the
+    /// Adds `amount` items of the commodity with this `id`, which must be in `list` (022 FR-004, US2 scenario 2).
+    /// The checks run in the order negative, unknown id, then `add(_:of:size:)`'s own; a rejection leaves the
     /// hold unchanged. Callers holding an id use this, so an id outside the list is always
     /// `unknownCommodity`, even on the 16-slot launch hold.
-    public mutating func add(_ tons: Int, of id: String, in list: CommodityList) -> CargoRejection? {
-        if tons < 0 { return .negativeAmount }
+    public mutating func add(_ amount: Int, of id: String, in list: CommodityList) -> CargoRejection? {
+        if amount < 0 { return .negativeAmount }
         guard let index = list.index(ofID: id) else { return .unknownCommodity }
-        return add(tons, of: index)
+        return add(amount, of: index, size: list[index].size)
     }
 
-    /// Removes `tons` of the commodity with this `id`, which must be in `list` (022 FR-005). Same check
+    /// Removes `amount` items of the commodity with this `id`, which must be in `list` (022 FR-005). Same check
     /// order as `add(_:of:in:)`.
-    public mutating func remove(_ tons: Int, of id: String, in list: CommodityList) -> CargoRejection? {
-        if tons < 0 { return .negativeAmount }
+    public mutating func remove(_ amount: Int, of id: String, in list: CommodityList) -> CargoRejection? {
+        if amount < 0 { return .negativeAmount }
         guard let index = list.index(ofID: id) else { return .unknownCommodity }
-        return remove(tons, of: index)
+        return remove(amount, of: index, size: list[index].size)
     }
 }

@@ -12,9 +12,9 @@
 /// Which way money flows at a station (028 data-model): the player paying the station for
 /// cargo, or the station paying the player for it.
 public enum TradeDirection: Sendable, Equatable {
-    /// The player buys: the wallet pays the station's asking price, the hold gains tons.
+    /// The player buys: the wallet pays the station's asking price, the hold gains items.
     case buy
-    /// The player sells: the station pays its bid price, the hold loses tons.
+    /// The player sells: the station pays its bid price, the hold loses items.
     case sell
 }
 
@@ -23,31 +23,31 @@ public enum TradeDirection: Sendable, Equatable {
 public enum TradeRejection: Sendable, Equatable {
     /// The ship is not docked, or the body it is docked at is not a station with a loaded table.
     case notDockedAtStation
-    /// The amount is negative. Whole tons only; zero is legal and changes nothing.
+    /// The amount is negative. Whole items only; zero is legal and changes nothing.
     case negativeAmount
     /// The commodity index is not one the priced list knows.
     case unknownCommodity
     /// The trade's cost or proceeds would overflow whole-credit arithmetic — rejected, never
     /// wrapped (FR-009).
     case amountOverflow
-    /// A buy of more tons than the hold's free space.
+    /// A buy that takes more cargo units than the hold has free.
     case notEnoughHoldSpace
     /// A buy costing more than the wallet holds.
     case notEnoughCredits
-    /// A sell of more tons than the hold holds of that commodity.
+    /// A sell of more items than the hold holds of that commodity.
     case notEnoughCargoHeld
 }
 
 /// One applied trade's outcome (028 data-model).
 public enum TradeOutcome: Sendable, Equatable {
-    /// The wallet and hold moved by exactly `tons × price`; the receipt records the acceptance.
+    /// The wallet and hold moved by exactly `amount × price`; the receipt records the acceptance.
     case accepted
     /// The named rule was violated: the wallet and hold are bit-for-bit unchanged, and only the
     /// receipt changed (spec FR-011, SC-002's exact scope).
     case rejected(TradeRejection)
 }
 
-/// The last applied trade (028 research R6): direction, commodity, tons, outcome and, on a
+/// The last applied trade (028 research R6): direction, commodity, amount, outcome and, on a
 /// rejection, the reason — plus a `seq` that increments on **every** applied trade, accepted or
 /// rejected. The `seq` is what makes a repeated identical rejection a publishable change: the
 /// screen's change-driven publishing would otherwise swallow the second "not enough credits"
@@ -63,8 +63,8 @@ public struct TradeReceipt: Sendable, Equatable {
     public let direction: TradeDirection
     /// The commodity index the trade named.
     public let commodityIndex: Int
-    /// The whole tons the trade asked for.
-    public let tons: Int
+    /// How many items the trade asked for.
+    public let amount: Int
     /// Whether the trade moved the wallet and hold.
     public let accepted: Bool
     /// The rule a rejected trade violated, or `nil` for an accepted one (and for the launch
@@ -75,14 +75,14 @@ public struct TradeReceipt: Sendable, Equatable {
         seq: UInt64,
         direction: TradeDirection,
         commodityIndex: Int,
-        tons: Int,
+        amount: Int,
         accepted: Bool,
         rejection: TradeRejection?
     ) {
         self.seq = seq
         self.direction = direction
         self.commodityIndex = commodityIndex
-        self.tons = tons
+        self.amount = amount
         self.accepted = accepted
         self.rejection = rejection
     }
@@ -103,7 +103,7 @@ extension SimulationState {
     /// 5. per direction: a buy checks the hold's free space then the wallet; a sell checks the
     ///    stock held (and that the grown wallet would not overflow).
     ///
-    /// On acceptance the wallet and hold move by exactly `tons × price` — the buy through
+    /// On acceptance the wallet and hold move by exactly `amount × price` — the buy through
     /// `CargoHold.add`, the sell through `remove`, whose rules stay the last word (FR-010) —
     /// and the receipt records the acceptance with `seq + 1`. On rejection the wallet and hold
     /// are bit-for-bit unchanged and only the receipt changes (FR-011). Pure, given the state,
@@ -112,7 +112,7 @@ extension SimulationState {
     /// - Parameters:
     ///   - direction: Which way money flows.
     ///   - commodity: The commodity index the request named; validated here.
-    ///   - tons: Whole tons; `0` is legal and changes nothing but the receipt.
+    ///   - amount: Whole items; `0` is legal and changes nothing but the receipt.
     ///   - market: The loaded station market — the launch system's stations' tables.
     ///   - system: The loaded launch system, which the docked body's kind and id resolve
     ///     through. `nil` — no system, or the load failed — means no body is a station with a
@@ -121,7 +121,7 @@ extension SimulationState {
     public mutating func trade(
         _ direction: TradeDirection,
         commodity: Int,
-        tons: Int,
+        amount: Int,
         market: StationMarketData,
         system: StarSystem?
     ) -> TradeOutcome {
@@ -132,49 +132,49 @@ extension SimulationState {
               body.kind == .station,
               let prices = market.prices(ofStation: body.id)
         else {
-            return reject(.notDockedAtStation, direction: direction, commodity: commodity, tons: tons)
+            return reject(.notDockedAtStation, direction: direction, commodity: commodity, amount: amount)
         }
-        // 2. Whole tons only; a negative amount is a rule violation, zero is a legal no-op.
-        if tons < 0 {
-            return reject(.negativeAmount, direction: direction, commodity: commodity, tons: tons)
+        // 2. Whole items only; a negative amount is a rule violation, zero is a legal no-op.
+        if amount < 0 {
+            return reject(.negativeAmount, direction: direction, commodity: commodity, amount: amount)
         }
         // 3. The priced list's own bound — an index outside it is unknown, never a crash
         //    (the hold's index-API trust boundary, CargoHold's `isKnown` precedent).
         guard commodity >= 0, commodity < prices.count else {
-            return reject(.unknownCommodity, direction: direction, commodity: commodity, tons: tons)
+            return reject(.unknownCommodity, direction: direction, commodity: commodity, amount: amount)
         }
         // 4. The exact cost or proceeds, overflow-checked — a crafted price near `Int.max` is
         //    rejected here, never wrapped (FR-009, research R14's crafted-price edge case).
         let price = direction == .buy ? prices[commodity].buy : prices[commodity].sell
-        let (amount, overflow) = tons.multipliedReportingOverflow(by: price)
+        let (total, overflow) = amount.multipliedReportingOverflow(by: price)
         if overflow {
-            return reject(.amountOverflow, direction: direction, commodity: commodity, tons: tons)
+            return reject(.amountOverflow, direction: direction, commodity: commodity, amount: amount)
         }
         // 5. Per direction: the amount-only constraint first, the money constraint second, so
         //    the order a test pins is stable whichever side a crafted case violates (R4).
         if direction == .buy {
-            if tons > playerShip.hold.free {
-                return reject(.notEnoughHoldSpace, direction: direction, commodity: commodity, tons: tons)
+            if !playerShip.hold.hasSpace(for: amount, size: prices.size[commodity]) {
+                return reject(.notEnoughHoldSpace, direction: direction, commodity: commodity, amount: amount)
             }
-            if amount > credits {
-                return reject(.notEnoughCredits, direction: direction, commodity: commodity, tons: tons)
+            if total > credits {
+                return reject(.notEnoughCredits, direction: direction, commodity: commodity, amount: amount)
             }
-            credits -= amount
-            _ = ships[playerShipSlot].hold.add(tons, of: commodity)
+            credits -= total
+            _ = ships[playerShipSlot].hold.add(amount, of: commodity, size: prices.size[commodity])
         } else {
-            if tons > playerShip.hold.tons(of: commodity) {
-                return reject(.notEnoughCargoHeld, direction: direction, commodity: commodity, tons: tons)
+            if amount > playerShip.hold.amount(of: commodity) {
+                return reject(.notEnoughCargoHeld, direction: direction, commodity: commodity, amount: amount)
             }
             // The grown wallet is bounded by `Int.max` (R14): proceeds that stay within it but
             // overflow the wallet's sum are rejected exactly like the product itself.
-            let (grown, walletOverflow) = credits.addingReportingOverflow(amount)
+            let (grown, walletOverflow) = credits.addingReportingOverflow(total)
             if walletOverflow {
-                return reject(.amountOverflow, direction: direction, commodity: commodity, tons: tons)
+                return reject(.amountOverflow, direction: direction, commodity: commodity, amount: amount)
             }
             credits = grown
-            _ = ships[playerShipSlot].hold.remove(tons, of: commodity)
+            _ = ships[playerShipSlot].hold.remove(amount, of: commodity, size: prices.size[commodity])
         }
-        record(receiptFor: direction, commodity: commodity, tons: tons, rejection: nil)
+        record(receiptFor: direction, commodity: commodity, amount: amount, rejection: nil)
         return .accepted
     }
 
@@ -197,7 +197,7 @@ extension SimulationState {
         else { return false }
         if !marketOpen, tradeReceipt.rejection != nil {
             tradeReceipt = TradeReceipt(
-                seq: tradeReceipt.seq, direction: .buy, commodityIndex: 0, tons: 0,
+                seq: tradeReceipt.seq, direction: .buy, commodityIndex: 0, amount: 0,
                 accepted: false, rejection: nil
             )
         }
@@ -219,9 +219,9 @@ extension SimulationState {
         _ reason: TradeRejection,
         direction: TradeDirection,
         commodity: Int,
-        tons: Int
+        amount: Int
     ) -> TradeOutcome {
-        record(receiptFor: direction, commodity: commodity, tons: tons, rejection: reason)
+        record(receiptFor: direction, commodity: commodity, amount: amount, rejection: reason)
         return .rejected(reason)
     }
 
@@ -232,14 +232,14 @@ extension SimulationState {
     private mutating func record(
         receiptFor direction: TradeDirection,
         commodity: Int,
-        tons: Int,
+        amount: Int,
         rejection: TradeRejection?
     ) {
         tradeReceipt = TradeReceipt(
             seq: tradeReceipt.seq &+ 1,
             direction: direction,
             commodityIndex: commodity,
-            tons: tons,
+            amount: amount,
             accepted: rejection == nil,
             rejection: rejection
         )

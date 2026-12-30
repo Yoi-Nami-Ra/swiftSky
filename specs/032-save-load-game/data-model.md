@@ -43,8 +43,8 @@ At most one of `docked`, `order`, `jump`:
 | `ship.velocity` | `{x, y}` | 0, 0 | finite |
 | `ship.heading` | double, rad | 0 | finite, in (−π, π] (never wrapped silently) |
 | `ship.turnRate` | double, rad/s | 0 | finite |
-| `ship.cargoCapacity` | int, t | 20 | `≥ 0` |
-| `ship.hold` | `{commodity id: tons}` | `{}` | known id (`unknownID`), tons `≥ 0`, total `≤` capacity |
+| `ship.cargoCapacity` | int, cargo units | 20 | `≥ 0` |
+| `ship.hold` | `{commodity id: items}` | `{}` | known id (`unknownID`), items `≥ 0`, the load fits an `Int`; the capacity is not checked (SKY-130) |
 | `ship.hull` | double | 100 | finite, `0...100` |
 | `ship.shields` | double | 100 | finite, `0...100` |
 | `ship.shieldDelayTicks` | int | 0 | `≥ 0` |
@@ -58,7 +58,7 @@ At most one of `docked`, `order`, `jump`:
 `order` holds exactly one of its two keys. Two of `docked`, `order`, `jump` together → `invalidValue`.
 Wrong JSON type, unreadable JSON or a missing essential key → `malformed`. Numbers JSON cannot hold
 fail in the decoder as `malformed`; the finite checks cover values built in code. Held commodities with
-0 t are not written. Extra keys are ignored.
+0 items are not written. Extra keys are ignored.
 
 Not saved: planned path, autopilot phase, market screen, trade receipt, arrival fade, `screenOpen`,
 ship limits and maximum hull and shields (the code's defaults), other ships.
@@ -68,6 +68,7 @@ ship limits and maximum hull and shields (the code's defaults), other ships.
 | Saved | Loaded state |
 |---|---|
 | nothing extra | ship as saved, no order |
+| `ship.hold` | the saved amounts at the commodities' current sizes; may be over capacity (SKY-130) |
 | `docked` | `docked` rebuilt from the body; market closed |
 | `order.destination` | order re-issued (never hit-tested), phase and path new |
 | `order.dockBody` | dock order to the body's current position |

@@ -66,7 +66,7 @@ public enum UserFacingText {
     ///
     /// The price labels tell the two prices apart by wording — "buy price" is what the player
     /// pays, "sell price" what the station pays — never by colour (FR-013). The number formats'
-    /// `%d`s are whole credits or tons.
+    /// `%d`s are whole credits or items.
 
     /// The market screen's title.
     static var marketTitle: String { String(localized: "market.title", bundle: .module) }
@@ -76,32 +76,32 @@ public enum UserFacingText {
         String(format: String(localized: "market.credits", bundle: .module), credits)
     }
 
-    /// The hold's used, capacity and free tons.
-    static func marketHold(used: Int, capacity: Int, free: Int) -> String {
+    /// The hold's used, total and free cargo space. A hold over capacity has 0 free, never less (SKY-130).
+    static func marketHold(used: Int, capacity: Int) -> String {
         String(
             format: String(localized: "market.hold", bundle: .module),
-            used, capacity, free
+            used, capacity, max(0, capacity - used)
         )
     }
 
-    /// The station's buy price for one commodity — what the player pays per ton.
+    /// The station's buy price for one commodity — what the player pays per item.
     static func marketBuyPrice(_ price: Int) -> String {
         String(format: String(localized: "market.buyPrice", bundle: .module), price)
     }
 
-    /// The station's sell price for one commodity — what the station pays per ton.
+    /// The station's sell price for one commodity — what the station pays per item.
     static func marketSellPrice(_ price: Int) -> String {
         String(format: String(localized: "market.sellPrice", bundle: .module), price)
     }
 
-    /// The tons held of one commodity.
-    static func marketTonsHeld(_ tons: Int) -> String {
-        String(format: String(localized: "market.tonsHeld", bundle: .module), tons)
+    /// How many items of one commodity are held.
+    static func marketAmountHeld(_ amount: Int) -> String {
+        String(format: String(localized: "market.amountHeld", bundle: .module), amount)
     }
 
-    /// The row's whole-ton amount control's label, with the chosen tons.
-    static func marketAmount(_ tons: Int) -> String {
-        String(format: String(localized: "market.amount", bundle: .module), tons)
+    /// The row's amount control's label, with the chosen number of items.
+    static func marketAmount(_ amount: Int) -> String {
+        String(format: String(localized: "market.amount", bundle: .module), amount)
     }
 
     /// The amount control's accessibility label, naming the row's commodity.
@@ -109,9 +109,9 @@ public enum UserFacingText {
         String(format: String(localized: "market.amount.accessibilityLabel", bundle: .module), commodity)
     }
 
-    /// The amount control's accessibility value: the chosen tons.
-    static func marketAmountAccessibilityValue(_ tons: Int) -> String {
-        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), tons)
+    /// The amount control's accessibility value: the chosen number of items.
+    static func marketAmountAccessibilityValue(_ amount: Int) -> String {
+        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), amount)
     }
 
     /// The row's Buy action — posts one `tradeRequested` buy.
