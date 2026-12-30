@@ -76,12 +76,34 @@ public enum UserFacingText {
         String(format: String(localized: "market.credits", bundle: .module), credits)
     }
 
-    /// The hold's used, total and free cargo space. A hold over capacity has 0 free, never less (SKY-130).
+    /// The hold's used and total cargo space.
     static func marketHold(used: Int, capacity: Int) -> String {
-        String(
-            format: String(localized: "market.hold", bundle: .module),
-            used, capacity, max(0, capacity - used)
-        )
+        String(format: String(localized: "market.hold", bundle: .module), used, capacity)
+    }
+
+    /// The hold line's accessibility label: the same two numbers in words, not around a slash (SKY-131).
+    static func marketHoldAccessibilityLabel(used: Int, capacity: Int) -> String {
+        String(format: String(localized: "market.hold.accessibilityLabel", bundle: .module), capacity, used)
+    }
+
+    /// The hold's free cargo space. A hold over capacity has 0 free, never less (SKY-130).
+    static func marketHoldFree(used: Int, capacity: Int) -> String {
+        String(format: String(localized: "market.holdFree", bundle: .module), max(0, capacity - used))
+    }
+
+    /// How much cargo space one item of a commodity takes (SKY-131).
+    static func marketItemSize(_ size: Int) -> String {
+        String(format: String(localized: "market.itemSize", bundle: .module), size)
+    }
+
+    /// The most items of one commodity the player can buy now (SKY-131).
+    static func marketBuyMaximum(_ maximum: Int) -> String {
+        String(format: String(localized: "market.buyMaximum", bundle: .module), maximum)
+    }
+
+    /// The same line when nothing can be bought. `reason` is a rejection message, a full sentence.
+    static func marketBuyBlocked(_ reason: String) -> String {
+        String(format: String(localized: "market.buyBlocked", bundle: .module), reason)
     }
 
     /// The station's buy price for one commodity — what the player pays per item.

@@ -71,9 +71,10 @@ public struct CargoHold: Sendable, Equatable {
     }
 
     /// Whether `amount` more items of `size` cargo units each fit. Never while the hold is over capacity,
-    /// not even 0 items. Dividing the free space forms no product that could overflow.
+    /// not even 0 items, and never for a size below 1. Dividing the free space forms no product that could
+    /// overflow.
     public func hasSpace(for amount: Int, size: Int) -> Bool {
-        free >= 0 && amount <= free / size
+        size >= 1 && free >= 0 && amount <= free / size
     }
 
     /// Adds `amount` items of the commodity at `index`, each taking `size` cargo units (at least 1, and the

@@ -451,11 +451,73 @@ struct TradeTests {
         var state = dockedState(Ship(hold: hold))
         let before = state
 
-        let outcome = state.trade(.buy, commodity: 0, amount: 1, market: market, system: system)
-        expectRejection(outcome, .notEnoughHoldSpace, applied: state, before: before)
+        // Not even 0 items, which every other hold accepts.
+        for amount in [0, 1] {
+            var attempt = before
+            let outcome = attempt.trade(.buy, commodity: 0, amount: amount, market: market, system: system)
+            expectRejection(outcome, .notEnoughHoldSpace, applied: attempt, before: before)
+        }
         #expect(state.trade(.sell, commodity: 1, amount: 1, market: market, system: system) == .accepted)
         #expect(state.playerShip.hold.free == 2)
         #expect(state.trade(.buy, commodity: 0, amount: 2, market: market, system: system) == .accepted)
+    }
+
+    // MARK: - SKY-131: the buy maximum
+
+    @Test("The buy maximum is the smaller of what fits and what the wallet pays for")
+    func buyLimitValues() {
+        func limit(_ credits: Int, _ price: Int, _ size: Int, _ free: Int) -> (Int, TradeRejection?) {
+            let limit = BuyLimit(credits: credits, price: price, size: size, free: free)
+            return (limit.maximum, limit.blocked)
+        }
+        #expect(limit(1_000, 10, 1, 20) == (20, nil))
+        #expect(limit(1_000, 10, 3, 20) == (6, nil))
+        #expect(limit(1_000, 300, 3, 20) == (3, nil))
+        #expect(limit(9, 10, 1, 20) == (0, .notEnoughCredits))
+        #expect(limit(1_000, 10, 3, 2) == (0, .notEnoughHoldSpace))
+        #expect(limit(1_000, 10, 1, -1) == (0, .notEnoughHoldSpace))
+        // Both short: space answers first, as in the trade rule.
+        #expect(limit(0, 10, 1, 0) == (0, .notEnoughHoldSpace))
+        // The extremes neither trap nor wrap, nor do the zeroed rows of a closed market.
+        #expect(limit(Int.max, 1, 1, Int.max) == (Int.max, nil))
+        #expect(limit(Int.max, Int.max, 1, Int.max) == (1, nil))
+        #expect(limit(1, 1, Int.max, -Int.max) == (0, .notEnoughHoldSpace))
+        #expect(limit(0, 0, 1, 0) == (0, .notEnoughHoldSpace))
+        #expect(limit(1_000, 10, 0, 20) == (0, .notEnoughHoldSpace))
+    }
+
+    @Test("The trade rule accepts the buy maximum, rejects one more, and gives the reason shown when blocked")
+    func buyLimitAgreesWithTheTradeRule() throws {
+        let market = try bulkyOreMarket()
+        let system = try launchSystem()
+        let prices = try #require(market.prices(ofStation: "station"))
+        // Holds from empty to over capacity: water saved at size 1, at 0...22 of 20 cargo units.
+        for held in 0...22 {
+            var amounts = InlineArray<16, Int>(repeating: 0)
+            amounts[0] = held
+            let hold = try #require(CargoHold(capacity: 20, restoring: amounts, sizes: InlineArray(repeating: 1)))
+            for credits in [0, 9, 10, 199, 200, 600, 1_000, 1_001, 5_000, Int.max] {
+                var state = dockedState(Ship(hold: hold))
+                state.credits = credits
+                for commodity in 0..<prices.count {
+                    let limit = BuyLimit(
+                        credits: credits, price: prices[commodity].buy,
+                        size: prices.size[commodity], free: hold.free
+                    )
+                    func buy(_ amount: Int) -> TradeOutcome {
+                        var copy = state
+                        return copy.trade(.buy, commodity: commodity, amount: amount, market: market, system: system)
+                    }
+                    #expect((limit.maximum == 0) == (limit.blocked != nil))
+                    if let blocked = limit.blocked {
+                        #expect(buy(1) == .rejected(blocked))
+                    } else {
+                        #expect(buy(limit.maximum) == .accepted)
+                        #expect(buy(limit.maximum + 1) != .accepted)
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - R6: the sequence advances on every applied trade, accepted or rejected
