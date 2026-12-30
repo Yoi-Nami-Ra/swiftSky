@@ -315,7 +315,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkyRendering/EngineFlamePlacement.swift` and `EngineFlames.swift` (031,
   SKY-41) — the engine flames: pure placement (nozzle fractions of `GameSpace.shipLength`,
   pair by angular-acceleration sign, whole-pixel centre shared with the sprite) and one
-  additive instanced pipeline of at most three procedural plumes, drawn just before the
+  instanced pipeline of at most three procedural plumes, blended "over" with extra coverage at
+  the edge so they show in front of the star (research R5), drawn just before the
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
@@ -504,6 +505,13 @@ artifacts, keep them consistent with these templates.
   it blocks force pushes and deletion (`CI.md`). **Never attach a self-hosted
   runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
   GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
+  **Manual tests**: a pull request whose change needs testing by hand carries the GitHub label `manual-test`
+  and has a **Manual tests** section in its description: a checklist of what to check, on which platform
+  (macOS/iOS), and what counts as passed. The author adds the label, or a reviewer asks for it, and it stays
+  on for good. The person testing ticks the checklist off and adds the label `manual-test-passed`. That
+  sign-off holds for the tested head only: whoever pushes a later commit removes `manual-test-passed` and
+  unticks what must be tested again. Never merge a pull request that has `manual-test` without
+  `manual-test-passed`, even with green checks: GitHub does not enforce this rule.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
   simulator with `--no-ship --no-debug-overlay --no-background --no-bodies --no-pause-hud --no-save`, attaches lldb, waits for the
   first frame and counts Metal calls over 10 s (presents,
