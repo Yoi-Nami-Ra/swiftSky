@@ -11,7 +11,7 @@ specs/021-ios-gpu-frame-capture/probe.sh
 ```
 
 It uses the first booted simulator (pass a UDID to choose another), builds the Debug iOS app, launches
-it with `--no-ship --no-debug-overlay --no-background --no-bodies`, attaches lldb and prints two parts.
+it with `--no-ship --no-debug-overlay --no-background --no-bodies --no-save`, attaches lldb and prints two parts.
 Every switch is needed: the checks expect the black quad to be the only thing drawn. lldb first waits for a
 presented frame (at most 60 s), so what the app creates while it starts is not counted.
 

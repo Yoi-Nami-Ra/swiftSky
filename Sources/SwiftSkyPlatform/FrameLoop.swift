@@ -35,11 +35,11 @@ import SwiftSkyAllocationCounter
 public final class FrameLoop: NSObject, @unchecked Sendable {
     // MARK: - Owned by the loop thread
 
-    private var state = SimulationState()
+    private var state: SimulationState
 
     /// The ship's pose one tick before `state`, for drawing between the two (013 FR-005). The initial
-    /// pose until the first tick.
-    private var previousPose = ShipPose(SimulationState().playerShip)
+    /// state's pose until the first tick (032 FR-008).
+    private var previousPose: ShipPose
     private var accumulator = TimeAccumulator()
     private var surface = RenderSurface(widthPixels: 0, heightPixels: 0, backingScale: 1)
     private var instrumentation: Instrumentation
@@ -90,6 +90,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// not apply to it by design: it is the one reach the publish crosses through.
     private let screenModel: ScreenModel
 
+    /// Saves off this thread (032); `nil` when nothing is saved.
+    private let writer: SaveWriter?
+
+    /// Which noted state goes to which save slot (032 FR-010, FR-011). Loop thread only.
+    private var saveTriggers: SaveTriggers
+
     /// The publish decision (025 FR-003, contracts C4–C9, data-model §2): a pure value fed once
     /// per frame, after the counted stretch (C10). Loop thread only.
     private var screenChannel = ScreenChannel()
@@ -138,10 +144,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// closed, like the summary (011 FR-006). A plain optional value: holding it allocates nothing.
     private var pendingArrival: (position: Vector2, tickCount: UInt64)?
 
-    /// Whether the current docking has been logged (026 FR-013, contract C16). `true` at launch: the ship
-    /// is not docked, so nothing to log — the same shape as `arrivalLogged`. Set when the `docked` line is
-    /// noted; cleared whenever the ship is not docked, so the next dock order — after the undock every new
-    /// order performs — logs its own line. One line per dock order.
+    /// Whether the current docking has been logged (026 FR-013, contract C16). `true` at launch: there is
+    /// no new docking to log, also in a game loaded docked (032) — the same shape as `arrivalLogged`.
+    /// Set when the `docked` line is noted; cleared whenever the ship is not docked, so the next dock
+    /// order — after the undock every new order performs — logs its own line. One line per dock order.
     private var dockedLogged = true
 
     /// A docking found in step 4a, written in step 6 (026 FR-013, contract C16). The docked body's index
@@ -199,6 +205,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// Signals that the loop has stopped and no frame is in flight (FR-032).
     private let drained = Mutex<Bool>(false)
 
+    /// A `saveNow()` waiting for the loop thread, which signals it (032 FR-012).
+    private let saveRequest = Mutex<DispatchSemaphore?>(nil)
+
+    /// The longest the main thread waits for a save, loop and writer together (032 FR-012).
+    private static let saveWaitSeconds = 1.0
+
     private var thread: Thread?
     private var displayLink: CAMetalDisplayLink?
 
@@ -219,8 +231,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         layer: CAMetalLayer,
         galaxy: GalaxyMap?,
         marketData: StationMarketData?,
-        screenModel: ScreenModel
+        screenModel: ScreenModel,
+        initialState: SimulationState,
+        writer: SaveWriter?
     ) {
+        self.state = initialState
+        self.previousPose = ShipPose(initialState.playerShip)
+        self.writer = writer
+        self.saveTriggers = SaveTriggers(docked: initialState.docked != nil)
         self.renderer = renderer
         self.layer = layer
         self.galaxy = galaxy
@@ -261,6 +279,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         galaxy: GalaxyMap?,
         marketData: StationMarketData?,
         screenModel: ScreenModel,
+        initialState: SimulationState,
+        writer: SaveWriter?,
         commodityIDs: [String],
         startDocked: Bool
     ) {
@@ -269,7 +289,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             layer: layer,
             galaxy: galaxy,
             marketData: marketData,
-            screenModel: screenModel
+            screenModel: screenModel,
+            initialState: initialState,
+            writer: writer
         )
         // The trade log lines' commodity ids (028 trade.md C16), set once here on the main
         // thread before `start()`, read only on the loop thread afterwards — the
@@ -309,6 +331,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         let loopThread = Thread { [weak self] in self?.runLoopMain() }
         loopThread.name = "com.swiftsky.frameLoop"
         loopThread.qualityOfService = .userInteractive
+        loopThread.stackSize = 1 << 20  // State copies for saves are ~7 KB each; the default is 512 KB.
         thread = loopThread
         loopThread.start()
     }
@@ -327,10 +350,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
 
         // Bounded wait. A loop that will not drain must not hang the app on exit.
         let started = Date()
-        let deadline = started.addingTimeInterval(1.0)
+        let deadline = started.addingTimeInterval(Self.saveWaitSeconds)
         while !drained.withLock({ $0 }), Date() < deadline {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
+
+        // The final save the loop handed over, in what is left of the same bound (032 FR-012).
+        _ = writer?.waitUntilDone(by: .now() + max(0, deadline.timeIntervalSinceNow))
 
         // SKY-97 (FR-006d/FR-032): make the drain observable, so a termination can be shown to have
         // stopped the loop before graphics resources were released. Written here on the main thread,
@@ -344,6 +370,19 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         #endif
 
         thread = nil
+    }
+
+    /// Saves the game as it is now and waits for the files, at most 1 s in all (032 FR-010,
+    /// FR-012). The loop serves the request on its next run-loop turn, with or without a frame, and
+    /// never waits on the caller. A no-op with no loop or nothing to save.
+    func saveNow() {
+        guard thread != nil, let writer else { return }
+        let deadline = DispatchTime.now() + Self.saveWaitSeconds
+        let done = DispatchSemaphore(value: 0)
+        saveRequest.withLock { $0 = done }
+        // After a timeout the loop may still signal later, which is harmless.
+        guard done.wait(timeout: deadline) == .success else { return }
+        _ = writer.waitUntilDone(by: deadline)
     }
 
     // MARK: - Loop thread
@@ -378,13 +417,18 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 #if SWIFTSKY_INSTRUMENTATION
                 writePendingLogLines()
                 #endif
+                handOffSaves()
             }
+            serveSaveRequest()
         }
 
         link.isPaused = true
         link.remove(from: .current, forMode: .default)
         link.invalidate()
         displayLink = nil
+
+        // On quit, before `drained`, so `stopAndDrain` can wait for the writer (032 FR-010).
+        saveCurrentState()
 
         instrumentation.summary()
         #if SWIFTSKY_INSTRUMENTATION
@@ -412,6 +456,48 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     }
     #endif
 
+    // The methods that copy the state are kept apart and never inlined, to bound each stack frame.
+
+    private func serveSaveRequest() {
+        guard let done = saveRequest.withLock({ $0.take() }) else { return }
+        saveCurrentState()
+        done.signal()
+    }
+
+    /// Applies what is queued, then saves: dock and undock states first, the current one last.
+    @inline(never)
+    private func saveCurrentState() {
+        guard let writer else { return }
+        _ = applyPendingEvents()
+        #if SWIFTSKY_INSTRUMENTATION
+        writePendingLogLines()
+        #endif
+        handOffSaves()
+        writer.write(state, to: .resume)
+    }
+
+    /// Hands the noted states to the writer. Allocates when there are any, so it is only called
+    /// outside the counted stretch (032 FR-013).
+    @inline(never)
+    private func handOffSaves() {
+        guard let writer, let pending = saveTriggers.takePending() else { return }
+        if let checkpoint = pending.checkpoint { writer.write(checkpoint, to: .checkpoint) }
+        if let resume = pending.resume { writer.write(resume, to: .resume) }
+    }
+
+    /// Applies one event while docked, noting an undock with the state before it (032 FR-011).
+    @inline(never)
+    private func applyNotingUndock(_ event: SurfaceEvent) {
+        let before = state
+        apply(event)
+        saveTriggers.eventApplied(before: before, after: state)
+    }
+
+    @inline(never)
+    private func noteAdvance() {
+        saveTriggers.advanced(to: state)
+    }
+
     /// Applies queued events. Runs at a frame boundary only, which is what makes FR-031 hold rather
     /// than merely being intended.
     ///
@@ -434,108 +520,116 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         guard !events.isEmpty else { return false }
 
         for event in events {
-            switch event {
-            case .resized(let new):
-                surface = new
-                resizeDrawables(to: new)
-            case .backingScaleChanged(let new):
-                surface = new
-                resizeDrawables(to: new)
-                // A backing-property change is the signal that the surface may have moved to another
-                // display (FR-031), which may refresh at a different rate. Relearn it rather than
-                // keeping a budget belonging to the display we left.
-                instrumentation.updateBudget(seconds: displayInterval.forget())
-            case .displayRateChanged(let framesPerSecond):
-                // The floor of the learned budget (016 FR-005); a slower display forgets it (FR-004).
-                if let budget = displayInterval.setMaximumFramesPerSecond(framesPerSecond) {
-                    instrumentation.updateBudget(seconds: budget)
-                }
-            case .visibilityChanged(let isVisible):
-                displayLink?.isPaused = !isVisible
-                #if SWIFTSKY_INSTRUMENTATION
-                // Frames from before the pause are not the last second's (003 FR-008).
-                if isVisible { instrumentation.restartOverlayWindow() }
-                #endif
-            case .moveOrderRequested(let request):
-                #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
-                // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
-                // written after the counted stretch.
-                pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
-                if case .ordered = outcome { arrivalLogged = false }
-                #else
-                _ = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
-                #endif
-            case .screenLeaveRequested:
-                // The leave intent's state effect, a logic-layer transition applied at the boundary:
-                // the composed transition (027 FR-005, contracts/intents-and-verification.md L2,
-                // research R5) — the same undock operation a new order triggers while docked
-                // (026 FR-004/FR-009), replacing the bare screen-state close 025 shipped when no
-                // docking existed. The docked state *is* the screen state (026 Key Entities), so the
-                // one transition clears both: the ship is placed on the docked ray at radius + 1,
-                // at exact rest, heading unchanged, no order created — pinned headlessly beside
-                // 026's undock tests (LeaveUndockTransitionTests, quickstart check 4). The frame
-                // that applies it publishes the cleared state through the publish check below —
-                // the round trip closes the screen, never the button (FR-002, FR-005).
-                #if SWIFTSKY_INSTRUMENTATION
-                // Noted for the log line, written after the counted stretch (L5). Only a leave that
-                // actually undocked notes one: a leave applied while not docked — a racing or
-                // repeated press — is 026 FR-009's not-docked no-op and logs nothing (L3).
-                if state.docked != nil { pendingScreenLeave = true }
-                #endif
-                state.undock()
-            case .openMarketRequested:
-                // The market's opening handshake (027 FR-006 → 028 spec FR-012, contracts/trade.md
-                // C11, research R5): the intent opens the market only while the ship is docked at
-                // a station whose table is loaded. The drain applies the logic transition with the
-                // loaded market data and the launch system — the docked body's kind and id resolve
-                // through the system, exactly the resolution the snapshot makes (seam T002(c)) —
-                // and the market data a failed launch hands in is the empty value: no table, so
-                // Trade opens nothing (market-data.md C3). The market-open publish rides the
-                // channel's open-state change below, never the button (025 FR-011).
-                #if SWIFTSKY_INSTRUMENTATION
-                pendingTradeLines.append(.marketOpen)
-                #endif
-                state.openMarket(markets: marketData ?? .empty, system: currentSystem)
-            case .closeMarketRequested:
-                // The market's back control (028 spec FR-012, contracts/trade.md C12): the
-                // idempotent close transition, applied in queue order like every intent —
-                // closing while closed, or after an undock already cleared the flag, changes
-                // nothing. The closing publish is the channel's open-state change below.
-                #if SWIFTSKY_INSTRUMENTATION
-                pendingTradeLines.append(.marketClose)
-                #endif
-                state.closeMarket()
-            case .tradeRequested(let request):
-                // One applied trade (028 spec FR-006/FR-007, contracts/trade.md C13, C14): the
-                // request is a pure mapping onto the logic transition — the state's own docked
-                // fact decides the station and the outcome, accepted or the named rejection,
-                // lands in the receipt the publish carries to the screen (FR-015). With the
-                // empty market data every trade reports `notDockedAtStation` (C3).
-                #if SWIFTSKY_INSTRUMENTATION
-                let outcome = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
-                pendingTradeLines.append(.trade(request: request, outcome: outcome))
-                #else
-                _ = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
-                #endif
-            case .jumpRequested(let reduceMotion):
-                // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
-                // (SKY-56) selects a destination, the interim trigger jumps to the
-                // first lane neighbour; the logic entry point already takes the
-                // explicit destination and refuses inside the radius, docked, or
-                // mid-jump, changing nothing.
-                if let galaxy,
-                   let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
-                    _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
-                }
-            case .reduceMotionChanged(let reduceMotion):
-                renderer.reduceMotion = reduceMotion
-            case .willTerminate:
-                // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
-                break
+            if state.docked != nil {
+                applyNotingUndock(event)
+            } else {
+                apply(event)
             }
         }
         return true
+    }
+
+    private func apply(_ event: SurfaceEvent) {
+        switch event {
+        case .resized(let new):
+            surface = new
+            resizeDrawables(to: new)
+        case .backingScaleChanged(let new):
+            surface = new
+            resizeDrawables(to: new)
+            // A backing-property change is the signal that the surface may have moved to another
+            // display (FR-031), which may refresh at a different rate. Relearn it rather than
+            // keeping a budget belonging to the display we left.
+            instrumentation.updateBudget(seconds: displayInterval.forget())
+        case .displayRateChanged(let framesPerSecond):
+            // The floor of the learned budget (016 FR-005); a slower display forgets it (FR-004).
+            if let budget = displayInterval.setMaximumFramesPerSecond(framesPerSecond) {
+                instrumentation.updateBudget(seconds: budget)
+            }
+        case .visibilityChanged(let isVisible):
+            displayLink?.isPaused = !isVisible
+            #if SWIFTSKY_INSTRUMENTATION
+            // Frames from before the pause are not the last second's (003 FR-008).
+            if isVisible { instrumentation.restartOverlayWindow() }
+            #endif
+        case .moveOrderRequested(let request):
+            #if SWIFTSKY_INSTRUMENTATION
+            let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
+            // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
+            // written after the counted stretch.
+            pendingOrderLines.append(OrderLogLine(outcome, viewPoint: request.viewPoint, path: state.plannedPath))
+            if case .ordered = outcome { arrivalLogged = false }
+            #else
+            _ = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
+            #endif
+        case .screenLeaveRequested:
+            // The leave intent's state effect, a logic-layer transition applied at the boundary:
+            // the composed transition (027 FR-005, contracts/intents-and-verification.md L2,
+            // research R5) — the same undock operation a new order triggers while docked
+            // (026 FR-004/FR-009), replacing the bare screen-state close 025 shipped when no
+            // docking existed. The docked state *is* the screen state (026 Key Entities), so the
+            // one transition clears both: the ship is placed on the docked ray at radius + 1,
+            // at exact rest, heading unchanged, no order created — pinned headlessly beside
+            // 026's undock tests (LeaveUndockTransitionTests, quickstart check 4). The frame
+            // that applies it publishes the cleared state through the publish check below —
+            // the round trip closes the screen, never the button (FR-002, FR-005).
+            #if SWIFTSKY_INSTRUMENTATION
+            // Noted for the log line, written after the counted stretch (L5). Only a leave that
+            // actually undocked notes one: a leave applied while not docked — a racing or
+            // repeated press — is 026 FR-009's not-docked no-op and logs nothing (L3).
+            if state.docked != nil { pendingScreenLeave = true }
+            #endif
+            state.undock()
+        case .openMarketRequested:
+            // The market's opening handshake (027 FR-006 → 028 spec FR-012, contracts/trade.md
+            // C11, research R5): the intent opens the market only while the ship is docked at
+            // a station whose table is loaded. The drain applies the logic transition with the
+            // loaded market data and the launch system — the docked body's kind and id resolve
+            // through the system, exactly the resolution the snapshot makes (seam T002(c)) —
+            // and the market data a failed launch hands in is the empty value: no table, so
+            // Trade opens nothing (market-data.md C3). The market-open publish rides the
+            // channel's open-state change below, never the button (025 FR-011).
+            #if SWIFTSKY_INSTRUMENTATION
+            pendingTradeLines.append(.marketOpen)
+            #endif
+            state.openMarket(markets: marketData ?? .empty, system: currentSystem)
+        case .closeMarketRequested:
+            // The market's back control (028 spec FR-012, contracts/trade.md C12): the
+            // idempotent close transition, applied in queue order like every intent —
+            // closing while closed, or after an undock already cleared the flag, changes
+            // nothing. The closing publish is the channel's open-state change below.
+            #if SWIFTSKY_INSTRUMENTATION
+            pendingTradeLines.append(.marketClose)
+            #endif
+            state.closeMarket()
+        case .tradeRequested(let request):
+            // One applied trade (028 spec FR-006/FR-007, contracts/trade.md C13, C14): the
+            // request is a pure mapping onto the logic transition — the state's own docked
+            // fact decides the station and the outcome, accepted or the named rejection,
+            // lands in the receipt the publish carries to the screen (FR-015). With the
+            // empty market data every trade reports `notDockedAtStation` (C3).
+            #if SWIFTSKY_INSTRUMENTATION
+            let outcome = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
+            pendingTradeLines.append(.trade(request: request, outcome: outcome))
+            #else
+            _ = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
+            #endif
+        case .jumpRequested(let reduceMotion):
+            // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
+            // (SKY-56) selects a destination, the interim trigger jumps to the
+            // first lane neighbour; the logic entry point already takes the
+            // explicit destination and refuses inside the radius, docked, or
+            // mid-jump, changing nothing.
+            if let galaxy,
+               let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
+                _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+            }
+        case .reduceMotionChanged(let reduceMotion):
+            renderer.reduceMotion = reduceMotion
+        case .willTerminate:
+            // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
+            break
+        }
     }
 
     #if SWIFTSKY_INSTRUMENTATION
@@ -681,6 +775,8 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // sides, a heap-free build-and-compare while it is open (C3, C5); the hop allocates, and it
         // sits here precisely so the counter never sees it (FR-006, SC-003).
         publishScreenSnapshot()
+        // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
+        handOffSaves()
 
         // 6. Instrumentation. Debug/profiling only, log only, allocation-free (FR-021d–f).
         switch outcome {
@@ -755,6 +851,8 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #else
         state = Simulation.advance(state, ticks: ticks, previousPose: &previousPose)
         #endif
+        // Docking happens inside the advance (032 FR-010). No allocation.
+        noteAdvance()
 
         // 4b. The pose the ship is drawn at: between the last two ticks, by how far the next tick has
         //     progressed (013 FR-006). Up to one tick behind the simulation, never ahead of it.

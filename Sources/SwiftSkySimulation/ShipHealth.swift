@@ -34,6 +34,14 @@ public struct ShipHealth: Sendable, Equatable {
         self.rechargeDelayRemaining = 0
     }
 
+    /// A loaded ship's health (032), with the default maximums. The values arrive validated.
+    init(hull: Double, shields: Double, rechargeDelayRemaining: Int) {
+        self.init()
+        self.hull = hull
+        self.shields = shields
+        self.rechargeDelayRemaining = rechargeDelayRemaining
+    }
+
     /// Takes `amount` points of damage and restarts the recharge delay. An amount that is not a
     /// positive finite number does nothing. Module-internal, so that damage from outside goes through
     /// `SimulationState.damage(_:)` and its docked rule.

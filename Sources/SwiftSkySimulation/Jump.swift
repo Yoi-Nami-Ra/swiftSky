@@ -178,16 +178,22 @@ extension SimulationState {
             // Arrival: the destination replaces the current system (029 FR-004).
             // The edge point comes from the stored heading alone — opposite the
             // travel direction at the jump radius, `Jump.arrivalPosition`'s value.
-            currentSystemIndex = order.destinationIndex
-            ships[playerShipSlot].position = Vector2(x: -cos(order.heading), y: -sin(order.heading)) * Jump.jumpRadius
-            ships[playerShipSlot].velocity = .zero
-            ships[playerShipSlot].heading = order.heading
-            ships[playerShipSlot].angularVelocity = 0
+            arrive(in: order.destinationIndex, heading: order.heading)
             jumpFadeTicksRemaining = total
             jumpFadeTotalTicks = total
-            jump = nil
             return .zero
         }
+    }
+
+    /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over.
+    /// Arms no fade, so a loaded jump (032) has none.
+    mutating func arrive(in destinationIndex: Int, heading: Double) {
+        currentSystemIndex = destinationIndex
+        ships[playerShipSlot].position = Vector2(x: -cos(heading), y: -sin(heading)) * Jump.jumpRadius
+        ships[playerShipSlot].velocity = .zero
+        ships[playerShipSlot].heading = heading
+        ships[playerShipSlot].angularVelocity = 0
+        jump = nil
     }
 }
 

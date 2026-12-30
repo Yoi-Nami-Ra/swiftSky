@@ -241,10 +241,7 @@ public struct SimulationState: Sendable, Equatable {
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
         guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
-        undock()
-        cancelAligningJump()
-        autopilot.setOrder(order, for: playerShip)
-        plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
+        fly(order)
         return true
     }
 
@@ -270,11 +267,17 @@ public struct SimulationState: Sendable, Equatable {
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil
         }
+        fly(order)
+        return order
+    }
+
+    /// Gives the order: undocks, cancels an aligning jump and predicts the path. Both `setOrder`s and
+    /// a loaded dock order (032) end here.
+    mutating func fly(_ order: MoveOrder) {
         undock()
         cancelAligningJump()
         autopilot.setOrder(order, for: playerShip)
         plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
-        return order
     }
 
     /// Undocks (026 FR-009, contracts/docking.md C8): the ship is placed on the ray from the
