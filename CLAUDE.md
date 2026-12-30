@@ -231,12 +231,14 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/Pause.swift` (033, SKY-94) — `SimulationState.togglePause()`, the only way to
   change `paused`. Both `Simulation.advance` overloads return early while it is set, and `FrameLoop` does not
   feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
-  publishes the flag to `ScreenModel` with a sequence of its own: `ScreenChannel` publishes only around docking.
+  publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
+  `PausePublisher` does so on a loop's first frame and on every change.
 - `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to; only `pause` so far.
 - `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
   `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
   the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
-  the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area.
+  the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
+  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`).
   `--no-pause-hud` (instrumented builds) draws neither.
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for

@@ -106,11 +106,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// which needs no clock, but cannot fire a cadence tick. Loop thread only.
     private var frameTimestamp: Double?
 
-    /// The pause flag last published to the model, and that publish's sequence (033 FR-004, research
-    /// R4). Its own sequence, not the channel's: the channel publishes only around docking. Loop
-    /// thread only.
-    private var publishedPaused = false
-    private var pauseSequence: UInt64 = 0
+    /// The pause flag's publish decision (033 FR-004, research R4, R9), apart from the channel, which
+    /// publishes only around docking. Loop thread only.
+    private var pausePublisher = PausePublisher()
 
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
@@ -563,6 +561,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             if isVisible { instrumentation.restartOverlayWindow() }
             #endif
         case .moveOrderRequested(let request):
+            // A tap on the drawn pause button toggles and never orders (033 FR-007).
+            if PauseHUDPlacement.buttonContains(
+                request.viewPoint, surface: surface,
+                showsButton: renderer.showsPauseButton(docked: state.docked != nil)
+            ) {
+                state.togglePause()
+                return
+            }
             #if SWIFTSKY_INSTRUMENTATION
             let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
             // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
@@ -734,14 +740,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Publishes the pause flag when it changed (033 FR-008), beside the screen snapshot and, like it,
+    /// Publishes the pause flag on the first frame and when it changed (033 FR-008), beside the screen snapshot and, like it,
     /// outside the counted stretch: one `Bool` compare in steady state, the hop only on a change.
     private func publishPaused() {
         let paused = state.paused
-        guard paused != publishedPaused else { return }
-        publishedPaused = paused
-        pauseSequence += 1
-        let sequence = pauseSequence
+        guard pausePublisher.shouldPublish(paused) else { return }
+        let sequence = DispatchTime.now().uptimeNanoseconds
         let model = screenModel
         Task { @MainActor in
             model.apply(paused: paused, sequence: sequence)

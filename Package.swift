@@ -110,7 +110,16 @@ let package = Package(
         // Depended on by the platform layer only.
         .target(
             name: "SwiftSkyAllocationCounter",
-            cSettings: [.define("SWIFTSKY_INSTRUMENTATION", .when(configuration: .debug))]
+            cSettings: [
+                .define("SWIFTSKY_INSTRUMENTATION", .when(configuration: .debug)),
+                // Hardening warnings (SKY-111): Xcode's target-level warning settings never reach a
+                // package target. `unsafeFlags` is allowed because this is the root package.
+                .unsafeFlags([
+                    "-Werror=return-type", "-Werror=implicit-function-declaration",
+                    "-Wuninitialized", "-Wconditional-uninitialized",
+                    "-Wimplicit-fallthrough", "-Wshorten-64-to-32",
+                ]),
+            ]
         ),
 
         // PLATFORM LAYER — depends on both. Owns the frame loop, surface hosting, and lifecycle.

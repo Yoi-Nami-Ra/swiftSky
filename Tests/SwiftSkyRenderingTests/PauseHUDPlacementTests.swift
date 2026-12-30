@@ -40,7 +40,7 @@ struct PauseHUDPlacementTests {
         #expect(wholePixels(rect, surface))
     }
 
-    @Test("The hit area is the button's rectangle", arguments: surfaces)
+    @Test("The hit area is the button's rectangle, and only while it is drawn", arguments: surfaces)
     func hitArea(surface: RenderSurface) {
         let rect = PauseHUDPlacement.buttonRect(surface: surface)
         let inside = [(rect.minX, rect.minY), (rect.midX, rect.midY), (rect.maxX - 0.01, rect.maxY - 0.01)]
@@ -49,10 +49,12 @@ struct PauseHUDPlacementTests {
             (rect.midX, rect.minY - 0.01), (rect.midX, rect.maxY + 0.01),
         ]
         for (x, y) in inside {
-            #expect(PauseHUDPlacement.buttonContains(Vector2(x: x, y: y), surface: surface))
+            let point = Vector2(x: x, y: y)
+            #expect(PauseHUDPlacement.buttonContains(point, surface: surface, showsButton: true))
+            #expect(!PauseHUDPlacement.buttonContains(point, surface: surface, showsButton: false))
         }
         for (x, y) in outside {
-            #expect(!PauseHUDPlacement.buttonContains(Vector2(x: x, y: y), surface: surface))
+            #expect(!PauseHUDPlacement.buttonContains(Vector2(x: x, y: y), surface: surface, showsButton: true))
         }
     }
 

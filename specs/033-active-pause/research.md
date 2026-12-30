@@ -35,6 +35,9 @@ when not docked; on the docked screen Space goes to the focused control, and the
 Type: `dynamicTypeSize` does not change and `NSFont.preferredFont` gives a fixed size. FR-006's "follows
 the text size" is therefore met on iOS; macOS shows the standard `.title2` size.
 
-**R9 Model across a loop restart.** `ScreenModel` outlives `FrameLoop`, and a new loop counts sequences
-from 1, so its publishes are dropped until they pass the old count. The docked publishes already behave
-so. The surface disappears only when the app closes its scene, so this is left as it is.
+**R9 Model across a loop restart.** `ScreenModel` outlives `FrameLoop`, and a loaded game is never paused,
+so a new loop has to replace the flag the old one left. Decision: `PausePublisher` publishes on a loop's
+first frame as well as on a change, and the sequence is the system uptime in nanoseconds, so a new loop's
+publishes always follow the old one's, one still on its way included. Rejected: resetting the model when a
+loop starts (such a late publish would then apply). The docked publishes still count from 1 in every loop
+(025); that is left as it is.

@@ -19,8 +19,9 @@ public enum PauseHUDPlacement {
         return snapped(x: x, y: surface.safeAreaInsets.top + margin, width: buttonSide, height: buttonSide, surface: surface)
     }
 
-    public static func buttonContains(_ viewPoint: Vector2, surface: RenderSurface) -> Bool {
-        buttonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
+    /// Whether a tap at `viewPoint` is the button's; never while the button is not drawn.
+    public static func buttonContains(_ viewPoint: Vector2, surface: RenderSurface, showsButton: Bool) -> Bool {
+        showsButton && buttonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
     }
 
     /// Centred in the safe width at the top margin; below the button if the two would overlap (large
