@@ -70,6 +70,14 @@ final class ScreenModel {
     /// pure derivation from these two.
     private(set) var holdCapacity: Int
 
+    /// Whether the game is paused (033 FR-008): the surface's accessibility value and action, and the
+    /// announcement, follow it.
+    private(set) var paused = false
+
+    /// The highest pause sequence applied: pause is published apart from the snapshots, so it is
+    /// ordered apart from them too (033 research R4).
+    private var lastAppliedPauseSequence: UInt64 = 0
+
     /// The loaded commodity list, held once for row names (C12): immutable and main-thread, read
     /// by the market screen to resolve each row's name by index — the snapshot carries no
     /// strings. `nil` when the launch list failed to load.
@@ -127,5 +135,12 @@ final class ScreenModel {
         }
         if holdUsed != snapshot.holdUsed { holdUsed = snapshot.holdUsed }
         if holdCapacity != snapshot.holdCapacity { holdCapacity = snapshot.holdCapacity }
+    }
+
+    /// Applies a published pause flag, dropping a sequence not greater than the last applied.
+    func apply(paused: Bool, sequence: UInt64) {
+        guard sequence > lastAppliedPauseSequence else { return }
+        lastAppliedPauseSequence = sequence
+        if self.paused != paused { self.paused = paused }
     }
 }

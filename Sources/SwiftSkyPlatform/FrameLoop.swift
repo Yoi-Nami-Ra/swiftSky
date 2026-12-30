@@ -106,6 +106,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// which needs no clock, but cannot fire a cadence tick. Loop thread only.
     private var frameTimestamp: Double?
 
+    /// The pause flag's publish decision (033 FR-004, research R4, R9), apart from the channel, which
+    /// publishes only around docking. Loop thread only.
+    private var pausePublisher = PausePublisher()
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -553,6 +557,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             if isVisible { instrumentation.restartOverlayWindow() }
             #endif
         case .moveOrderRequested(let request):
+            // A tap on the drawn pause button toggles and never orders (033 FR-007).
+            if PauseHUDPlacement.buttonContains(
+                request.viewPoint, surface: surface,
+                showsButton: renderer.showsPauseButton(docked: state.docked != nil)
+            ) {
+                state.togglePause()
+                return
+            }
             #if SWIFTSKY_INSTRUMENTATION
             let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
             // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
@@ -624,6 +636,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
                 _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
             }
+        case .pauseToggleRequested:
+            state.togglePause()
+        case .pauseHUDChanged(let textures):
+            renderer.pauseHUD = textures
         case .reduceMotionChanged(let reduceMotion):
             renderer.reduceMotion = reduceMotion
         case .willTerminate:
@@ -720,6 +736,18 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Publishes the pause flag on the first frame and when it changed (033 FR-008), beside the screen snapshot and, like it,
+    /// outside the counted stretch: one `Bool` compare in steady state, the hop only on a change.
+    private func publishPaused() {
+        let paused = state.paused
+        guard pausePublisher.shouldPublish(paused) else { return }
+        let sequence = DispatchTime.now().uptimeNanoseconds
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(paused: paused, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -775,6 +803,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // sides, a heap-free build-and-compare while it is open (C3, C5); the hop allocates, and it
         // sits here precisely so the counter never sees it (FR-006, SC-003).
         publishScreenSnapshot()
+        publishPaused()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
 
@@ -840,7 +869,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         #endif
 
         // 4. Advance on the fixed timestep. `ticks` may be 0 — the frame still draws (FR-021).
-        let ticks = accumulator.consume(elapsed: elapsed)
+        // Paused, the accumulator is not fed (033 FR-003, research R2): its unconsumed time, and so the
+        // drawn pose, holds, and the clock above moves on, so nothing is caught up on resume.
+        let ticks = state.paused ? 0 : accumulator.consume(elapsed: elapsed)
         #if SWIFTSKY_INSTRUMENTATION
         // `--debug-ship-spin` uses the explicit-input entry point, which leaves any order alone (006).
         if debugShipSpin {

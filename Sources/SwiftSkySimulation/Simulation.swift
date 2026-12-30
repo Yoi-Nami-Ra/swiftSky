@@ -49,7 +49,8 @@ public enum Simulation {
         ticks: Int,
         previousPose: inout ShipPose
     ) -> SimulationState {
-        guard ticks > 0 else { return state }
+        // Paused: no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.paused else { return state }
         var next = state
         var docked = false
         for index in 0..<ticks {
@@ -133,7 +134,8 @@ public enum Simulation {
         input: ControlInput,
         previousPose: inout ShipPose
     ) -> SimulationState {
-        guard ticks > 0 else { return state }
+        // Paused: no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.paused else { return state }
         var next = state
         if next.docked == nil {
             for _ in 1..<ticks {
