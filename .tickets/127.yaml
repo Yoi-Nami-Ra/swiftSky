@@ -31,7 +31,7 @@ description: |
   frames without input, with no frame-time regression; and behaviour is
   unchanged bit for bit.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: medium
 parent: null

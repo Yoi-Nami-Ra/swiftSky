@@ -185,4 +185,30 @@ struct ShipTableTests {
         #expect(b.ship(withID: extra)?.position == Vector2(x: -300, y: 90))
         #expect(b.ship(withID: extra)?.health == .launch)
     }
+
+    @Test("Advancing in place keeps the ship storage, so it allocates none, once no copy shares it (SKY-127)")
+    func advancingInPlaceKeepsTheStorage() {
+        func storage(_ state: SimulationState) -> UnsafePointer<ShipTable.Entry>? {
+            state.ships.entries.withUnsafeBufferPointer { $0.baseAddress }
+        }
+        var state = SimulationState()
+        state.setOrder(to: Vector2(x: 300, y: 200))
+        let saved = state
+        #expect(storage(state) == storage(saved))
+
+        state.unshareShips()
+        let own = storage(state)
+        #expect(own != storage(saved))
+        #expect(state == saved)
+
+        var pose = ShipPose(state.playerShip)
+        Simulation.advance(&state, ticks: 3, previousPose: &pose)
+        Simulation.advance(&state, ticks: 2, input: ControlInput(thrust: 1, turn: 0.5), previousPose: &pose)
+        #expect(storage(state) == own)
+
+        var copied = Simulation.advance(saved, ticks: 3)
+        copied = Simulation.advance(copied, ticks: 2, input: ControlInput(thrust: 1, turn: 0.5))
+        #expect(bits(state) == bits(copied))
+        #expect(saved.tickCount == 0)
+    }
 }

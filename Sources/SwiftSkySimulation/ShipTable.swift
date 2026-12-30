@@ -5,9 +5,9 @@
 // this; the mechanic fields (fuel, energy, shield class, armour, owner, story identity)
 // arrive in their own tickets and add nothing here.
 //
-// No `Dictionary`: the state is copied across the layer boundary every frame and the
-// copy is then mutated, so a dictionary's copy-on-write could allocate in the hot path
-// (030 research R1). Inline storage is the house pattern (`CargoHold`, `PlannedPath`).
+// The slots are one array buffer, so a copy of the state carries a reference to it, not every ship
+// (SKY-127, 030 research R2). The buffer is copied when a shared table is mutated, so the frame loop
+// advances its one state in place, `Simulation.advance(&state, …)`, and no frame allocates.
 
 /// A ship's persistent identity (030 FR-001): assigned once by
 /// `SimulationState.insertShip`, never reused — removing a ship from the active table
@@ -43,16 +43,14 @@ public enum ShipRemovalRejection: Sendable, Equatable {
 
 /// The ships fully simulated in the current system, by `ShipID` (030 FR-001).
 ///
-/// Fixed-capacity inline storage, so the table copies with `SimulationState` and costs
-/// no heap. Lookup is a linear scan of at most `capacity` slots — off the tick path,
+/// Fixed capacity, allocated once when the state is made. Lookup is a linear scan of at most `capacity` slots — off the tick path,
 /// which reaches the player's ship through the slot the state caches (research R3).
 /// Ships other than the player's are stored and looked up, not simulated (SKY-63).
 public struct ShipTable: Sendable, Equatable {
     /// The most ships active at once: the player and a few others in one
     /// system. Not a limit on the world or the player's fleet — distant
-    /// ships stay abstract until their tickets simulate them. Small because every copy of
-    /// the state carries the whole table; SKY-127 is to make room for more (research R2).
-    public static let capacity = 8
+    /// ships stay abstract until their tickets simulate them (research R2).
+    public static let capacity = 32
 
     /// One slot: the ID of the ship it holds, or `nil` when empty. Empty slots hold the
     /// launch ship value, reset on removal, so equality over every slot is exact.
@@ -61,14 +59,15 @@ public struct ShipTable: Sendable, Equatable {
         var ship: Ship
     }
 
-    private var entries: InlineArray<8, Entry>
+    /// Always `capacity` long.
+    private(set) var entries: [Entry]
 
     /// How many slots are occupied.
     public private(set) var count: Int
 
     /// A table holding only `ship`, under `id` — the launch state's one ship (FR-002).
     init(playerID id: ShipID, ship: Ship) {
-        entries = InlineArray(repeating: Entry(id: nil, ship: Ship()))
+        entries = Array(repeating: Entry(id: nil, ship: Ship()), count: Self.capacity)
         entries[0] = Entry(id: id, ship: ship)
         count = 1
     }
@@ -100,6 +99,11 @@ public struct ShipTable: Sendable, Equatable {
         _modify { yield &entries[slot].ship }
     }
 
+    /// Makes the buffer this table's own.
+    mutating func unshare() {
+        entries.withUnsafeMutableBufferPointer { _ in }
+    }
+
     /// Stores `ship` under `id` in the first empty slot. Answers `false`, changing
     /// nothing, when the table is full or the ID is already held — the state's insert
     /// mints fresh IDs, so a duplicate only means a broken invariant upstream.
@@ -118,18 +122,6 @@ public struct ShipTable: Sendable, Equatable {
         guard let slot = slot(of: id) else { return false }
         entries[slot] = Entry(id: nil, ship: Ship())
         count -= 1
-        return true
-    }
-
-    /// Equal when the count and every slot are (`InlineArray` is not `Equatable`, the
-    /// `CargoHold.==` precedent).
-    public static func == (lhs: ShipTable, rhs: ShipTable) -> Bool {
-        guard lhs.count == rhs.count else { return false }
-        var slot = 0
-        while slot < capacity {
-            if lhs.entries[slot] != rhs.entries[slot] { return false }
-            slot += 1
-        }
         return true
     }
 }

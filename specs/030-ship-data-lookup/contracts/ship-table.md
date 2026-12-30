@@ -13,7 +13,7 @@ public enum ShipInsertRejection: Error, Sendable, Equatable { case full, idExhau
 public enum ShipRemovalRejection: Sendable, Equatable { case notFound, playerShip }
 
 public struct ShipTable: Sendable, Equatable {
-    public static let capacity = 8
+    public static let capacity = 32
     public private(set) var count: Int
     public func ship(withID id: ShipID) -> Ship?
 }
@@ -35,8 +35,8 @@ extension SimulationState {
 | # | Given | Then |
 |---|-------|------|
 | C1 | the launch state | one active ship, the launch ship, selected as the player's; `nextShipID` is the ID after it (FR-002) |
-| C2 | fewer than 8 active ships | insert returns a fresh ID, the ship is found by it with its cargo, and `nextShipID` has advanced past it (FR-003, FR-004) |
-| C3 | 8 active ships | insert fails with `.full`, the table and `nextShipID` are unchanged — no ID is consumed (FR-003) |
+| C2 | fewer than 32 active ships | insert returns a fresh ID, the ship is found by it with its cargo, and `nextShipID` has advanced past it (FR-003, FR-004) |
+| C3 | 32 active ships | insert fails with `.full`, the table and `nextShipID` are unchanged — no ID is consumed (FR-003) |
 | C4 | an ID never assigned or since removed | lookup returns `nil`; removal answers `.notFound` and changes nothing (FR-004, FR-005) |
 | C5 | a removed ship's slot reused by a later insert | the new ship's ID differs from the removed one's; IDs are never reused (FR-003, FR-005) |
 | C6 | removal of `playerShipID` | rejected `.playerShip`, nothing changes; after `selectPlayerShip` to another active ship the old player ship removes cleanly (FR-005) |
