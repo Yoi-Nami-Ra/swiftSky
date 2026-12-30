@@ -16,15 +16,21 @@ description: |
     finding; this ticket adds chart/licence state on top, it does
     not rebuild the map.
   - Chart state lives per lane and per system: unknown,
-    known-unlicensed, licensed, story-hidden. State is saved;
-    older saves default every lane to licensed so existing routes
-    keep working.
+    known-unlicensed, licensed, story-hidden. State is saved.
+    Per 032 FR-003 the older-save default equals the new game's
+    value, so spec defines the new-game chart state first and the
+    default follows it; existing routes in old saves are covered
+    by that choice explicitly, not by a separate default.
   - Route finding uses known lanes only and reports legality per
     leg; an unlicensed leg is reported, not silently dropped or
     silently allowed.
-  - A visible-but-unreachable system (New Eden on old charts) is a
-    first-class case: shown on the chart, route returns none with
-    a named reason.
+  - A visible-but-unreachable system is a first-class case: shown
+    on the chart, route returns none with a named reason. (New
+    Eden is the story example; it is not in the data yet, so tests
+    use a fixture system.)
+  - Jumping along an unknown or story-hidden lane is rejected
+    with a named reason; an unlicensed lane may be jumped but is
+    flagged illegal before the jump commits.
   - Wormholes stay story events, not ordinary lanes; no wormhole
     mechanics in this ticket.
 

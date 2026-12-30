@@ -21,6 +21,12 @@ description: |
     is available if chosen. Tests pin the chosen model.
   - Insufficient fuel rejects the jump order with a named reason
     before any state changes; refuelling only while docked.
+  - Fuel is consumed when the jump commits, not when the order is
+    given: a cancelled order consumes nothing, and reloading a save
+    taken before the jump never double-charges.
+  - Whether a jump also drains battery (SKY-119) or requires
+    shields to drop stays open until spec, carried over from the
+    description.
   - Stranded-player question stays open until spec: with stations
     only in Haven, spec must say how a ship without fuel in another
     system recovers, or explicitly accept stranding for Phase 1.
@@ -31,7 +37,9 @@ description: |
     change, refuelling while docked and rejection while undocked,
     save/load round trip of current fuel.
   - The player can see remaining jump fuel and the cost of the
-    plotted route before jumping.
+    next jump before committing. Route plotting does not exist
+    yet, so multi-leg route cost display is out of scope until it
+    does.
   - Manual test: jump until fuel runs low, rejection shows the
     reason, dock and refuel, jump again (manual-test checklist).
 platform: macos
