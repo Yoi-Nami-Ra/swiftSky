@@ -11,7 +11,9 @@ specs/021-ios-gpu-frame-capture/probe.sh
 ```
 
 It uses the first booted simulator (pass a UDID to choose another), builds the Debug iOS app, launches
-it with `--no-ship --no-debug-overlay --no-background`, attaches lldb and prints two parts.
+it with `--no-ship --no-debug-overlay --no-background --no-bodies`, attaches lldb and prints two parts.
+Every switch is needed: the checks expect the black quad to be the only thing drawn. lldb first waits for a
+presented frame (at most 60 s), so what the app creates while it starts is not counted.
 
 On macOS (SKY-19), on Apple silicon, run its twin instead:
 
@@ -22,7 +24,8 @@ specs/021-ios-gpu-frame-capture/probe-macos.sh
 It builds the Debug macOS app, launches it with `open -n` and the same arguments, and prints the same two
 parts, read the same way below. Keep its window uncovered while it runs. The calls land on the GPU
 driver's encoder (`AGXG13XFamilyRenderContext` on an M1 Pro), so its samples match any encoder class
-on the frame-loop thread. Both probes share their lldb runs and checks, in `probe-common.sh`.
+on the frame-loop thread. Both probes share their lldb runs and checks, in `probe-common.sh` and
+`probe_lldb.py`.
 
 ## Read the output
 
@@ -55,6 +58,18 @@ bullet and the equal addresses. Anything else is a FAIL: record what was seen an
 
 Copy the observed values into `capture-notes.md`, then write the check records into
 `specs/001-metal-app-shell/quickstart.md` and update its open-checks summary (spec FR-005, FR-006).
+
+## Latest run (2026-12-25)
+
+Both probes exited 0 with `=== COUNTS PASSED`, and both samples match "Read the output" on each platform.
+Xcode 27.3 (27C47). Hits over 10 s; the addresses are in [capture-notes.md](capture-notes.md).
+
+| Breakpoint | iOS (iPad Air 11-inch (M4) simulator, iOS 27.3) | macOS 27.2.1 (Apple silicon) |
+|------------|------|-------|
+| `pipeline_new`, `buffer_new`, `set_viewport` | 0, 0, 0 | 0, 0, 0 |
+| `set_pipeline` | 157 | 374 |
+| `draw` | 156 | 374 |
+| `present` | 156 | 373 |
 
 ## Repository check
 

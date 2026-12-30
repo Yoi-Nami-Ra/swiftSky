@@ -480,7 +480,8 @@ artifacts, keep them consistent with these templates.
   runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
   GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
-  simulator with `--no-ship --no-debug-overlay`, attaches lldb and counts Metal calls over 10 s (presents,
+  simulator with `--no-ship --no-debug-overlay --no-background --no-bodies`, attaches lldb, waits for the
+  first frame and counts Metal calls over 10 s (presents,
   draws, pipeline bindings, `setViewport:`, pipeline-state and buffer creation), then samples the bound
   pipeline, vertex buffer and draw twice, 5 s apart, on the frame-loop thread of the process the counts
   checked. It exits 1, before the
