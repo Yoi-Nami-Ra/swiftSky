@@ -73,18 +73,19 @@ starting the simulation docked at the nearest dockable body in instrumented buil
 `specs/029-jump-between-star-systems` (jumping: outside the 6,000-unit jump radius, align to the destination's map direction, 60-tick transition — 15 and fade-only under Reduce Motion — arrive at the destination edge facing inward; `currentSystemIndex` on the state, galaxy loaded once, interim `j` key trigger until SKY-56's map screen selects) and `specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
 from a bundled `market.json` — the launch system's data gains its second station; the player's wallet
 on the simulation state, 1,000 credits at launch; the atomic trade rule — docked at a station, whole
-tons, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
+items, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
 that changes nothing but the receipt; the market screen, a SwiftUI management screen over the
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
-never-reused `ShipID` through a 8-slot fixed-capacity table in `SimulationState` — no
-`Dictionary`, so the copied state allocates nothing; `playerShipID` names the flown ship,
+never-reused `ShipID` through a 32-slot fixed-capacity table in `SimulationState`; `playerShipID` names the flown ship,
 `nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
 `specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
 rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
 ship from its blended pose, steady under Reduce Motion; no art) and
-`specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch) and
-`specs/034-central-planet-arrow` (SKY-40: a Metal arrow on the screen edge pointing
+`specs/032-save-load-game` (SKY-57: the game saved on dock, undock, background or inactive and quit, and loaded at launch),
+`specs/033-active-pause` (SKY-94: Space, the iOS pause button or VoiceOver's Pause / Resume action stop the
+ticks while frames keep being drawn; orders given while paused are flown on resume; refused while docked,
+not saved) and `specs/034-central-planet-arrow` (SKY-40: a Metal arrow on the screen edge pointing
 back to the current system's star while its disc is entirely off screen — 024
 FR-015 superseded the ticket's original landmark planet, so the star is the
 landmark; no distance label).
@@ -200,7 +201,9 @@ artifacts, keep them consistent with these templates.
   are in `Sources/SwiftSkyRendering/Debug/`. The overlay's measurement (one-second frame-time
   window, 4 Hz refresh) sits beside `Instrumentation.swift` in the platform layer.
 - `Sources/SwiftSkySimulation/ShipTable.swift` (030, SKY-99) — `ShipID` (persistent, never
-  reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (8 inline slots, lookup by
+  reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (32 slots in one array buffer, which copies of the state share until one is mutated:
+  the frame loop advances in place with `Simulation.advance(&state, …)` and calls `unshareShips()` after a
+  save, so no frame allocates, SKY-127; lookup by
   scan, the player slot mutated in place through an internal `_modify` subscript), and on
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
@@ -221,13 +224,29 @@ artifacts, keep them consistent with these templates.
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Nothing deals damage yet.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
-  the commodity list (id, name, base price) loaded once from the bundled JSON with `Bundle.module`, so it
-  imports `Foundation`, and `Ship.hold`: a capacity in tons and an amount per commodity, with
+  the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
+  missing) loaded once from the bundled JSON with `Bundle.module`, so it
+  imports `Foundation`, and `Ship.hold`: a capacity in cargo units (CU) and an amount of items per commodity, with
   add and remove that reject a negative amount, an unknown commodity and a total over capacity, leaving the
-  hold unchanged. `Package.swift` declares the resource; the logic layer still has no package dependencies.
+  hold unchanged. Since SKY-130 both take the item's `size`, and `used` is stored: the sum of amount × size.
+  A load rebuilds the hold from the saved amounts and the current sizes without a capacity check, so a hold can
+  be over capacity (`free` below 0): its cargo stays, every add is rejected and selling works. The player
+  reads "cargo", never "CU". `Package.swift` declares the resource; the logic layer still has no package dependencies.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
-  step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 t  free 20`, then one line per commodity held.
+  step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 cargo  free 20`, then one line per commodity held.
   Names are written with `TextBuffer.write(asciiBytes:limit:)`, which copies bytes without allocating.
+- `Sources/SwiftSkySimulation/Pause.swift` (033, SKY-94) — `SimulationState.togglePause()`, the only way to
+  change `paused`. Both `Simulation.advance` overloads return early while it is set, and `FrameLoop` does not
+  feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
+  publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
+  `PausePublisher` does so on a loop's first frame and on every change.
+- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to; only `pause` so far.
+- `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
+  `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
+  the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
+  the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
+  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`).
+  `--no-pause-hud` (instrumented builds) draws neither.
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
@@ -236,16 +255,19 @@ artifacts, keep them consistent with these templates.
   `Foundation` file, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
   missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
   JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
-  the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`).
+  the game without a market (Trade opens nothing, every trade reports `notDockedAtStation`). Each table also
+  carries the item sizes of the list it was validated against, which the trade rule passes to the hold (SKY-130).
   `Trade.swift` holds the wallet (`SimulationState.credits`, 1,000 at launch), `marketOpen`, the
   `TradeReceipt` (its `seq` advancing on every applied trade, accepted or rejected, is what makes a repeated
-  identical rejection a publishable change) and the one trade rule, `SimulationState.trade(_:commodity:tons:
+  identical rejection a publishable change) and the one trade rule, `SimulationState.trade(_:commodity:amount:
   market:system:)`: a fixed check order — docked at a station with a loaded table (resolved through the
   launch system, the docked screen's planet edge case included) → negative → unknown → overflow
   (`multipliedReportingOverflow`, never wrapped) → hold space then credits on a buy, stock then the grown
   wallet on a sell — applied through `CargoHold.add`/`remove` so 022's rules stay the last word, or rejected
   with a `TradeRejection` that leaves wallet and hold bit-for-bit unchanged. `openMarket(markets:system:)`
   opens only while docked at a station with a table; `closeMarket()` and 026's `undock()` clear the flag.
+  `BuyLimit` (SKY-131) is the display's buy maximum from credits, price, size and free space, with the rejection
+  a buy of 1 would report when it is 0; change it together with `trade`'s buy checks (a test compares them).
 - `Sources/SwiftSkySimulation/Autopilot.swift` and `AutopilotLaw.swift` — the move order, phases,
   arrival tolerances and the autopilot value held in `SimulationState`, and the per-tick law.
   `Simulation.advance(_:ticks:)` is flown by the autopilot when there is an order;
@@ -380,8 +402,8 @@ artifacts, keep them consistent with these templates.
   lines under subsystem `com.swiftsky.app` (category `frame`). Read them with `/usr/bin/log`: in zsh a
   bare `log` is a shell builtin.
 - `Sources/SwiftSkyPlatform/TradeRequest.swift` and `TradeLogLine.swift` (028, SKY-53) — the market's
-  posted value, the `MoveOrderRequest` precedent: "trade this many tons of that commodity" — direction,
-  commodity index, whole tons, all validated at apply and never by the screen — posted as
+  posted value, the `MoveOrderRequest` precedent: "trade this many items of that commodity" — direction,
+  commodity index, whole items, all validated at apply and never by the screen — posted as
   `SurfaceEvent.tradeRequested` (beside `openMarketRequested` and `closeMarketRequested` on the same one
   queue) and applied at the frame-boundary drain through `SimulationState.trade`, in queue order, so a
   stale-screen double-tap can neither overdraw the wallet nor overload the hold. In instrumented builds
@@ -417,8 +439,10 @@ artifacts, keep them consistent with these templates.
   `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the
   host's single conditional exactly while the model's published `marketOpen` flag is true (Back
   returns to the docked screen; the closing publish removes the layer). One row per commodity —
-  name, the station's buy and sell prices told apart by wording never colour, tons held, a whole-ton
-  amount stepper, Buy and Sell — plus the wallet and the hold's used and free tons once, the rejected
+  name, the station's buy and sell prices told apart by wording never colour, the cargo space per item, items
+  held, the most that can be bought or why nothing can (`BuyLimit`, SKY-131; it disables no control), an
+  amount stepper, Buy and Sell — plus the wallet, the hold's used and total cargo space, and its free space as
+  a separate element for VoiceOver, the rejected
   receipt rendered as the catalog message with assistive focus (never a silent no-op), and Back
   posting `closeMarketRequested` (Escape activates Back on macOS, never Leave). Fixed-width digits
   on every numeric text; no raw user-facing string literal — every wording through
@@ -471,7 +495,7 @@ artifacts, keep them consistent with these templates.
   `--no-background` draws plain black instead of the space image (SKY-35) and
   `--no-bodies` stops the star system's bodies (024) and the off-screen arrow (034); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
-  expect. `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
+  expect; on iOS add `--no-pause-hud` (033). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
@@ -506,7 +530,7 @@ artifacts, keep them consistent with these templates.
   unticks what must be tested again. Never merge a pull request that has `manual-test` without
   `manual-test-passed`, even with green checks: GitHub does not enforce this rule.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
-  simulator with `--no-ship --no-debug-overlay --no-background --no-bodies --no-save`, attaches lldb, waits for the
+  simulator with `--no-ship --no-debug-overlay --no-background --no-bodies --no-pause-hud --no-save`, attaches lldb, waits for the
   first frame and counts Metal calls over 10 s (presents,
   draws, pipeline bindings, `setViewport:`, pipeline-state and buffer creation), then samples the bound
   pipeline, vertex buffer and draw twice, 5 s apart, on the frame-loop thread of the process the counts
