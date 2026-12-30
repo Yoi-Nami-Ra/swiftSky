@@ -31,7 +31,7 @@ description: |
   Done when: the three tests are parameterised with unchanged assertions and
   ./Scripts/verify.sh passes.
 platform: macos
-status: ready
+status: done
 phase: Backlog
 priority: low
 parent: null
