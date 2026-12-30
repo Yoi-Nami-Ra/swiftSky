@@ -1,9 +1,9 @@
 # SKY-93 — Spike: how similar games handle cargo units
 
-**Status:** draft after review (recommendation accepted, the 8 original review
-comments on PR #50 addressed). Waiting for the reviewers' approval;
-the spike's result is to land as Findings in ticket SKY-93, together with follow-up
-tickets. This is not an implementation specification yet.
+**Status:** approved in review and merged (PR #50). The spike's result
+landed as Findings in ticket SKY-93, with follow-up tickets SKY-129 to
+SKY-134. This document is the survey record, not an implementation
+specification.
 
 **The spike's question:** which cargo unit model should swiftSky adopt so that
 trading is easy to read, gives meaningful economic decisions and does not cost
@@ -449,8 +449,8 @@ The recommendation was accepted in review, with answers to the draft's nine deci
 9. **Format of the spike's result:** Findings in ticket SKY-93 plus follow-up
    tickets; the PR as the vehicle for the review.
 
-This version of the document is left for the reviewers to approve; the design
-decisions above are settled in review, and the project owners have the final say.
+The design decisions above were settled in review and approved; the project
+owners have the final say.
 
 ## Summary
 
