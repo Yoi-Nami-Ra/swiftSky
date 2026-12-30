@@ -120,7 +120,7 @@ struct MarketScreen: View {
                     // shows no rows — the degraded launch's market never opens (C3's total
                     // degradation).
                     if let commodities = model.commodities {
-                        VStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 16) {
                             ForEach(0..<commodities.count, id: \.self) { index in
                                 MarketRow(
                                     index: index,
