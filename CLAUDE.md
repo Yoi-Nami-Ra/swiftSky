@@ -488,6 +488,13 @@ artifacts, keep them consistent with these templates.
   it blocks force pushes and deletion (`CI.md`). **Never attach a self-hosted
   runner**: the repository is public and these workflows run on fork pull requests. Pushing and any
   GitHub setting need the developer's explicit go-ahead. `actionlint` checks the workflows locally.
+  **Manual tests**: a pull request whose change needs testing by hand carries the GitHub label `manual-test`
+  and has a **Manual tests** section in its description: a checklist of what to check, on which platform
+  (macOS/iOS), and what counts as passed. The author adds the label, or a reviewer asks for it, and it stays
+  on for good. The person testing ticks the checklist off and adds the label `manual-test-passed`. That
+  sign-off holds for the tested head only: whoever pushes a later commit removes `manual-test-passed` and
+  unticks what must be tested again. Never merge a pull request that has `manual-test` without
+  `manual-test-passed`, even with green checks: GitHub does not enforce this rule.
 - `specs/021-ios-gpu-frame-capture/probe.sh` (021) — builds the Debug iOS app, launches it in the first booted
   simulator with `--no-ship --no-debug-overlay --no-background --no-bodies --no-save`, attaches lldb, waits for the
   first frame and counts Metal calls over 10 s (presents,
