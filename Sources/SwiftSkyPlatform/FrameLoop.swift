@@ -480,6 +480,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         #endif
         handOffSaves()
         writer.write(state, to: .resume)
+        // As in `handOffSaves()`: the loop keeps running after a save on request (SKY-127).
+        state.unshareShips()
     }
 
     /// Hands the noted states to the writer. Allocates when there are any, so it is only called
