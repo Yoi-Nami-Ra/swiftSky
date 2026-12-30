@@ -63,7 +63,7 @@ struct SaveTriggersTests {
         var state = docked()
         var triggers = SaveTriggers(docked: true)
         var before = state
-        state.trade(.buy, commodity: 0, tons: 2, market: market, system: haven)
+        state.trade(.buy, commodity: 0, amount: 2, market: market, system: haven)
         #expect(state.credits < before.credits)
         triggers.eventApplied(before: before, after: state)
         #expect(triggers.takePending() == nil)

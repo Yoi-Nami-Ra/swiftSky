@@ -30,7 +30,7 @@ struct ShipTableTests {
         var state = SimulationState()
         var laden = Ship(
             position: Vector2(x: 120, y: -40), velocity: .zero, heading: 0.5, angularVelocity: 0)
-        _ = laden.hold.add(7, of: 2)
+        _ = laden.hold.add(7, of: 2, size: 1)
         let first = insertedID(state.insertShip(laden))
         let second = insertedID(state.insertShip(Ship()))
         #expect(first == ShipID(rawValue: 2))
@@ -39,7 +39,7 @@ struct ShipTableTests {
         #expect(state.nextShipID == ShipID(rawValue: 4))
         #expect(state.ships.count == 3)
         #expect(state.ship(withID: first!) == laden)
-        #expect(state.ship(withID: first!)?.hold.tons(of: 2) == 7)
+        #expect(state.ship(withID: first!)?.hold.amount(of: 2) == 7)
         #expect(state.ships.ship(withID: second!) == Ship())
     }
 
@@ -162,10 +162,10 @@ struct ShipTableTests {
     @Test("Writing playerShip writes through to the table entry playerShipID names")
     func playerShipWriteThrough() {
         var state = SimulationState()
-        #expect(state.playerShip.hold.add(5, of: 0) == nil)
+        #expect(state.playerShip.hold.add(5, of: 0, size: 1) == nil)
         state.playerShip.position = Vector2(x: 10, y: 20)
         let stored = state.ship(withID: state.playerShipID)
-        #expect(stored?.hold.tons(of: 0) == 5)
+        #expect(stored?.hold.amount(of: 0) == 5)
         #expect(stored?.position == Vector2(x: 10, y: 20))
     }
 
@@ -184,5 +184,31 @@ struct ShipTableTests {
         #expect(a.playerShip == b.playerShip)
         #expect(b.ship(withID: extra)?.position == Vector2(x: -300, y: 90))
         #expect(b.ship(withID: extra)?.health == .launch)
+    }
+
+    @Test("Advancing in place keeps the ship storage, so it allocates none, once no copy shares it (SKY-127)")
+    func advancingInPlaceKeepsTheStorage() {
+        func storage(_ state: SimulationState) -> UnsafePointer<ShipTable.Entry>? {
+            state.ships.entries.withUnsafeBufferPointer { $0.baseAddress }
+        }
+        var state = SimulationState()
+        state.setOrder(to: Vector2(x: 300, y: 200))
+        let saved = state
+        #expect(storage(state) == storage(saved))
+
+        state.unshareShips()
+        let own = storage(state)
+        #expect(own != storage(saved))
+        #expect(state == saved)
+
+        var pose = ShipPose(state.playerShip)
+        Simulation.advance(&state, ticks: 3, previousPose: &pose)
+        Simulation.advance(&state, ticks: 2, input: ControlInput(thrust: 1, turn: 0.5), previousPose: &pose)
+        #expect(storage(state) == own)
+
+        var copied = Simulation.advance(saved, ticks: 3)
+        copied = Simulation.advance(copied, ticks: 2, input: ControlInput(thrust: 1, turn: 0.5))
+        #expect(bits(state) == bits(copied))
+        #expect(saved.tickCount == 0)
     }
 }

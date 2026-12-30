@@ -30,6 +30,12 @@ struct RendererErrorTests {
         #expect(error.diagnosticCode == "background_image_unavailable")
     }
 
+    @Test("A pause-HUD failure has its own stable code (033)")
+    func pauseHUDUnavailable() {
+        let error = RendererError.pauseHUDUnavailable(reason: "word: its texture could not be created")
+        #expect(error.diagnosticCode == "pause_hud_unavailable")
+    }
+
     @Test("Every case has its own diagnostic code")
     func codesAreDistinct() {
         let all: [RendererError] = [
@@ -41,6 +47,7 @@ struct RendererErrorTests {
             .shipImageUnavailable(reason: "r"),
             .bodyImageUnavailable(reason: "r"),
             .backgroundImageUnavailable(reason: "r"),
+            .pauseHUDUnavailable(reason: "r"),
         ]
         #expect(Set(all.map(\.diagnosticCode)).count == all.count)
     }

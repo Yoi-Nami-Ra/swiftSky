@@ -18,10 +18,27 @@ description: |
   - Scrolling is a Mac input (mouse wheel and two-finger trackpad scroll).
     Open: iOS needs its own gesture, most likely pinch to zoom; in scope here
     or a separate ticket?
-  - Open: the zoom range (minimum and maximum span), whether zoom steps or
-    is continuous, whether it is smoothed, and Reduce Motion for any
-    smoothing.
+  - Open for spec: the zoom range values (minimum and maximum span).
   - The background (SKY-35) is fixed to the screen, so it doesn't zoom.
+  Refine (2026-12-30):
+  - Continuous zoom, smoothed; Reduce Motion makes it step instantly to
+    the target span instead of animating.
+  - Ship, planet and order overlay scale with the world (one scale for
+    every world-to-view conversion); no fixed-size marker exception in v1.
+  - macOS scroll in this ticket; iOS pinch is a follow-up, not filed yet,
+    but the scale model must not assume scroll input.
+  - Default span is today's 1:1 scale (1 world unit = 1 point). Zoom
+    range values are open for spec; once chosen they are named constants
+    with tests at both limits; zooming past a limit clamps, never wraps
+    or inverts.
+
+  Done when:
+  - Headless tests cover: world-view-clip conversions at min, default and
+    max span, tap-to-order conversion at non-default zoom, clamping at
+    both limits, Reduce Motion instant step.
+  - Manual test on macOS: scroll zoom in/out around the ship, orders land
+    where clicked at every zoom, background does not zoom; allocs=0 and
+    frame times within budget (manual-test checklist in the PR).
 platform: macos
 status: refine
 phase: Phase1

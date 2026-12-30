@@ -12,6 +12,10 @@ price) comes from a bundled data file. Logic layer only. Done when: headless tes
 removing cargo, the capacity limit and rejecting negative amounts; the debug overlay (SKY-29) shows the
 used and free capacity.
 
+**Amended by SKY-130**: the capacity is in cargo units and the amounts are items, each taking its commodity's
+`size`; wherever this spec says tons of space, read cargo units. SC-002 has one exception: a hold restored from a
+save after a commodity grew may be over capacity. It keeps its cargo, rejects every add and can still be emptied.
+
 ## Overview
 
 SKY-48 turns the single flying ship into a trading game: buy cargo cheap, jump, sell it dear. Every

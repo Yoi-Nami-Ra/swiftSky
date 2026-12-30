@@ -20,7 +20,7 @@ import SwiftUI
 /// 025 FR-010) — the screen never mutates the wallet, the hold or any simulation state, and it
 /// never decides a trade outcome: the state's own applied receipt is the only thing that
 /// renders a rejection (Principle I's one-way flow). The one view-local state is the rows'
-/// whole-ton amounts — pure input state, validated at apply, never a copy of simulation truth.
+/// whole-number amounts — pure input state, validated at apply, never a copy of simulation truth.
 /// There is no timer, no clock, no tick counter and no live-updating text (SKY-91's finding).
 ///
 /// Accessibility (FR-013, FR-016, contracts C7, Principle IV): every element is labelled by its
@@ -65,7 +65,7 @@ struct MarketScreen: View {
             Color(white: 0.12)
                 .ignoresSafeArea()
 
-            // The content (FR-013): the title, the wallet, the hold's used and free tons, one row
+            // The content (FR-013): the title, the wallet, the hold's used and free space, one row
             // per commodity and Back. The scroll view is what makes the largest Dynamic Type size
             // and the narrowest Split View width usable: the rows wrap and scroll instead of
             // clipping (C7, C8). Default text styles, no fixed sizes (027's rule); the layer
@@ -83,8 +83,21 @@ struct MarketScreen: View {
                     Text(
                         UserFacingText.marketHold(
                             used: model.holdUsed,
-                            capacity: model.holdCapacity,
-                            free: model.holdCapacity - model.holdUsed
+                            capacity: model.holdCapacity
+                        )
+                    )
+                    .monospacedDigit()
+                    .accessibilityLabel(
+                        UserFacingText.marketHoldAccessibilityLabel(
+                            used: model.holdUsed,
+                            capacity: model.holdCapacity
+                        )
+                    )
+                    // The free space is an element of its own, so VoiceOver reads it apart (SKY-131).
+                    Text(
+                        UserFacingText.marketHoldFree(
+                            used: model.holdUsed,
+                            capacity: model.holdCapacity
                         )
                     )
                     .monospacedDigit()
@@ -101,18 +114,26 @@ struct MarketScreen: View {
 
                     // One row per commodity of the loaded list (FR-013, FR-014): the name from
                     // the list the model holds (C12 — the snapshot carries no strings), both of
-                    // the station's prices and the tons held from the published rows, the
-                    // whole-ton amount control and the two actions. A list that failed to load
+                    // the station's prices and the items held from the published rows, the item
+                    // size and the most that can be bought (SKY-131), the
+                    // whole-number amount control and the two actions. A list that failed to load
                     // shows no rows — the degraded launch's market never opens (C3's total
                     // degradation).
                     if let commodities = model.commodities {
-                        VStack(spacing: 16) {
+                        VStack(alignment: .leading, spacing: 16) {
                             ForEach(0..<commodities.count, id: \.self) { index in
                                 MarketRow(
                                     index: index,
                                     name: commodities[index].name,
+                                    size: commodities[index].size,
                                     row: model.marketPrices[index],
-                                    tonsHeld: model.holdTons[index],
+                                    buyLimit: BuyLimit(
+                                        credits: model.credits,
+                                        price: model.marketPrices[index].buy,
+                                        size: commodities[index].size,
+                                        free: model.holdCapacity - model.holdUsed
+                                    ),
+                                    amountHeld: model.holdAmounts[index],
                                     poster: poster
                                 )
                             }
@@ -161,6 +182,15 @@ struct MarketScreen: View {
         return message(for: rejection)
     }
 
+    /// A row's buy maximum, with the reason when nothing can be bought (SKY-131). Pure and `nonisolated`,
+    /// like `rejectionMessage(for:)`.
+    nonisolated static func buyLimitText(for limit: BuyLimit) -> String {
+        if let blocked = limit.blocked {
+            return UserFacingText.marketBuyBlocked(message(for: blocked))
+        }
+        return UserFacingText.marketBuyMaximum(limit.maximum)
+    }
+
     /// The rejection reason's catalog wording (C13, FR-015): every `TradeRejection` value maps
     /// to a message, the user-reachable reasons by name and the ones the controls cannot
     /// produce through the generic safety wording (contracts C12's mapping). Pure and
@@ -178,7 +208,7 @@ struct MarketScreen: View {
 }
 
 /// One commodity's market row (FR-013, FR-014): the name, the station's buy price, the
-/// station's sell price, the tons held, a whole-ton amount control and the Buy and Sell
+/// station's sell price, the item size, the items held, the most that can be bought, a whole-number amount control and the Buy and Sell
 /// actions — each action posts exactly one `tradeRequested` for this row and nothing else. The
 /// amount is view-local input state (`@State`), validated at apply and never a copy of
 /// simulation truth; the stepper cannot produce a negative or a non-integer amount (research
@@ -192,26 +222,33 @@ private struct MarketRow: View {
     /// The commodity's display name, from the list the model holds (C12).
     let name: String
 
+    /// Cargo space one item takes (SKY-131).
+    let size: Int
+
     /// The station's prices for this commodity (C4): `buy` what the player pays, `sell` what
     /// the station pays.
     let row: MarketPriceRow
 
-    /// The tons of this commodity the hold carries (FR-013).
-    let tonsHeld: Int
+    /// The most the player can buy now, or why nothing (SKY-131). Shown only: it disables no control, and
+    /// the trade rule at apply decides.
+    let buyLimit: BuyLimit
+
+    /// The items of this commodity the hold carries (FR-013).
+    let amountHeld: Int
 
     /// Posts the row's two actions' intents.
     let poster: (SurfaceEvent) -> Void
 
-    /// The whole-ton amount the row's actions trade — view-local, starting at 0.
-    @State private var tons = 0
+    /// The whole-number amount the row's actions trade — view-local, starting at 0.
+    @State private var amount = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name)
                 .font(.headline)
 
-            // The two prices, told apart by wording never colour (FR-013), and the tons held —
-            // fixed-width digits throughout (C9). The layout wraps at the largest Dynamic Type
+            // The two prices, told apart by wording never colour (FR-013), the item size, the items
+            // held and the buy maximum — fixed-width digits throughout (C9). The layout wraps at the largest Dynamic Type
             // size and the narrowest widths: each text is its own wrapping line, no fixed
             // frames (C7, C8).
             VStack(alignment: .leading, spacing: 4) {
@@ -219,7 +256,11 @@ private struct MarketRow: View {
                     .monospacedDigit()
                 Text(UserFacingText.marketSellPrice(row.sell))
                     .monospacedDigit()
-                Text(UserFacingText.marketTonsHeld(tonsHeld))
+                Text(UserFacingText.marketItemSize(size))
+                    .monospacedDigit()
+                Text(UserFacingText.marketAmountHeld(amountHeld))
+                    .monospacedDigit()
+                Text(MarketScreen.buyLimitText(for: buyLimit))
                     .monospacedDigit()
             }
 
@@ -227,19 +268,19 @@ private struct MarketRow: View {
             // intent for this row (FR-014) — no optimistic state change, no local outcome: the
             // published receipt is the only thing that renders what happened (FR-015).
             HStack(spacing: 16) {
-                Stepper(value: $tons, in: 0...99) {
+                Stepper(value: $amount, in: 0...99) {
                     // A stepper draws no value of its own, so the label carries it.
-                    Text(UserFacingText.marketAmount(tons))
+                    Text(UserFacingText.marketAmount(amount))
                         .monospacedDigit()
                 }
                 .accessibilityLabel(UserFacingText.marketAmountAccessibilityLabel(name))
-                .accessibilityValue(UserFacingText.marketAmountAccessibilityValue(tons))
+                .accessibilityValue(UserFacingText.marketAmountAccessibilityValue(amount))
                 Button(UserFacingText.marketBuy) {
-                    poster(.tradeRequested(TradeRequest(direction: .buy, commodityIndex: index, tons: tons)))
+                    poster(.tradeRequested(TradeRequest(direction: .buy, commodityIndex: index, amount: amount)))
                 }
                 .accessibilityLabel(UserFacingText.marketBuyAccessibilityLabel(name))
                 Button(UserFacingText.marketSell) {
-                    poster(.tradeRequested(TradeRequest(direction: .sell, commodityIndex: index, tons: tons)))
+                    poster(.tradeRequested(TradeRequest(direction: .sell, commodityIndex: index, amount: amount)))
                 }
                 .accessibilityLabel(UserFacingText.marketSellAccessibilityLabel(name))
             }

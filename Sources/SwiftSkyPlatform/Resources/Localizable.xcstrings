@@ -133,6 +133,18 @@
         }
       }
     },
+    "failure.pauseHUDUnavailable" : {
+      "comment" : "Renderer-failure explanation. %@ names the pause picture and the step that failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "swiftSky could not prepare the pause display (%@)."
+          }
+        }
+      }
+    },
     "failure.pipelineStateCreationFailed" : {
       "comment" : "Renderer-failure explanation. %@ is the system's error description.",
       "extractionState" : "manual",
@@ -206,13 +218,13 @@
       }
     },
     "market.amount" : {
-      "comment" : "Label of a market row's whole-ton amount control. %d is the chosen whole tons.",
+      "comment" : "Label of a market row's amount control. %d is the chosen number of items.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amount: %d tons"
+            "value" : "Amount: %d"
           }
         }
       }
@@ -230,13 +242,13 @@
       }
     },
     "market.amount.accessibilityValue" : {
-      "comment" : "Accessibility value of a market row's amount control. %d is the chosen whole tons.",
+      "comment" : "Accessibility value of a market row's amount control. %d is the chosen number of items.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d tons"
+            "value" : "%d"
           }
         }
       }
@@ -277,8 +289,32 @@
         }
       }
     },
+    "market.buyBlocked" : {
+      "comment" : "Shown instead of the buy maximum when not even one item can be bought. %@ is the reason, one of the market.rejection sentences.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most you can buy: 0. %@"
+          }
+        }
+      }
+    },
+    "market.buyMaximum" : {
+      "comment" : "The most items of the row's commodity the player can buy now. %d is the number of items.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most you can buy: %d"
+          }
+        }
+      }
+    },
     "market.buyPrice" : {
-      "comment" : "The station's buy price — what the player pays per ton. %d is whole credits.",
+      "comment" : "The station's buy price — what the player pays per item. %d is whole credits.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -302,13 +338,49 @@
       }
     },
     "market.hold" : {
-      "comment" : "The hold's used, capacity and free tons. %1$d used, %2$d capacity, %3$d free.",
+      "comment" : "The hold's used and total cargo space. %1$d used, %2$d capacity.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hold: %1$d / %2$d tons, %3$d free"
+            "value" : "%1$d / %2$d cargo"
+          }
+        }
+      }
+    },
+    "market.hold.accessibilityLabel" : {
+      "comment" : "Accessibility label of the hold line. %1$d is the capacity, %2$d the used space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargo capacity: %1$d, used: %2$d"
+          }
+        }
+      }
+    },
+    "market.holdFree" : {
+      "comment" : "The hold's free cargo space. %d is the space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free cargo space: %d"
+          }
+        }
+      }
+    },
+    "market.itemSize" : {
+      "comment" : "The cargo space one item of the row's commodity takes. %d is the space.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargo space per item: %d"
           }
         }
       }
@@ -326,7 +398,7 @@
       }
     },
     "market.rejection.notEnoughCargoHeld" : {
-      "comment" : "Rejection message: a sell of more tons than the hold holds.",
+      "comment" : "Rejection message: a sell of more items than the hold holds.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -350,7 +422,7 @@
       }
     },
     "market.rejection.notEnoughHoldSpace" : {
-      "comment" : "Rejection message: a buy of more tons than the hold's free space.",
+      "comment" : "Rejection message: a buy that needs more cargo space than the hold has free.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -398,7 +470,7 @@
       }
     },
     "market.sellPrice" : {
-      "comment" : "The station's sell price — what the station pays per ton. %d is whole credits.",
+      "comment" : "The station's sell price — what the station pays per item. %d is whole credits.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -421,14 +493,14 @@
         }
       }
     },
-    "market.tonsHeld" : {
-      "comment" : "Tons held of the row's commodity. %d is whole tons.",
+    "market.amountHeld" : {
+      "comment" : "Items held of the row's commodity. %d is the number of items.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Held: %d tons"
+            "value" : "Held: %d"
           }
         }
       }
@@ -441,6 +513,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "pause.action.pause" : {
+      "comment" : "Accessibility action of the game surface that pauses the game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "pause.action.resume" : {
+      "comment" : "Accessibility action of the game surface that resumes a paused game.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "pause.paused" : {
+      "comment" : "The game is paused: announced, and the game surface's accessibility value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "pause.resumed" : {
+      "comment" : "Announced when a paused game resumes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumed"
           }
         }
       }

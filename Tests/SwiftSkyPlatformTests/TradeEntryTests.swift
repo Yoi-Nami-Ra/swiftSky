@@ -206,7 +206,7 @@ private func bits(_ state: SimulationState) -> [UInt64] {
 }
 
 /// A trade receipt's exact bits (028): the sequence, a direction code (1 buy, 2 sell), the
-/// commodity index and tons, the acceptance flag, then a rejection code — 0 for none, 1…7 in
+/// commodity index and amount, the acceptance flag, then a rejection code — 0 for none, 1…7 in
 /// `TradeRejection`'s case order. The whole value, so bit-for-bit comparisons cover the receipt
 /// the market's publishes carry.
 private func bits(_ receipt: TradeReceipt) -> [UInt64] {
@@ -225,7 +225,7 @@ private func bits(_ receipt: TradeReceipt) -> [UInt64] {
         receipt.seq,
         directionCode,
         UInt64(bitPattern: Int64(receipt.commodityIndex)),
-        UInt64(bitPattern: Int64(receipt.tons)),
+        UInt64(bitPattern: Int64(receipt.amount)),
         receipt.accepted ? 1 : 0,
         rejectionCode,
     ]

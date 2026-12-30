@@ -38,6 +38,31 @@ description: |
   Done when: both apps build and launch with the entitlements in place,
   ./Scripts/verify.sh passes, and 011's allocation check still passes with
   the instrumented build (Scripts/build-instrumented.sh).
+  Refine (2026-12-30):
+  - Timing decision stays open: now or just before distribution. Spec
+    must record the choice; until then this ticket stays in refine and
+    nothing here blocks Phase 1 work.
+  - Device run is part of the ticket, not an afterthought: arm64e and
+    checked-arithmetic slices need a real device, simulator is not
+    enough evidence.
+  - App Sandbox relocates Application Support on macOS, so existing
+    saves need a migration decision before the sandbox is enabled:
+    migrate, or explicitly accept starting fresh. Spec records it;
+    silently losing saves is not an option.
+  - The instrumented build (011 malloc_logger) is checked explicitly
+    under hardened-heap; if the hook breaks, the ticket records the
+    workaround instead of silently dropping the allocation check.
+
+  Done when:
+  - Both apps build and launch with entitlements in place on macOS and
+    iOS, including one run on a physical device.
+  - ./Scripts/verify.sh passes and 011's allocation check passes with
+    the instrumented build.
+  - Manual test: launch both apps, dock and save/load once, jump on
+    macOS (the iOS jump step needs a hardware keyboard, so it is
+    optional there); an existing pre-sandbox save is migrated or
+    the accepted fresh start is shown; no sandbox or
+    hardened-process denial in the log (manual-test checklist).
 platform: macos
 status: refine
 phase: Backlog

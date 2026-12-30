@@ -15,9 +15,9 @@ nothing on the heap and `allocs=0` holds on frames without input.
 - Identity is a persistent `ShipID`, assigned once and never reused — not a slot index and
   not a name, class or owner. The state stores the next unused ID so SKY-57 can preserve it
   in a save; removing a ship from the active table never makes its ID available again.
-- The active table holds at most **8** fully simulated ships (the current system's ships,
-  not every ship in the world or the player's fleet), in fixed-capacity inline storage —
-  no `Dictionary`, whose copy-on-write could allocate when the copied state is mutated.
+- The active table holds at most **32** fully simulated ships (8 until SKY-127) (the current system's ships,
+  not every ship in the world or the player's fleet), in fixed-capacity storage that
+  no frame has to copy or allocate (research R1, R2).
 - Only `ShipID` and `playerShipID` are new identity metadata. The existing `Ship` value
   keeps motion, limits, cargo hold and health unchanged. Fuel (SKY-116), energy (SKY-119),
   shield classes (SKY-120), armour/components (SKY-121), hull class/outfitting (SKY-74),

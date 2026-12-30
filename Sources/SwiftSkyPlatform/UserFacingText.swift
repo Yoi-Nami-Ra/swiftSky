@@ -66,7 +66,7 @@ public enum UserFacingText {
     ///
     /// The price labels tell the two prices apart by wording — "buy price" is what the player
     /// pays, "sell price" what the station pays — never by colour (FR-013). The number formats'
-    /// `%d`s are whole credits or tons.
+    /// `%d`s are whole credits or items.
 
     /// The market screen's title.
     static var marketTitle: String { String(localized: "market.title", bundle: .module) }
@@ -76,32 +76,54 @@ public enum UserFacingText {
         String(format: String(localized: "market.credits", bundle: .module), credits)
     }
 
-    /// The hold's used, capacity and free tons.
-    static func marketHold(used: Int, capacity: Int, free: Int) -> String {
-        String(
-            format: String(localized: "market.hold", bundle: .module),
-            used, capacity, free
-        )
+    /// The hold's used and total cargo space.
+    static func marketHold(used: Int, capacity: Int) -> String {
+        String(format: String(localized: "market.hold", bundle: .module), used, capacity)
     }
 
-    /// The station's buy price for one commodity — what the player pays per ton.
+    /// The hold line's accessibility label: the same two numbers in words, not around a slash (SKY-131).
+    static func marketHoldAccessibilityLabel(used: Int, capacity: Int) -> String {
+        String(format: String(localized: "market.hold.accessibilityLabel", bundle: .module), capacity, used)
+    }
+
+    /// The hold's free cargo space. A hold over capacity has 0 free, never less (SKY-130).
+    static func marketHoldFree(used: Int, capacity: Int) -> String {
+        String(format: String(localized: "market.holdFree", bundle: .module), max(0, capacity - used))
+    }
+
+    /// How much cargo space one item of a commodity takes (SKY-131).
+    static func marketItemSize(_ size: Int) -> String {
+        String(format: String(localized: "market.itemSize", bundle: .module), size)
+    }
+
+    /// The most items of one commodity the player can buy now (SKY-131).
+    static func marketBuyMaximum(_ maximum: Int) -> String {
+        String(format: String(localized: "market.buyMaximum", bundle: .module), maximum)
+    }
+
+    /// The same line when nothing can be bought. `reason` is a rejection message, a full sentence.
+    static func marketBuyBlocked(_ reason: String) -> String {
+        String(format: String(localized: "market.buyBlocked", bundle: .module), reason)
+    }
+
+    /// The station's buy price for one commodity — what the player pays per item.
     static func marketBuyPrice(_ price: Int) -> String {
         String(format: String(localized: "market.buyPrice", bundle: .module), price)
     }
 
-    /// The station's sell price for one commodity — what the station pays per ton.
+    /// The station's sell price for one commodity — what the station pays per item.
     static func marketSellPrice(_ price: Int) -> String {
         String(format: String(localized: "market.sellPrice", bundle: .module), price)
     }
 
-    /// The tons held of one commodity.
-    static func marketTonsHeld(_ tons: Int) -> String {
-        String(format: String(localized: "market.tonsHeld", bundle: .module), tons)
+    /// How many items of one commodity are held.
+    static func marketAmountHeld(_ amount: Int) -> String {
+        String(format: String(localized: "market.amountHeld", bundle: .module), amount)
     }
 
-    /// The row's whole-ton amount control's label, with the chosen tons.
-    static func marketAmount(_ tons: Int) -> String {
-        String(format: String(localized: "market.amount", bundle: .module), tons)
+    /// The row's amount control's label, with the chosen number of items.
+    static func marketAmount(_ amount: Int) -> String {
+        String(format: String(localized: "market.amount", bundle: .module), amount)
     }
 
     /// The amount control's accessibility label, naming the row's commodity.
@@ -109,9 +131,9 @@ public enum UserFacingText {
         String(format: String(localized: "market.amount.accessibilityLabel", bundle: .module), commodity)
     }
 
-    /// The amount control's accessibility value: the chosen tons.
-    static func marketAmountAccessibilityValue(_ tons: Int) -> String {
-        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), tons)
+    /// The amount control's accessibility value: the chosen number of items.
+    static func marketAmountAccessibilityValue(_ amount: Int) -> String {
+        String(format: String(localized: "market.amount.accessibilityValue", bundle: .module), amount)
     }
 
     /// The row's Buy action — posts one `tradeRequested` buy.
@@ -157,6 +179,17 @@ public enum UserFacingText {
         String(localized: "market.rejection.generic", bundle: .module)
     }
 
+    /// The pause (033 FR-008, FR-009): `pausePaused` is also the surface's accessibility value while
+    /// paused, and both it and `pauseResumed` are announced.
+    static var pausePaused: String { String(localized: "pause.paused", bundle: .module) }
+
+    static var pauseResumed: String { String(localized: "pause.resumed", bundle: .module) }
+
+    /// The surface's accessibility actions.
+    static var pauseActionPause: String { String(localized: "pause.action.pause", bundle: .module) }
+
+    static var pauseActionResume: String { String(localized: "pause.action.resume", bundle: .module) }
+
     /// What failed, for the renderer-failure notice and the FR-026 log line.
     static func explanation(for error: RendererError) -> String {
         switch error {
@@ -176,6 +209,8 @@ public enum UserFacingText {
             String(format: String(localized: "failure.bodyImageUnavailable", bundle: .module), reason)
         case .backgroundImageUnavailable(let reason):
             String(format: String(localized: "failure.backgroundImageUnavailable", bundle: .module), reason)
+        case .pauseHUDUnavailable(let reason):
+            String(format: String(localized: "failure.pauseHUDUnavailable", bundle: .module), reason)
         }
     }
 }

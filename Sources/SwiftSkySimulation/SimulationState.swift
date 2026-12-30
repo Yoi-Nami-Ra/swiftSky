@@ -21,8 +21,8 @@
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
-/// path's inline points and the 8-slot ship table it is about 7 KB, still with nothing on the
-/// heap (010 research R2, 030 research R2).
+/// path's inline points it is about 4.4 KB. The ships are one shared buffer, copied when a copy is
+/// mutated (010 research R2, 030 research R2).
 public struct SimulationState: Sendable, Equatable {
     /// Total fixed-timestep ticks advanced since launch. Monotonically non-decreasing (SC-020).
     public var tickCount: UInt64
@@ -55,6 +55,12 @@ public struct SimulationState: Sendable, Equatable {
         set { ships[playerShipSlot] = newValue }
     }
 
+    /// Gives this state its own ship storage if another copy shares it, which allocates. Whoever keeps
+    /// a copy of a running state calls this outside the frame, so the next tick need not (SKY-127).
+    public mutating func unshareShips() {
+        ships.unshare()
+    }
+
     /// What the player's engines did on the last tick (031 FR-001, SKY-41), recorded
     /// by `Simulation.advance` for the renderer's flames. `.zero` at launch and after
     /// any no-order, docked or jump-transition tick; a zero-tick advance leaves it.
@@ -76,6 +82,10 @@ public struct SimulationState: Sendable, Equatable {
     /// Never held in a frame-loop variable, a SwiftUI property or any second copy; the renderer never
     /// sees it, and the platform layer's only source is the published snapshot (025 C17).
     public var screenOpen: Bool
+
+    /// Whether the game is paused (033 FR-001, SKY-94): while set, no advance runs a tick. Changed only
+    /// by `togglePause()`, and not saved, so a loaded game is unpaused.
+    public internal(set) var paused: Bool
 
     /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
     ///
@@ -103,7 +113,7 @@ public struct SimulationState: Sendable, Equatable {
     public internal(set) var marketOpen: Bool
 
     /// The last applied trade (028 research R6, contracts/trade.md C1): its direction,
-    /// commodity, tons, outcome and — on a rejection — the reason, with a `seq` that advances
+    /// commodity, amount, outcome and — on a rejection — the reason, with a `seq` that advances
     /// on every applied trade so a repeated rejection still publishes. The zero receipt at
     /// launch (`seq == 0`, `accepted == false`, no rejection) names no trade and shows nothing.
     /// The setter is module-internal, like the wallet's.
@@ -155,6 +165,7 @@ public struct SimulationState: Sendable, Equatable {
         self.autopilot = Autopilot()
         self.plannedPath = .empty
         self.screenOpen = screenOpen
+        self.paused = false
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.
@@ -165,7 +176,7 @@ public struct SimulationState: Sendable, Equatable {
         self.credits = 1_000
         self.marketOpen = false
         self.tradeReceipt = TradeReceipt(
-            seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+            seq: 0, direction: .buy, commodityIndex: 0, amount: 0, accepted: false, rejection: nil
         )
     }
 

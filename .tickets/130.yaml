@@ -29,7 +29,7 @@ description: |
   hold, 1 CU too many, a hold overfilled after a size change via
   restore, an amount near Int.max, and removing the last stack.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: high
 parent: 93

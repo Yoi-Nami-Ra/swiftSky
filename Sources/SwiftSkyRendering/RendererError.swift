@@ -39,6 +39,10 @@ public enum RendererError: Error, Equatable, Sendable {
     /// 1,920 × 1,080 pixels, or not placeable in graphics memory with its mip chain (SKY-35).
     case backgroundImageUnavailable(reason: String)
 
+    /// The pause HUD's textures could not be made (033). At setup it fails the renderer; a later
+    /// rebuild that fails keeps the previous ones.
+    case pauseHUDUnavailable(reason: String)
+
     /// Terse, stable identifier for the FR-026 log diagnostic, so failures can be grepped and
     /// compared without depending on the wording.
     public var diagnosticCode: String {
@@ -51,6 +55,7 @@ public enum RendererError: Error, Equatable, Sendable {
         case .shipImageUnavailable: return "ship_image_unavailable"
         case .bodyImageUnavailable: return "body_image_unavailable"
         case .backgroundImageUnavailable: return "background_image_unavailable"
+        case .pauseHUDUnavailable: return "pause_hud_unavailable"
         }
     }
 }

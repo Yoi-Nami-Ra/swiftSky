@@ -11,10 +11,41 @@ description: |
 
   Done when: headless tests cover fuel consumption, insufficient-fuel
   rejection and refuelling; the player can see remaining jump fuel.
+  Refine (2026-12-30):
+  - SKY-55 and SKY-99 are done, so this ticket is unblocked.
+  - Fuel is per ship in the active table; tank size and consumption
+    come from ship data, current fuel is saved (older saves default
+    to a full tank).
+  - Cost model decision stays open until spec: per lane vs distance.
+    Spec must pick one; map positions exist (GalaxyMap), so distance
+    is available if chosen. Tests pin the chosen model.
+  - Insufficient fuel rejects the jump order with a named reason
+    before any state changes; refuelling only while docked.
+  - Fuel is consumed when the jump commits, not when the order is
+    given: a cancelled order consumes nothing, and reloading a save
+    taken before the jump never double-charges.
+  - Whether a jump also drains battery (SKY-119) or requires
+    shields to drop stays open until spec, carried over from the
+    description.
+  - Stranded-player question stays open until spec: with stations
+    only in Haven, spec must say how a ship without fuel in another
+    system recovers, or explicitly accept stranding for Phase 1.
+
+  Done when:
+  - Headless tests cover consumption per jump, multi-leg route cost,
+    insufficient-fuel rejection with named reason and no state
+    change, refuelling while docked and rejection while undocked,
+    save/load round trip of current fuel.
+  - The player can see remaining jump fuel and the cost of the
+    next jump before committing. Route plotting does not exist
+    yet, so multi-leg route cost display is out of scope until it
+    does.
+  - Manual test: jump until fuel runs low, rejection shows the
+    reason, dock and refuel, jump again (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase1
 priority: high
 parent: 48
-blocked_by: [55, 99]
+blocked_by: []
 designs: []

@@ -37,6 +37,10 @@ struct MetalSurface {
     /// model's `isDocked` is its only source (027 M1: the docked screen's open state).
     let screenOpen: Bool
 
+    /// Whether the game is paused (033 FR-008): the surface's accessibility value and its Pause or
+    /// Resume action.
+    let paused: Bool
+
     /// Called once with the layer the frame loop's display link should attach to. Returns the sink the
     /// view pushes surface events and, on iOS, taps into, which the loop drains at a frame boundary
     /// (FR-029, FR-031, 008 FR-004).
@@ -72,6 +76,7 @@ extension MetalSurface: NSViewRepresentable {
         // VoiceOver treats the same way (verified in quickstart check 12). The view's own geometry
         // tracking is untouched — SwiftUI state still never drives what is drawn (FR-001, FR-012b).
         view.setAccessibilityHidden(surfaceHidden(screenOpen: screenOpen))
+        view.updatePauseAccessibility(paused: paused)
     }
 }
 
@@ -83,6 +88,7 @@ extension MetalSurface: UIViewRepresentable {
     func updateUIView(_ view: MetalSurfaceView, context: Context) {
         // See the macOS note above.
         view.accessibilityElementsHidden = surfaceHidden(screenOpen: screenOpen)
+        view.updatePauseAccessibility(paused: paused)
     }
 }
 

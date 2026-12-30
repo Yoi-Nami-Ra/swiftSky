@@ -3,7 +3,7 @@
 /// A state's exact bits, for "bit-for-bit" assertions (004 SC-001, SC-004, research R8), planned path
 /// included since 010, so every whole-state comparison covers the path too, the screen state
 /// since 025 (contract C17): 0 closed, 1 open — still the last element, where 025's suite reads
-/// it — and the docking state since 026 (contracts/docking.md C12) just before it: the docked
+/// it — the pause flag since 033, right after the tick count, and the docking state since 026 (contracts/docking.md C12) just before it: the docked
 /// target's bits, or a single 0 when the ship is flying — and the market's fields since 028
 /// (contracts/trade.md) before both flags: the wallet, the receipt's whole value and the
 /// market-open flag, so whole-state comparisons cover the undock clear of the flag too.
@@ -12,14 +12,14 @@
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
-    [state.tickCount] + bits(state.playerShip) + bits(state.playerShip.health) + bits(state.autopilot) + bits(state.plannedPath)
+    [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health) + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
 }
 
 /// A trade receipt's exact bits (028, contracts/trade.md C1): the sequence, a direction code
-/// (1 buy, 2 sell), the commodity index and tons, the acceptance flag, then a rejection code —
+/// (1 buy, 2 sell), the commodity index and amount, the acceptance flag, then a rejection code —
 /// 0 for none, 1…7 in `TradeRejection`'s case order. The whole value, so whole-state
 /// comparisons cover the receipt the market's publishes carry.
 func bits(_ receipt: TradeReceipt) -> [UInt64] {
@@ -38,7 +38,7 @@ func bits(_ receipt: TradeReceipt) -> [UInt64] {
         receipt.seq,
         directionCode,
         UInt64(bitPattern: Int64(receipt.commodityIndex)),
-        UInt64(bitPattern: Int64(receipt.tons)),
+        UInt64(bitPattern: Int64(receipt.amount)),
         receipt.accepted ? 1 : 0,
         rejectionCode,
     ]

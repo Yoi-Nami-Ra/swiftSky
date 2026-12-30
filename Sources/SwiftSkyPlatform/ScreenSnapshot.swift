@@ -2,13 +2,13 @@ import SwiftSkySimulation
 
 /// Both of one commodity's station prices, the market snapshot's row value (028
 /// contracts/market-screen.md C1–C5, data-model §"The snapshot's market fields"): whole credits
-/// per ton — `buy` what the player pays the station, `sell` what the station pays the player.
+/// per item — `buy` what the player pays the station, `sell` what the station pays the player.
 /// `InlineArray` is not `Equatable`, so the row and the whole snapshot's rows compare through
 /// `ScreenSnapshot`'s own `==`. A plain value, no strings, no heap.
 public struct MarketPriceRow: Sendable, Equatable {
-    /// Credits the player pays the station per ton of the commodity at this row's index.
+    /// Credits the player pays the station per item of the commodity at this row's index.
     public var buy: Int
-    /// Credits the station pays the player per ton of the commodity at this row's index.
+    /// Credits the station pays the player per item of the commodity at this row's index.
     public var sell: Int
 
     public init(buy: Int, sell: Int) {
@@ -107,21 +107,21 @@ public struct ScreenSnapshot: Sendable, Equatable {
     /// `0` while closed.
     public var marketPriceCount: Int
 
-    /// Tons of each commodity the hold carries, per commodity index (FR-013): the market screen's
+    /// Items of each commodity the hold carries, per commodity index (FR-013): the market screen's
     /// per-row "held" figure, built only while the market is open — zeroed while closed.
-    public var holdTons: InlineArray<16, Int>
+    public var holdAmounts: InlineArray<16, Int>
 
-    /// The hold's used tons (FR-013): built only while the market is open, `0` while closed.
+    /// The hold's used cargo units (FR-013): built only while the market is open, `0` while closed.
     public var holdUsed: Int
 
-    /// The hold's capacity in tons (FR-013): built only while the market is open, `0` while
-    /// closed. The free tons are the capacity less the used — a pure display derivation.
+    /// The hold's capacity in cargo units (FR-013): built only while the market is open, `0` while
+    /// closed. The free space is the capacity less the used — a pure display derivation.
     public var holdCapacity: Int
 
     /// The receipt of no trade (research R6): the launch value — `seq == 0`, naming no trade —
     /// which is also the zeroed closed-market field, so a closed snapshot's receipt never shows.
     public static let noTrade = TradeReceipt(
-        seq: 0, direction: .buy, commodityIndex: 0, tons: 0, accepted: false, rejection: nil
+        seq: 0, direction: .buy, commodityIndex: 0, amount: 0, accepted: false, rejection: nil
     )
 
     /// Creates a snapshot from explicit fields. The market fields default to the closed-market
@@ -138,7 +138,7 @@ public struct ScreenSnapshot: Sendable, Equatable {
             repeating: MarketPriceRow(buy: 0, sell: 0)
         ),
         marketPriceCount: Int = 0,
-        holdTons: InlineArray<16, Int> = InlineArray(repeating: 0),
+        holdAmounts: InlineArray<16, Int> = InlineArray(repeating: 0),
         holdUsed: Int = 0,
         holdCapacity: Int = 0
     ) {
@@ -150,7 +150,7 @@ public struct ScreenSnapshot: Sendable, Equatable {
         self.tradeReceipt = tradeReceipt
         self.marketPrices = marketPrices
         self.marketPriceCount = marketPriceCount
-        self.holdTons = holdTons
+        self.holdAmounts = holdAmounts
         self.holdUsed = holdUsed
         self.holdCapacity = holdCapacity
     }
@@ -191,7 +191,7 @@ public struct ScreenSnapshot: Sendable, Equatable {
             self.tradeReceipt = Self.noTrade
             self.marketPrices = InlineArray(repeating: MarketPriceRow(buy: 0, sell: 0))
             self.marketPriceCount = 0
-            self.holdTons = InlineArray(repeating: 0)
+            self.holdAmounts = InlineArray(repeating: 0)
             self.holdUsed = 0
             self.holdCapacity = 0
             return
@@ -202,19 +202,19 @@ public struct ScreenSnapshot: Sendable, Equatable {
         self.credits = state.credits
         self.tradeReceipt = state.tradeReceipt
         var rows = InlineArray<16, MarketPriceRow>(repeating: MarketPriceRow(buy: 0, sell: 0))
-        var tons = InlineArray<16, Int>(repeating: 0)
+        var amounts = InlineArray<16, Int>(repeating: 0)
         // The player ship's hold, copied once (030): `playerShip` is a value copy out of
         // the table, so the loop reads the hold, not the ship, per commodity.
         let hold = state.playerShip.hold
         var index = 0
         while index < prices.count {
             rows[index] = MarketPriceRow(buy: prices[index].buy, sell: prices[index].sell)
-            tons[index] = hold.tons(of: index)
+            amounts[index] = hold.amount(of: index)
             index += 1
         }
         self.marketPrices = rows
         self.marketPriceCount = prices.count
-        self.holdTons = tons
+        self.holdAmounts = amounts
         self.holdUsed = hold.used
         self.holdCapacity = hold.capacity
     }
@@ -233,7 +233,7 @@ public struct ScreenSnapshot: Sendable, Equatable {
             && lhs.holdUsed == rhs.holdUsed
             && lhs.holdCapacity == rhs.holdCapacity
             && rowsEqual(lhs.marketPrices, rhs.marketPrices)
-            && tonsEqual(lhs.holdTons, rhs.holdTons)
+            && amountsEqual(lhs.holdAmounts, rhs.holdAmounts)
     }
 
     /// Row-by-row price equality, every slot: the `==`'s market half, shared with the model's
@@ -247,9 +247,9 @@ public struct ScreenSnapshot: Sendable, Equatable {
         return true
     }
 
-    /// Slot-by-slot hold-ton equality, every slot: the `==`'s hold half, shared with the model's
+    /// Slot-by-slot hold equality, every slot: the `==`'s hold half, shared with the model's
     /// per-field comparison.
-    static func tonsEqual(_ lhs: InlineArray<16, Int>, _ rhs: InlineArray<16, Int>) -> Bool {
+    static func amountsEqual(_ lhs: InlineArray<16, Int>, _ rhs: InlineArray<16, Int>) -> Bool {
         var index = 0
         while index < Self.maxMarketRows {
             if lhs[index] != rhs[index] { return false }

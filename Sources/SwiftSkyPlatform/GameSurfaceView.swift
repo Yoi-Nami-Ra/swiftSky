@@ -34,6 +34,11 @@ public struct GameSurfaceView: View {
     /// Key presses reach `onKeyPress` only while the surface holds keyboard focus (029).
     @FocusState private var surfaceFocused: Bool
 
+    private let keys = KeyBindings()
+
+    /// The text size the "Paused" label follows (033 FR-006). Changes on iOS only.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     public init() {}
 
     public var body: some View {
@@ -59,7 +64,8 @@ public struct GameSurfaceView: View {
         case .success(let ready):
             MetalSurface(
                 device: ready.device,
-                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen
+                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
+                paused: ready.screenModel.paused
             ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
@@ -83,6 +89,31 @@ public struct GameSurfaceView: View {
             }
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
+            }
+            // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
+            // layer refuses it while docked.
+            .onKeyPress(keys.pause, phases: .down) { _ in
+                host.post(.pauseToggleRequested)
+                return .handled
+            }
+            // Announced from the published flag, whatever asked for the change (033 FR-008).
+            .onChange(of: ready.screenModel.paused) { _, paused in
+                AccessibilityNotification.Announcement(
+                    paused ? UserFacingText.pausePaused : UserFacingText.pauseResumed
+                ).post()
+            }
+            // A new text size needs new pause HUD textures, built here and swapped in by the loop
+            // (033 FR-006). A failed rebuild keeps the old ones.
+            .onChange(of: dynamicTypeSize) { _, size in
+                do throws(RendererError) {
+                    let textures = try ready.renderer.pauseHUDBuilder
+                        .textures(PauseHUDBitmaps.images(dynamicTypeSize: size))
+                    host.post(.pauseHUDChanged(textures))
+                } catch {
+                    // Not `RendererFailureReporter`: the renderer works, and it asserts in Debug.
+                    Logger(subsystem: "com.swiftsky.app", category: "renderer")
+                        .error("pause HUD not rebuilt: \(error.diagnosticCode, privacy: .public)")
+                }
             }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
             // (SKY-56) selects a destination: `j` orders a jump to the first lane
@@ -355,6 +386,10 @@ public struct GameSurfaceView: View {
 
         do {
             let renderer = try Renderer(device: device, pixelFormat: .bgra8Unorm_srgb, textFont: textFont())
+            renderer.pauseHUD = try renderer.pauseHUDBuilder.textures(PauseHUDBitmaps.images())
+            #if os(iOS)
+            renderer.hasPauseButton = true
+            #endif
 
             // The star system, loaded once at launch (024 FR-008, research R4) — deliberately OUTSIDE
             // the instrumentation conditional: every build draws bodies (024 contract C32). A failure
@@ -454,6 +489,7 @@ public struct GameSurfaceView: View {
             renderer.drawsWorldGrid = DebugWorldGridOption(arguments: arguments).draws
             renderer.drawsBodies = !DebugBodiesOption(arguments: arguments).hidesBodies
             renderer.drawsBackground = !DebugBackgroundOption(arguments: arguments).hidesBackground
+            renderer.drawsPauseHUD = !DebugPauseHUDOption(arguments: arguments).hidesPauseHUD
             var setup = Setup(device: device, renderer: renderer, screenModel: screenModel)
             setup.galaxy = galaxy
             setup.marketData = marketData
@@ -542,7 +578,7 @@ public struct GameSurfaceView: View {
 ///
 /// The live overlay is the default. `--no-debug-overlay` turns it off, leaving the background with
 /// the ship on it. Add `--no-ship` (`DebugShipOptions`), `--no-bodies` and `--no-background` for the
-/// uniformly black surface that 001's and 002's visible-output checks expect. Either test-string argument replaces the
+/// uniformly black surface that 001's and 002's visible-output checks expect (on iOS also `--no-pause-hud`). Either test-string argument replaces the
 /// overlay, because both draw in the same corner and the fill needs the whole text capacity.
 enum DebugTextMode: Equatable {
     case overlay
@@ -740,6 +776,19 @@ struct DebugBodiesOption: Equatable {
 
     init(arguments: [String]) {
         hidesBodies = arguments.contains(Self.argument)
+    }
+}
+
+/// `--no-pause-hud` (033 research R6): neither the "Paused" label nor the iOS button is drawn, so the
+/// checks that count draws or expect a black surface still hold. The pause itself is untouched. Debug
+/// and instrumented Release builds only, like the other debug arguments.
+struct DebugPauseHUDOption: Equatable {
+    static let argument = "--no-pause-hud"
+
+    var hidesPauseHUD: Bool
+
+    init(arguments: [String]) {
+        hidesPauseHUD = arguments.contains(Self.argument)
     }
 }
 

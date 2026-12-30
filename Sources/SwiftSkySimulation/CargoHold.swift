@@ -10,7 +10,7 @@ public enum CargoRejection: Sendable, Equatable {
     case notEnoughStock
 }
 
-/// A ship's cargo hold: whole tons of each commodity, up to a total capacity (022).
+/// A ship's cargo hold: whole items of each commodity, up to a total capacity in cargo units (022, SKY-130).
 ///
 /// A plain value with inline storage, so it costs no heap and copies with the ship. The hold takes a
 /// commodity *index* and knows nothing of the commodity list: mapping an id to an index is
@@ -19,7 +19,7 @@ public struct CargoHold: Sendable, Equatable {
     /// The most commodities a hold can track, equal to `CommodityList.maxCommodities`.
     public static let maxCommodities = 16
 
-    /// The capacity of the launch ship's hold, in tons.
+    /// The capacity of the launch ship's hold, in cargo units.
     public static let defaultCapacity = 20
 
     /// The launch hold: capacity 20, empty, accepting any slot index. The index API cannot see the
@@ -27,63 +27,83 @@ public struct CargoHold: Sendable, Equatable {
     /// id that is not in the list (022 FR-004, FR-005).
     public static let launch = CargoHold(capacity: defaultCapacity, commodityCount: maxCommodities)
 
-    /// The total tons the hold can carry (never below zero).
+    /// The cargo units the hold can carry (never below zero).
     public let capacity: Int
 
     /// How many commodity slots are valid, 0...16.
     public let commodityCount: Int
 
+    /// Items held per slot.
     private var amounts: InlineArray<16, Int>
+
+    /// Cargo units taken: the sum of amount × size over the slots. Above `capacity` only when a restored
+    /// hold no longer fits (SKY-130).
+    public private(set) var used: Int
 
     /// Creates an empty hold. A negative capacity becomes 0 and the count is clamped to 0...16.
     public init(capacity: Int, commodityCount: Int = CargoHold.maxCommodities) {
         self.capacity = max(0, capacity)
         self.commodityCount = min(max(0, commodityCount), Self.maxCommodities)
         self.amounts = InlineArray(repeating: 0)
+        self.used = 0
     }
 
-    /// Total tons held.
-    public var used: Int {
-        var total = 0
-        var i = 0
-        while i < commodityCount {
-            total += amounts[i]
-            i += 1
+    /// Rebuilds a saved hold from its amounts and the commodities' current sizes (SKY-130). The capacity
+    /// is not checked: a commodity that has grown since the save leaves the hold over capacity and loses
+    /// nothing. `nil` for a negative amount or a load that does not fit an `Int`.
+    init?(capacity: Int, restoring amounts: InlineArray<16, Int>, sizes: InlineArray<16, Int>) {
+        self.init(capacity: capacity)
+        for index in 0..<Self.maxCommodities {
+            let (units, unitsOverflow) = amounts[index].multipliedReportingOverflow(by: sizes[index])
+            let (total, totalOverflow) = used.addingReportingOverflow(units)
+            if amounts[index] < 0 || unitsOverflow || totalOverflow { return nil }
+            used = total
         }
-        return total
+        self.amounts = amounts
     }
 
-    /// Tons of space left.
+    /// Cargo units left; negative while the hold is over capacity.
     public var free: Int { capacity - used }
 
-    /// Tons of the commodity at `index`; 0 for an unknown index.
-    public func tons(of index: Int) -> Int {
+    /// Items held of the commodity at `index`; 0 for an unknown index.
+    public func amount(of index: Int) -> Int {
         isKnown(index) ? amounts[index] : 0
     }
 
-    /// Adds `tons` of the commodity at `index`. Returns `nil` when accepted, else the reason; a
-    /// rejection leaves the hold unchanged. Checks run in the order negative, unknown, capacity.
-    public mutating func add(_ tons: Int, of index: Int) -> CargoRejection? {
-        if tons < 0 { return .negativeAmount }
+    /// Whether `amount` more items of `size` cargo units each fit. Never while the hold is over capacity,
+    /// not even 0 items, and never for a size below 1. Dividing the free space forms no product that could
+    /// overflow.
+    public func hasSpace(for amount: Int, size: Int) -> Bool {
+        size >= 1 && free >= 0 && amount <= free / size
+    }
+
+    /// Adds `amount` items of the commodity at `index`, each taking `size` cargo units (at least 1, and the
+    /// same for every call with this index). Returns `nil` when accepted, else the reason; a rejection
+    /// leaves the hold unchanged. Checks run in the order negative, unknown, capacity.
+    public mutating func add(_ amount: Int, of index: Int, size: Int) -> CargoRejection? {
+        if amount < 0 { return .negativeAmount }
         if !isKnown(index) { return .unknownCommodity }
-        if tons > free { return .overCapacity }
-        amounts[index] += tons
+        if !hasSpace(for: amount, size: size) { return .overCapacity }
+        amounts[index] += amount
+        used += amount * size
         return nil
     }
 
-    /// Removes `tons` of the commodity at `index`. Returns `nil` when accepted, else the reason; a
-    /// rejection leaves the hold unchanged.
-    public mutating func remove(_ tons: Int, of index: Int) -> CargoRejection? {
-        if tons < 0 { return .negativeAmount }
+    /// Removes `amount` items of the commodity at `index`, of the `size` they were added with. Returns
+    /// `nil` when accepted, else the reason; a rejection leaves the hold unchanged.
+    public mutating func remove(_ amount: Int, of index: Int, size: Int) -> CargoRejection? {
+        if amount < 0 { return .negativeAmount }
         if !isKnown(index) { return .unknownCommodity }
-        if tons > amounts[index] { return .notEnoughStock }
-        amounts[index] -= tons
+        if amount > amounts[index] { return .notEnoughStock }
+        amounts[index] -= amount
+        used -= amount * size
         return nil
     }
 
-    /// Equal when capacity, count and every slot are (`InlineArray` is not `Equatable`).
+    /// Equal when capacity, count, load and every slot are (`InlineArray` is not `Equatable`).
     public static func == (lhs: CargoHold, rhs: CargoHold) -> Bool {
-        guard lhs.capacity == rhs.capacity, lhs.commodityCount == rhs.commodityCount else { return false }
+        guard lhs.capacity == rhs.capacity, lhs.commodityCount == rhs.commodityCount,
+              lhs.used == rhs.used else { return false }
         var i = 0
         while i < maxCommodities {
             if lhs.amounts[i] != rhs.amounts[i] { return false }

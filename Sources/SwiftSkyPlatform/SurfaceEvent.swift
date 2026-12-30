@@ -80,7 +80,7 @@ public enum SurfaceEvent: Sendable, Equatable {
 
     /// The player asked to trade at the docked station (028 spec FR-014, contracts/trade.md):
     /// the market screen's Buy and Sell actions, one event per action, each naming its
-    /// direction, commodity row and whole tons in the `TradeRequest` payload.
+    /// direction, commodity row and whole items in the `TradeRequest` payload.
     ///
     /// Posted from the main thread through this one queue — the payload is built on the posting
     /// thread, so posting allocates there and never on the loop's (025 FR-010) — and applied at
@@ -96,6 +96,14 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// Carries the Reduce Motion setting read on the main thread; the destination
     /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
     case jumpRequested(reduceMotion: Bool)
+
+    /// The player asked to pause or resume (033 FR-005, FR-008): the key or the accessibility action.
+    /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
+    case pauseToggleRequested
+
+    /// New pause HUD textures, built on the main thread for a new text size (033 FR-006). The drain
+    /// swaps them in at the frame boundary.
+    case pauseHUDChanged(PauseHUDTextures)
 
     /// The Reduce Motion setting, read on the main thread (031 FR-006, SKY-41):
     /// posted at start and whenever it changes, applied to the renderer at a

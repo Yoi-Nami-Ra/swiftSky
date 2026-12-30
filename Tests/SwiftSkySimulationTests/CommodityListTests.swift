@@ -12,6 +12,10 @@ struct CommodityListTests {
         "{ \"id\": \"\(id)\", \"name\": \"\(name)\", \"basePrice\": \(price) }"
     }
 
+    private func entry(_ id: String, size: Int) -> String {
+        "{ \"id\": \"\(id)\", \"name\": \"A\", \"basePrice\": 1, \"size\": \(size) }"
+    }
+
     private func file(_ entries: [String]) -> String {
         "{ \"commodities\": [\(entries.joined(separator: ","))] }"
     }
@@ -21,6 +25,7 @@ struct CommodityListTests {
         #expect(list.count >= 1 && list.count <= 16)
         #expect(Set(list.commodities.map(\.id)).count == list.count)
         #expect(list.commodities.allSatisfy { $0.basePrice > 0 && !$0.name.isEmpty && !$0.id.isEmpty })
+        #expect(list.commodities.allSatisfy { $0.size == 1 })
     }
 
     @Test func indexOfID() throws {
@@ -78,6 +83,22 @@ struct CommodityListTests {
     @Test func negativePrice() {
         #expect(throws: CommodityListError.nonPositivePrice(id: "a")) {
             try self.list(self.file([self.entry("a", "A", -5)]))
+        }
+    }
+
+    @Test func missingSizeIsOne() throws {
+        #expect(try list(file([entry("a", "A", 1)]))[0].size == 1)
+    }
+
+    @Test func explicitSize() throws {
+        let list = try list(file([entry("a", size: 1), entry("b", size: 3)]))
+        #expect(list.commodities.map(\.size) == [1, 3])
+    }
+
+    @Test(arguments: [0, -2])
+    func nonPositiveSize(_ size: Int) {
+        #expect(throws: CommodityListError.nonPositiveSize(id: "a")) {
+            try self.list(self.file([self.entry("a", size: size)]))
         }
     }
 }

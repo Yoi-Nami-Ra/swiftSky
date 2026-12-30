@@ -1,5 +1,8 @@
 # Implementation Plan: Ship Data Lookup by Key (030, SKY-99)
 
+> SKY-127 (2026-12-25) replaced the inline 8-slot table described here with a 32-slot array buffer and
+> an in-place advance: research R2.
+
 **Constitution**: v1.1.0 — the table and identity live in `SwiftSkySimulation`; rendering
 and platform only change which accessor they read (`playerShip` for `ship`). Tests
 headless in the simulation suite. No per-frame allocation: fixed-capacity inline storage,

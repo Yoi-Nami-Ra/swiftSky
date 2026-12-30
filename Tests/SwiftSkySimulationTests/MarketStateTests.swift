@@ -134,7 +134,7 @@ struct MarketStateTests {
     func reopeningDropsAStaleRejection() throws {
         var state = try dockedState(bodyIndex: 3)
         #expect(state.openMarket(markets: try market(), system: try launchSystem()))
-        let outcome = state.trade(.sell, commodity: 0, tons: 1, market: try market(), system: try launchSystem())
+        let outcome = state.trade(.sell, commodity: 0, amount: 1, market: try market(), system: try launchSystem())
         #expect(outcome == .rejected(.notEnoughCargoHeld))
 
         // A second open intent while the market is up must not wipe the message being shown.
