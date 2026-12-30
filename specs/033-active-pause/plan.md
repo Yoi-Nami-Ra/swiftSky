@@ -74,14 +74,14 @@ enum PauseHUDBitmaps { @MainActor static func images(...) -> PauseHUDImages }  /
   and posts `pauseHUDChanged`; the loop swaps `renderer.pauseHUD` at the frame boundary.
 - `FrameLoop`: `apply` handles the two cases (`state.togglePause()`, the swap). Step 4 is
   `let ticks = state.paused ? 0 : accumulator.consume(elapsed: elapsed)`; the clock is still read and
-  `lastTimestamp` updated. Beside `publishScreenSnapshot()`: if `state.paused != publishedPaused`, bump
-  `pauseSequence` and hop `model.apply(paused:sequence:)`. Not through `ScreenChannel`.
+  `lastTimestamp` updated. Beside `publishScreenSnapshot()`: when `PausePublisher` says so (first
+  frame, then changes), hop `model.apply(paused:sequence:)` (research R9). Not through `ScreenChannel`.
 - `GameSurfaceView`: holds `KeyBindings`; `.onKeyPress(keys.pause, phases: .down)` beside `j`, so a
   held key toggles once; on `model.paused` change posts `AccessibilityNotification.Announcement`.
 - `MetalSurface` gains `paused`; `update…View` sets the value ("Paused" or `nil`) and one custom action
   (Pause or Resume) on both platforms. iOS: `accessibilityPerformMagicTap` posts the toggle.
-- iOS `tapped(_:)`: `buttonContains(point, surface: currentSurface)` → `pauseToggleRequested`, else the
-  move order. The logic layer alone refuses it while docked.
+- iOS `tapped(_:)` posts every tap as a move order; the loop toggles instead when the drawn button contains
+  it (`Renderer.showsPauseButton`, also the draw's condition), so an undrawn button takes no taps.
 - Strings (`UserFacingText`, catalog): `pause.paused`, `pause.resumed`, `pause.action.pause`,
   `pause.action.resume`, `failure.pauseHUDUnavailable`.
 
@@ -90,7 +90,7 @@ enum PauseHUDBitmaps { @MainActor static func images(...) -> PauseHUDImages }  /
 ```text
 Sources/SwiftSkySimulation/  Pause (new); SimulationState, Simulation
 Sources/SwiftSkyRendering/   PauseHUDPlacement, PauseHUD (new); Renderer, ShipImageBitmap, RendererError
-Sources/SwiftSkyPlatform/    KeyBindings, PauseHUDBitmaps (new); SurfaceEvent, FrameLoop, ScreenModel,
+Sources/SwiftSkyPlatform/    KeyBindings, PauseHUDBitmaps, PausePublisher (new); SurfaceEvent, FrameLoop, ScreenModel,
                              GameSurfaceView, MetalSurface{Representable,View}, UserFacingText, catalog
 Tests (three targets), Scripts/verify.sh (Release strings: no-pause-hud), 021 probe.sh, CLAUDE.md
 ```

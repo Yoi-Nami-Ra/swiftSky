@@ -50,7 +50,7 @@ public final class Renderer {
     public var pauseHUD: PauseHUDTextures?
 
     /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
-    /// layer, which also takes its taps.
+    /// layer, which also takes its taps, while `showsPauseButton(docked:)` says it is drawn.
     public var hasPauseButton = false
 
     /// The engine flames' pipeline, built once (031 FR-005, SKY-41).
@@ -354,6 +354,14 @@ public final class Renderer {
         background.encode(surface: surface, encoder: encoder)
     }
 
+    /// Whether the pause button is drawn: the one condition for the draw and for its taps (033 FR-007).
+    public func showsPauseButton(docked: Bool) -> Bool {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return false }
+        #endif
+        return hasPauseButton && pauseHUD != nil && !docked
+    }
+
     /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -361,7 +369,7 @@ public final class Renderer {
         guard drawsPauseHUD else { return }
         #endif
         pauseHUD?.encode(
-            paused: state.paused, showsButton: hasPauseButton && state.docked == nil, surface: surface,
+            paused: state.paused, showsButton: showsPauseButton(docked: state.docked != nil), surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder
         )
     }
