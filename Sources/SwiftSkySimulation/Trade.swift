@@ -152,15 +152,16 @@ extension SimulationState {
         }
         // 5. Per direction: the amount-only constraint first, the money constraint second, so
         //    the order a test pins is stable whichever side a crafted case violates (R4).
+        let size = prices.size[commodity]
         if direction == .buy {
-            if !playerShip.hold.hasSpace(for: amount, size: prices.size[commodity]) {
+            if !playerShip.hold.hasSpace(for: amount, size: size) {
                 return reject(.notEnoughHoldSpace, direction: direction, commodity: commodity, amount: amount)
             }
             if total > credits {
                 return reject(.notEnoughCredits, direction: direction, commodity: commodity, amount: amount)
             }
             credits -= total
-            _ = ships[playerShipSlot].hold.add(amount, of: commodity, size: prices.size[commodity])
+            _ = ships[playerShipSlot].hold.add(amount, of: commodity, size: size)
         } else {
             if amount > playerShip.hold.amount(of: commodity) {
                 return reject(.notEnoughCargoHeld, direction: direction, commodity: commodity, amount: amount)
@@ -172,7 +173,7 @@ extension SimulationState {
                 return reject(.amountOverflow, direction: direction, commodity: commodity, amount: amount)
             }
             credits = grown
-            _ = ships[playerShipSlot].hold.remove(amount, of: commodity, size: prices.size[commodity])
+            _ = ships[playerShipSlot].hold.remove(amount, of: commodity, size: size)
         }
         record(receiptFor: direction, commodity: commodity, amount: amount, rejection: nil)
         return .accepted
