@@ -397,7 +397,7 @@ fragment float4 swiftsky_debug_grid_fragment(
 // MARK: - Engine flames (031-engine-thrusters, SKY-41)
 //
 // One instanced draw of at most three procedural plumes — the main engine and one
-// rotation-thruster pair — additive over the background, under the ship sprite.
+// rotation-thruster pair — over the background and bodies, under the ship sprite.
 // Each instance is a quad from its nozzle along its jet direction; the fragment
 // shapes a teardrop: narrow at the nozzle, widest a third along, tapering to the
 // tip, white-hot core cooling to orange at the edge. Flicker is a function of
@@ -460,8 +460,10 @@ vertex swiftsky::FlameRasterizerData swiftsky_flame_vertex(
     return out;
 }
 
-/// The plume's colour at this pixel, premultiplied for additive blending: the
-/// teardrop profile times a hot-core gradient, flickering unless steadied.
+/// The plume's colour at this pixel, premultiplied for "over" blending: the
+/// teardrop profile times a hot-core gradient, flickering unless steadied. The
+/// alpha covers more than the light it adds, so the dim edge darkens what is
+/// behind and outlines the plume over the nearly white star (research R5).
 fragment float4 swiftsky_flame_fragment(
     swiftsky::FlameRasterizerData in [[stage_in]],
     constant swiftsky::FlameUniforms &uniforms [[buffer(0)]])
@@ -480,5 +482,6 @@ fragment float4 swiftsky_flame_fragment(
     const float3 colour = mix(float3(0.85, 0.22, 0.03),
                               mix(float3(1.0, 0.55, 0.10), float3(1.0, 0.95, 0.80), heat),
                               heat);
-    return float4(colour * strength, strength);
+    const float coverage = saturate(strength * 2.5);
+    return float4(colour * strength, coverage);
 }

@@ -17,9 +17,13 @@
   ship; Iskra's review caught it.)
 - R4 One instanced draw of at most three quads with `setVertexBytes` follows the
   order-overlay pattern and allocates nothing; no vertex buffer, no per-frame objects.
-- R5 Additive blending (`one`/`one`) suits a glowing plume over the space background
-  and makes overlapping core/edge falloff brighten naturally; the sprite drawn after
-  covers nozzle roots.
+- R5 Premultiplied "over" blending (`one`/`oneMinusSourceAlpha`), with the alpha at
+  2.5 times the plume's strength, clamped to 1. The dim edge then covers more than it
+  lights, so it draws a dark orange outline over the nearly white star, where a normal
+  launch puts the ship; over the dark space background there is little to cover and the
+  plume still reads as a glow. The sprite drawn after covers nozzle roots. (First
+  version: additive, `one`/`one`. Added light cannot show over the star: the jets were
+  invisible there and the main plume barely visible.)
 - R6 Flicker is a shader function of the frame timestamp the renderer already
   receives; Reduce Motion sets the flicker amount uniform to zero, leaving shape and
   intensity untouched. The setting arrives by `SurfaceEvent`, like the jump intent's.
