@@ -9,6 +9,19 @@ description: |
   bulk ones 2-5, the rest 1). Check 3-5 trade routes on paper: profit
   per CU, travel time, risk and fuel/jump cost if such costs exist.
 
+  Refine (2026-12-31):
+  - Scope: numbers only. Ship capacities in the 20-500 CU direction
+    and commodity sizes (bulk 2-5, rest 1) land in the data files;
+    no code behaviour changes.
+  - The balance table (spec or ADR) shows 3-5 trade routes on paper:
+    profit per CU, travel time, risk, and fuel/jump cost where those
+    exist, with the assumptions stated next to the numbers.
+  - Starting-ship numbers are set together with SKY-122 so the data
+    and the table cannot drift apart; later ships get capacities in
+    the same table even before they are flyable.
+  - Done-when evidence is the table plus the data diff; a numbers-only
+    change without the table does not close this ticket.
+
   Done when: a balance table lands in the specification or an ADR, not
   just numbers in JSON, and the data files carry the chosen values.
 platform: macos

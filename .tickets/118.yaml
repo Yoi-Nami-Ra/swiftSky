@@ -7,6 +7,19 @@ description: |
   Legal firmware rejects an unlicensed jump with a named reason. Free jump
   remains rare late-game technology and is out of scope here.
 
+  Refine (2026-12-31):
+  - Scope: a firmware state on the ship's drive (legal or cracked),
+    read by the jump path only; free jump stays out of scope.
+  - Legal firmware refuses an unlicensed lane (SKY-117 chart model)
+    with a named rejection, before any fuel or charge is spent.
+  - Cracked firmware permits the jump and marks the ship detectable:
+    the flag is data other systems (safety standings SKY-96, patrols)
+    can read; detection itself is not simulated here.
+  - Firmware state is saved with the ship and visible in ship data
+    (SKY-99); changing firmware is a service action, out of scope.
+  - Open for the plan: whether cracked firmware also lifts range or
+    fuel limits (SKY-116), or only the licence check.
+
   Done when: tests cover legal rejection, cracked-firmware travel and the
   firmware state being visible in ship data.
 platform: macos

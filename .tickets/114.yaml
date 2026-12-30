@@ -43,6 +43,19 @@ description: |
 
   Out of scope: changing build settings (SKY-110), the CI Xcode versions.
 
+  Refine (2026-12-31):
+  - Already decided: wait for SKY-115; this ticket starts only when the
+    CodeQL jobs build on Xcode 27, so no required check loses the
+    project file.
+  - Conversion is Xcode's own (File inspector, Project Format: JSON);
+    the resulting .xcproj is committed as written, not hand-edited.
+  - The pull request carries the conversion only: no build-setting,
+    target or source changes; references to project.pbxproj in scripts
+    and CLAUDE.md updated in the same pull request, history in specs
+    left alone.
+  - Rollback is discarding the two file changes; nothing else depends
+    on the format.
+
   Done when: ./Scripts/verify.sh passes; both app targets build in Debug and
   Release (Scripts/build-instrumented.sh both too); a diff of resolved build
   settings before and after (`xcodebuild -showBuildSettings` for each

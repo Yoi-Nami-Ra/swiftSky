@@ -7,6 +7,22 @@ description: |
   battery, shield class, armour, cracked drive firmware and temperamental
   jump drive. The ship has a story identity separate from a generic hull.
 
+  Refine (2026-12-31):
+  - Scope: Lisia Lapa as data loaded through SKY-99, replacing the
+    placeholder numbers SKY-116/119/120/121 left in code; no new
+    mechanics in this ticket.
+  - The data names: cargo capacity and hidden compartment, one light
+    weapon, fuel tank and range, engine limits, generator output,
+    battery capacity, shield class, armour, cracked drive firmware
+    (SKY-118 state) and the temperamental jump drive as a named trait
+    with its failure mode stated, not hidden in code.
+  - Derived stats (range, endurance, total mass if modelled) are
+    computed from the data in one place and covered by tests, so a
+    balance change is a data edit plus a test update.
+  - Open for the plan: exact numbers, to be set with SKY-132's balance
+    table; until then the current placeholder values move into data
+    unchanged.
+
   Done when: the starting ship loads from data through SKY-99 and tests cover
   its derived stats.
 platform: macos

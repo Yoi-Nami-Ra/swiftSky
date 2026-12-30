@@ -9,6 +9,23 @@ description: |
   SKY-92's snapshot channel; whether the map itself is drawn in Metal or
   SwiftUI is decided in its plan.
 
+  Refine (2026-12-31):
+  - Scope: one management screen over the Metal surface (SKY-89 pattern),
+    data in through SKY-92's snapshot channel, intents (plot route, jump
+    next leg) back through the same event queue; no simulation state in
+    the screen.
+  - The map shows every system the chart model (SKY-117) exposes, with
+    unknown, known-unlicensed, licensed and story-hidden states distinct
+    in text and symbol, never colour alone; New Eden may be visible but
+    unreachable.
+  - Plotting uses known lanes only; each leg is marked legal or
+    unlicensed; a route with no known-lane path is refused with a named
+    reason, not silently replotted.
+  - Open for the plan: Metal or SwiftUI drawing of the map itself;
+    whether plotting happens on tap or needs an explicit confirm.
+  - Manual checklist: open/close on iOS and macOS, VoiceOver reads
+    system, chart state and legality, large text does not clip controls.
+
   Done when: the map opens and closes on iOS and macOS, a route can be
   plotted and flown, and the screen works with VoiceOver.
 
