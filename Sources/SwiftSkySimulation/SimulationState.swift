@@ -222,8 +222,9 @@ public struct SimulationState: Sendable, Equatable {
     /// Adds `ship` to the active table under a fresh `ShipID` (030 FR-003): the next
     /// unused ID, advanced past on acceptance so it is never minted again. A full table
     /// (or the reserved maximum ID) rejects by name, changing nothing and consuming no
-    /// ID. The new ship is stored and can be shot (SKY-60), not simulated — only the
-    /// player's ship flies until SKY-63 gives the others behaviour.
+    /// ID. The new ship is simulated like every other ship (SKY-63): it drifts, its
+    /// systems tick and shots hit it (SKY-60); a hostile pilot comes from
+    /// `spawnHostile(at:patrolCentre:)`, not from inserting a plain ship.
     ///
     /// - Returns: the new ship's ID, or the rejection.
     @discardableResult
@@ -270,6 +271,10 @@ public struct SimulationState: Sendable, Equatable {
         // The target was the old ship's selection (SKY-61); it does not carry over, and the
         // gun stops with it.
         clearCombatTarget()
+        // A hostile pilot does not fly the player's ship (SKY-63): selecting its ship
+        // stands the pilot down and silences its gun.
+        ships[slot].hostile = nil
+        ships[slot].gun.isFiring = false
         playerShipID = id
         playerShipSlot = slot
         return true

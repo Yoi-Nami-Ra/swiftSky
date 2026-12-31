@@ -128,6 +128,11 @@ public struct Ship: Sendable, Equatable {
     /// The forward-firing gun (SKY-60). Motion and autopilot never read it.
     public internal(set) var gun: Gun
 
+    /// The hostile pilot flying this ship (SKY-63), or `nil` for the player's ship and
+    /// every plain ship. Set only by `SimulationState.spawnHostile(at:patrolCentre:)`;
+    /// motion and autopilot never read it, and it is not saved.
+    public internal(set) var hostile: HostilePilot?
+
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
     public init(
         limits: ShipLimits = .default,
@@ -162,6 +167,7 @@ public struct Ship: Sendable, Equatable {
         self.energy = .launch
         self.fuel = .launch
         self.gun = Gun()
+        self.hostile = nil
     }
 
     /// One tick of what the ship restores by itself, flying or docked: shields, then energy. A destroyed
