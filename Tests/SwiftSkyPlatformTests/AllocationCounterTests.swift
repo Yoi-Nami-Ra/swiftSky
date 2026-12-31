@@ -199,6 +199,52 @@ struct AllocationCounterTests {
         #expect(currentMallocLogger() == before)
     }
 
+    // MARK: - Projectiles (SKY-60)
+
+    /// The allocations of 120 one-tick advances, the hits in them and the fewest shots in flight.
+    private func countAdvancing(
+        _ prepare: @escaping @Sendable (inout SimulationState) -> Void
+    ) -> (allocations: UInt64, hits: UInt64, fewest: Int) {
+        withCounter {
+            onDedicatedThread {
+                var state = SimulationState()
+                prepare(&state)
+                var pose = ShipPose(state.playerShip)
+                Simulation.advance(&state, ticks: 1, previousPose: &pose)
+                var fewest = state.projectiles.count
+                sky_alloc_frame_begin()
+                repeatWithoutAllocating(120) {
+                    Simulation.advance(&state, ticks: 1, previousPose: &pose)
+                    fewest = min(fewest, state.projectiles.count)
+                }
+                return (sky_alloc_frame_end().app, state.projectiles.hitCount, fewest)
+            }
+        }
+    }
+
+    // An unoptimised build allocates a few times on every tick, shots or not, so the idle game is the
+    // measure: a single allocation per tick for all the shots together would fail this. The instrumented
+    // Release build shows the plain zero.
+    @Test("Firing, flying, hitting and expiring with 200 shots in flight adds no allocation per tick")
+    func projectilesAllocateNothing() {
+        let idle = countAdvancing { _ in }
+        let fight = countAdvancing { state in
+            state.insertShip(Ship(
+                position: Vector2(x: 300, y: 0), velocity: .zero, heading: 0, angularVelocity: 0
+            ))
+            state.setFiring(true)
+            for index in 0..<210 {
+                state.projectiles.add(Projectile(
+                    shooter: state.playerShipID, position: Vector2(x: 0, y: 1_000 + Double(index)),
+                    velocity: Vector2(x: 600, y: 0), damage: 10, damageType: .kinetic,
+                    ticksRemaining: index < 5 ? 50 : 1_000
+                ))
+            }
+        }
+        #expect(fight.allocations < idle.allocations + 120)
+        #expect(fight.hits > 0 && fight.fewest >= 200)
+    }
+
     // MARK: - The snapshot's market fields (028 market-screen.md C4, 025 FR-002)
 
     @Test("Building and comparing a market snapshot allocates nothing")

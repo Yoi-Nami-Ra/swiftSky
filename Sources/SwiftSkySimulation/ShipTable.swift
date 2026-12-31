@@ -45,7 +45,7 @@ public enum ShipRemovalRejection: Sendable, Equatable {
 ///
 /// Fixed capacity, allocated once when the state is made. Lookup is a linear scan of at most `capacity` slots — off the tick path,
 /// which reaches the player's ship through the slot the state caches (research R3).
-/// Ships other than the player's are stored and looked up, not simulated (SKY-63).
+/// Ships other than the player's are stored, looked up and hit by shots (SKY-60), not simulated (SKY-63).
 public struct ShipTable: Sendable, Equatable {
     /// The most ships active at once: the player and a few others in one
     /// system. Not a limit on the world or the player's fleet — distant
@@ -98,6 +98,9 @@ public struct ShipTable: Sendable, Equatable {
         get { entries[slot].ship }
         _modify { yield &entries[slot].ship }
     }
+
+    /// The ID of the ship in `slot`, or `nil` when it is empty.
+    func id(inSlot slot: Int) -> ShipID? { entries[slot].id }
 
     /// Makes the buffer this table's own.
     mutating func unshare() {
