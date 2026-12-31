@@ -71,3 +71,32 @@ struct TargetOverlayTests {
         #expect(TargetOverlay(state: state(targetAt: Vector2(x: 0, y: 100)), camera: nil, surface: surface) == nil)
     }
 }
+
+extension TargetOverlayTests {
+    @Test("Zoom scales the ring and bars with the world, the centre stays put")
+    func zoomScalesSizes() throws {
+        let target = state(targetAt: Vector2(x: 0, y: 100))
+        let standard = try #require(
+            TargetOverlay(
+                state: target,
+                camera: Camera(surface: surface, centre: .zero),
+                surface: surface
+            )
+        )
+        let zoomedIn = try #require(
+            TargetOverlay(
+                state: target,
+                camera: Camera(surface: surface, centre: .zero, zoom: 2),
+                surface: surface
+            )
+        )
+        // The centre follows the camera mapping; every size doubles with the zoom.
+        #expect(zoomedIn.scale == standard.scale * 2)
+        let standardBar = standard.bar(0)
+        let zoomedBar = zoomedIn.bar(0)
+        #expect(zoomedBar.trackEnd.x - zoomedBar.start.x
+            == (standardBar.trackEnd.x - standardBar.start.x) * 2)
+        #expect(zoomedBar.start.y - zoomedIn.centrePixels.y
+            == (standardBar.start.y - standard.centrePixels.y) * 2)
+    }
+}

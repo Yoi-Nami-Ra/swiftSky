@@ -21,9 +21,12 @@ struct CombatTargetTapTests {
         return (state, id)
     }
 
-    private func tap(_ x: Double, _ y: Double, _ state: inout SimulationState, system: StarSystem? = nil) -> MoveOrderOutcome {
+    private func tap(
+        _ x: Double, _ y: Double, _ state: inout SimulationState,
+        system: StarSystem? = nil, zoom: Double = 1
+    ) -> MoveOrderOutcome {
         MoveOrderRequest(viewPoint: Vector2(x: x, y: y)).apply(
-            to: &state, camera: Camera(surface: surface, centre: .zero), system: system
+            to: &state, camera: Camera(surface: surface, centre: .zero, zoom: zoom), system: system
         )
     }
 
@@ -65,5 +68,25 @@ struct CombatTargetTapTests {
         #expect(tap(500, 300, &state) == .combatTarget(.firingStarted(id)))
         #expect(state.playerShip.gun.isFiring)
         #expect(state.autopilot.order == nil)
+    }
+
+    @Test("Zoomed out, the finger tolerance covers more world units")
+    func zoomedOutTolerance() {
+        // At zoom 0.5 the ship at world (100, 0) sits at view (450, 300) and its hit circle
+        // is 10 pt across the radius; a tap 18 pt right of its centre is outside the circle
+        // but inside the 10 pt tolerance, so it still selects instead of ordering a move.
+        var (state, id) = state()
+        #expect(tap(468, 300, &state, zoom: 0.5) == .combatTarget(.selected(id)))
+        #expect(state.autopilot.order == nil)
+    }
+
+    @Test("Zoomed in, the same screen distance past the ship is a move order")
+    func zoomedInTolerance() {
+        // At zoom 2 the ship sits at view (600, 300) with a 40 pt hit radius; a tap 55 pt
+        // right of its centre is past the circle plus the 10 pt tolerance.
+        var (state, _) = state()
+        let outcome = tap(655, 300, &state, zoom: 2)
+        #expect(outcome == .ordered(destination: Vector2(x: 127.5, y: 0), dockTarget: nil))
+        #expect(state.combatTargetID == nil)
     }
 }

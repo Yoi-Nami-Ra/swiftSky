@@ -56,7 +56,11 @@ public struct MoveOrderRequest: Sendable, Equatable {
         // order and clearing all win over a move or dock order to the same point, and the
         // current order flies on untouched. No ship hit, and the order below is given exactly
         // as before, target and firing surviving the manoeuvre.
-        if let combat = state.tapCombatTarget(at: destination) {
+        // The hit circle zooms with the drawn ship; the finger tolerance around it is a screen
+        // distance, so it converts through the zoom (SKY-45): zoomed out, the same 10 points
+        // cover more world units and the smaller ship stays as easy to tap.
+        let tapRadius = Ship.hitRadius + SimulationState.combatTapTolerance / camera.zoom
+        if let combat = state.tapCombatTarget(at: destination, radius: tapRadius) {
             return .combatTarget(combat)
         }
         guard let order = state.setOrder(to: destination, system: system) else { return .invalidDestination }

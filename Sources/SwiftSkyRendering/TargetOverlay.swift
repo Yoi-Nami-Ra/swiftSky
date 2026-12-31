@@ -3,10 +3,11 @@ import SwiftSkySimulation
 /// The combat target overlay's look, in one place (SKY-61), beside `OrderOverlayStyle`: a red
 /// ring around the target — shape and colour both apart from the order overlay's cyan-green —
 /// and three bars under it, shields over armour over hull, each a dim track with the remaining
-/// fraction filled brighter. Sizes are in points and become pixels by the backing scale, like
-/// the order overlay's.
+/// fraction filled brighter. Sizes are in world units — points at the standard zoom — and become
+/// pixels by the backing scale times the camera's zoom, like the order overlay's (SKY-45), so
+/// the ring stays clear of the drawn ship at every zoom.
 enum TargetOverlayStyle {
-    /// The ring, clear of the 40 pt sprite: radius to the middle of the stroke.
+    /// The ring, clear of the 40-unit sprite: radius to the middle of the stroke.
     static let ringRadius = 28.0
     static let ringStroke = 2.0
 
@@ -39,7 +40,7 @@ struct TargetOverlay: Sendable, Equatable {
     /// The target's centre, in surface pixels.
     let centrePixels: Vector2
 
-    /// Points → pixels for every size.
+    /// World units → pixels for every size (the backing scale times the camera's zoom).
     let scale: Double
 
     /// Remaining fractions, each 0...1: shields, armour, hull.
@@ -61,7 +62,8 @@ struct TargetOverlay: Sendable, Equatable {
         guard view.x.isFinite, view.y.isFinite else { return nil }
 
         centrePixels = view * scale
-        self.scale = scale
+        // Every size in the overlay is in world units, so it zooms with the world (SKY-45).
+        self.scale = scale * camera.zoom
         shieldFraction = Self.fraction(target.health.shields, of: target.health.maxShields)
         armourFraction = Self.fraction(target.armour.current, of: target.armour.full)
         hullFraction = Self.fraction(target.health.hull, of: target.health.maxHull)

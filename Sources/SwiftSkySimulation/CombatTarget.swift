@@ -26,10 +26,15 @@ public enum CombatTapOutcome: Sendable, Equatable {
 }
 
 extension SimulationState {
-    /// How close to a ship's centre a tap must land to hit it, in world units: the ship's own
-    /// hit circle (`Ship.hitRadius`, 20) plus a finger's worth of tolerance, so a tap on the
-    /// drawn ship's edge still selects it. Inclusive, like the dock zone (026).
-    public static let combatTapRadius: Double = 30
+    /// A finger's worth of tolerance around a ship's hit circle, in view points: the platform
+    /// layer turns it into world units through the drawn frame's zoom (SKY-45), so the tolerance
+    /// on screen stays the same at every zoom while the hit circle itself zooms with the ship.
+    public static let combatTapTolerance: Double = 10
+
+    /// How close to a ship's centre a tap must land to hit it at the standard zoom, in world
+    /// units: the ship's own hit circle (`Ship.hitRadius`, 20) plus `combatTapTolerance`, so a
+    /// tap on the drawn ship's edge still selects it. Inclusive, like the dock zone (026).
+    public static let combatTapRadius: Double = Ship.hitRadius + combatTapTolerance
 
     /// The selected target ship, or `nil` with no selection, or when the selected ship is gone
     /// or destroyed — the renderer draws the ring and bars from this, so a dead target shows
@@ -45,7 +50,8 @@ extension SimulationState {
     /// changing nothing, when no ship is under the point — the caller then gives its move or
     /// dock order, and the selection (and firing) survive the manoeuvre.
     ///
-    /// The nearest ship within `combatTapRadius` wins; ties go to the earlier slot, as the dock
+    /// The nearest ship within `radius` world units wins (`combatTapRadius` unless the caller
+    /// scaled the tolerance by the camera's zoom); ties go to the earlier slot, as the dock
     /// hit-test's ties go to the earlier body (026). Destroyed ships are not selectable. A
     /// non-finite point hits nothing. Selecting a new target stops the gun: firing is ordered
     /// per target, by tapping it again. That second tap is refused as a fire order while docked
@@ -54,10 +60,12 @@ extension SimulationState {
     ///
     /// Allocation-free: a bounded scan of the ship table's slots, like `slot(of:)`.
     @discardableResult
-    public mutating func tapCombatTarget(at point: Vector2) -> CombatTapOutcome? {
-        guard point.x.isFinite, point.y.isFinite else { return nil }
+    public mutating func tapCombatTarget(
+        at point: Vector2, radius: Double = SimulationState.combatTapRadius
+    ) -> CombatTapOutcome? {
+        guard point.x.isFinite, point.y.isFinite, radius.isFinite, radius > 0 else { return nil }
         var bestSlot: Int?
-        var bestDistanceSquared = Self.combatTapRadius * Self.combatTapRadius
+        var bestDistanceSquared = radius * radius
         var slot = 0
         while slot < ShipTable.capacity {
             if ships.id(inSlot: slot) != nil, !ships[slot].health.isDestroyed {
