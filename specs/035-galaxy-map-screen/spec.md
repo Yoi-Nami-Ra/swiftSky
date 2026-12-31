@@ -88,7 +88,7 @@ it is legal, and the fuel for the whole route against the tank.
   state in words and as a symbol of its own shape; systems the chart does not know are not named. The current and
   the selected system are marked in words and shape too.
 - **FR-004**: Known lanes MUST be drawn, licensed and unlicensed told apart by line style; unknown and story-hidden
-  lanes MUST not be shown.
+  lanes, and lanes to a system in one of those states, MUST not be shown.
 - **FR-005**: Selecting a system MUST plot the route over known lanes only (`GalaxyMap.chartedRoute`) and publish it on
   the next frame, not at the 1 Hz data cadence. Without a route the reason MUST be named: not on the
   chart, no known lanes, or already there.

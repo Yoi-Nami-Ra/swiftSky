@@ -6,7 +6,7 @@ import SwiftUI
 /// Like the other screens it owns no state and closes nothing itself: every action posts one intent, and only
 /// a published snapshot removes it. Nothing is animated.
 ///
-/// The drawing is for the eye only and hidden from assistive technology; the list below it has the same
+/// The drawing is for the eye only and hidden from assistive technology; the list below has the same
 /// systems in full words and at the full text size (research R10). Every state is told by a symbol's shape
 /// and by words, never by colour.
 struct GalaxyMapScreen: View {
@@ -45,7 +45,6 @@ struct GalaxyMapScreen: View {
                             plot: model.mapPlot,
                             poster: poster
                         )
-                        systemList(galaxy)
                         selection(galaxy)
                     }
 
@@ -66,6 +65,10 @@ struct GalaxyMapScreen: View {
                         poster(.mapCloseRequested)
                     }
                     .keyboardShortcut(.escape, modifiers: [])
+
+                    if let galaxy = model.galaxy {
+                        systemList(galaxy)
+                    }
                 }
                 .padding(24)
                 .frame(maxWidth: 640, alignment: .leading)
@@ -119,7 +122,8 @@ struct GalaxyMapScreen: View {
         }
     }
 
-    /// The selection's result, straight after the list: the route leg by leg, or why there is none.
+    /// The selection's result, under the drawing so that it shows without scrolling: the route leg by leg, or
+    /// why there is none.
     @ViewBuilder
     private func selection(_ galaxy: GalaxyMap) -> some View {
         if let plot = model.mapPlot {
@@ -242,8 +246,8 @@ private struct SystemMark: View {
     }
 }
 
-/// The systems at their map positions, the known lanes and the selected route. Licensed lanes are solid and
-/// unlicensed ones dashed; the route is drawn thicker over them.
+/// The systems at their map positions, the known lanes between known systems and the selected route. Licensed
+/// lanes and legal legs are solid, the others dashed; the route is drawn thicker over the lanes.
 private struct GalaxyDrawing: View {
     let galaxy: GalaxyMap
     let chart: GalaxyChart
@@ -254,6 +258,7 @@ private struct GalaxyDrawing: View {
     var body: some View {
         Color.clear
             .aspectRatio(1.6, contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: 280)
             .overlay {
                 GeometryReader { proxy in
                     let points = GalaxyMapLayout.points(
@@ -275,29 +280,27 @@ private struct GalaxyDrawing: View {
 
     private func lanes(_ points: [CGPoint]) -> some View {
         Canvas { context, _ in
-            func stroke(from: Int, to: Int, state: ChartState, color: Color, width: CGFloat) {
+            func stroke(from: Int, to: Int, isLegal: Bool, color: Color, width: CGFloat) {
                 var path = Path()
                 path.move(to: points[from])
                 path.addLine(to: points[to])
                 context.stroke(
                     path,
                     with: .color(color),
-                    style: StrokeStyle(lineWidth: width, dash: state.isLegal ? [] : [8, 6])
+                    style: StrokeStyle(lineWidth: width, dash: isLegal ? [] : [8, 6])
                 )
             }
-            for from in galaxy.systems.indices {
+            for from in galaxy.systems.indices
+            where chart.state(ofSystem: galaxy.systems[from].system.id).isKnown {
                 for to in galaxy.neighbours(of: from) where to > from {
-                    let state = chart.state(
-                        ofLaneBetween: galaxy.systems[from].system.id, and: galaxy.systems[to].system.id
-                    )
-                    if state.isKnown {
-                        stroke(from: from, to: to, state: state, color: .gray, width: 1.5)
+                    if let leg = galaxy.chartedLeg(from: from, to: to, chart: chart) {
+                        stroke(from: from, to: to, isLegal: leg.state.isLegal, color: .gray, width: 1.5)
                     }
                 }
             }
             if case .route(let route) = plot?.result {
                 for jump in route.remaining {
-                    stroke(from: jump.leg.from, to: jump.leg.to, state: jump.leg.state, color: .white, width: 5)
+                    stroke(from: jump.leg.from, to: jump.leg.to, isLegal: jump.leg.isLegal, color: .white, width: 5)
                 }
             }
         }
