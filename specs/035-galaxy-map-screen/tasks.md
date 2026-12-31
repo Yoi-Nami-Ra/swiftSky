@@ -21,10 +21,10 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 2: Save and load (US2)
 
-- [ ] T006 `SavedGame.swift`: optional `route: [String]?` and `routeUnderway`, restored after the chart and before the
+- [x] T006 `SavedGame.swift`: optional `route: [String]?` and `routeUnderway`, restored after the chart and before the
       order or jump; unknown id rejects; a leg `chartedLeg` refuses loads without a route; `stopReason`, `mapOpen`,
       `mapPlot`, `reduceMotion` not saved (FR-013)
-- [ ] T007 Tests in `SavedGameTests.swift`: round trip idle, leaving, aligning, transitioning; older save; lane no
+- [x] T007 Tests in `SavedGameTests.swift`: round trip idle, leaving, aligning, transitioning; older save; lane no
       longer known; unknown id; loaded game has the map closed (SC-002, FR-001)
 
 ## Phase 3: Events, loop, publishing (Platform without views)
