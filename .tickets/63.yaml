@@ -72,7 +72,7 @@ description: |
     byte-identical copy verify.sh checks; a missing copy is a
     RendererError, never a fallback to the ship sprite.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58
