@@ -327,7 +327,8 @@ public struct SimulationState: Sendable, Equatable {
     ///   is transitioning (029).
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
-        guard !playerDestroyed, !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
+        guard !playerDestroyed else { return false }
+        guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
         fly(order)
         return true
     }
