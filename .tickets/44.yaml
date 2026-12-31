@@ -28,11 +28,21 @@ description: |
   - Pure placement maths, headless-testable like SKY-40; no allocation in
     the frame loop. Indicator capacity is 16 (a system holds at most 16
     drawn bodies); beyond capacity the nearest objects win.
+  - Fix two findings from SKY-40's manual test (PR #61, 2026-12-31):
+    - On iOS an indicator can sit under the pause button (star up and to
+      the right), dimmed and hard to see. Indicators must keep clear of
+      the button whenever it is drawn.
+    - The arrow hides when the body's size circle touches the screen, but
+      the star's drawn pixels end about 50-70 units inside that circle, so
+      for a short stretch neither shows. An indicator must stay until part
+      of the drawn body is really visible, for planets and stations too.
 
   Done when:
   - Headless tests cover: on-screen object shows no indicator, off-screen
     planet and station each show one, edge clamping with insets, stacking
-    for same-direction objects, capacity limit behaviour at 16 indicators.
+    for same-direction objects, capacity limit behaviour at 16 indicators,
+    no overlap with the pause button's rectangle, and no gap between the
+    indicator hiding and the drawn body showing.
   - Manual test on macOS and iOS in Haven (planets Thistle and Marrow,
     stations Cradle and Forge): fly away so Thistle and Cradle leave the
     screen, their arrows point correctly; fly back to Thistle and its
