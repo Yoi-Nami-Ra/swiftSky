@@ -212,7 +212,7 @@ final class SaveStoreTests {
         destroyed = Simulation.advance(destroyed, ticks: 1)
         #expect(destroyed.playerDestroyed)
         let restored = try #require(writer.restoreAfterDestruction(destroyed))
-        #expect(restored == state(credits: 777))
+        #expect(try restored == state(credits: 777))
         #expect(!restored.playerDestroyed)
         #expect(writer.waitUntilDone(by: .now() + 10))
         // A relaunch loads the restored state, and the checkpoint is intact.
