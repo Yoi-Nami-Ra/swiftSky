@@ -24,7 +24,18 @@ final class SaveWriter: Sendable {
         self.queue = queue
     }
 
+    /// The last docked checkpoint, read synchronously: the player's
+    /// destruction restores it (SKY-64), which happens once, on the loop
+    /// thread, outside the counted stretch.
+    func readCheckpoint() -> SimulationState? {
+        store.readCheckpoint(galaxy: galaxy, commodities: commodities)
+    }
+
     func write(_ state: SimulationState, to slot: SaveStore.Slot) {
+        // A destroyed ship is never saved over either slot (SKY-64): the
+        // checkpoint it returns to, and the resume save a relaunch would
+        // load, both keep the last living state.
+        guard !state.playerShip.health.isDestroyed else { return }
         queue.async(group: group) { [store, galaxy, commodities] in
             do {
                 let saved = try SavedGame(state, galaxy: galaxy, commodities: commodities)

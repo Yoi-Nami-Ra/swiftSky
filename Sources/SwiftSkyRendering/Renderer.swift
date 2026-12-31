@@ -343,7 +343,7 @@ public final class Renderer {
         if let camera {
             projectileSprites.encode(
                 ProjectilePlacement(
-                    projectiles: state.projectiles, tickCount: state.tickCount, tickFraction: tickFraction,
+                    projectiles: state.projectiles, loot: state.loot, tickCount: state.tickCount, tickFraction: tickFraction,
                     camera: camera, surface: surface, reduceMotion: reduceMotion
                 ),
                 surface: surface, encoder: encoder

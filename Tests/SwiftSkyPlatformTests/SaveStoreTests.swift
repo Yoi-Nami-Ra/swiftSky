@@ -159,6 +159,24 @@ final class SaveStoreTests {
         #expect(writer.waitUntilDone(by: .now() + 10))
     }
 
+    @Test("A destroyed ship is never saved over the checkpoint or the resume save")
+    func writerRefusesDestroyedShip() throws {
+        let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
+        writer.write(try state(credits: 777), to: .checkpoint)
+        writer.write(try state(credits: 777), to: .resume)
+        #expect(writer.waitUntilDone(by: .now() + 10))
+
+        var destroyed = try state(credits: 5)
+        destroyed.damage(10_000)
+        #expect(destroyed.playerShip.health.isDestroyed)
+        writer.write(destroyed, to: .checkpoint)
+        writer.write(destroyed, to: .resume)
+        #expect(writer.waitUntilDone(by: .now() + 10))
+
+        #expect(checkpoint()?.credits == 777)
+        #expect(try load() == .loaded(state(credits: 777)))
+    }
+
     @Test func writerGoesOnAfterAFailedWrite() throws {
         try store.write(encoded(credits: 5), to: .resume)
         let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)

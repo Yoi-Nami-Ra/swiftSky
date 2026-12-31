@@ -501,6 +501,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private func saveCurrentState() {
         guard let writer else { return }
         _ = applyPendingEvents()
+        // Never save the destroyed ship (SKY-64): restore the checkpoint
+        // first, so the resume write below holds the restored state.
+        restoreDestroyedPlayerIfNeeded()
         #if SWIFTSKY_INSTRUMENTATION
         writePendingLogLines()
         #endif
@@ -520,6 +523,29 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         if let checkpoint = pending.checkpoint { writer?.write(checkpoint, to: .checkpoint) }
         if let resume = pending.resume { writer?.write(resume, to: .resume) }
         // The writer now shares the ships and shots: copy them here, not inside the next frame (SKY-127).
+        state.unshareStorage()
+    }
+
+    /// Player destruction (SKY-64): everything returns to the docked
+    /// checkpoint — progress since then, debt, story, hidden-coordinate and
+    /// AI-unlock state included as their tickets add them — and the restored
+    /// state is written to the resume slot, so a relaunch loads it too. With
+    /// no checkpoint to return to, a new game starts. A no-op while the
+    /// player lives. Loop thread only, outside the counted stretch.
+    @inline(never)
+    private func restoreDestroyedPlayerIfNeeded() {
+        guard state.playerDestroyed else { return }
+        if let checkpoint = writer?.readCheckpoint() {
+            state.restoreCheckpoint(checkpoint)
+        } else {
+            state = SimulationState(seed: .random(in: .min ... .max))
+        }
+        saveTriggers = SaveTriggers(docked: state.docked != nil)
+        previousPose = ShipPose(state.playerShip)
+        #if SWIFTSKY_INSTRUMENTATION
+        loggedHits = state.projectiles.hitCount
+        #endif
+        writer?.write(state, to: .resume)
         state.unshareStorage()
     }
 
@@ -915,6 +941,10 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         publishJumpStatus()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
+        // The player's destruction (SKY-64) restores the docked checkpoint
+        // here, outside the counted stretch: reading the checkpoint file
+        // allocates, and one frame may draw the wreck before it.
+        restoreDestroyedPlayerIfNeeded()
 
         // 6. Instrumentation. Debug/profiling only, log only, allocation-free (FR-021d–f).
         switch outcome {

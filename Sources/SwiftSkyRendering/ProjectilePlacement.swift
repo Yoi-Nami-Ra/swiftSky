@@ -30,6 +30,7 @@ struct ProjectilePlacement {
     /// The side of the square images, in world units. The bolt fills about half its image's length.
     static let shotSize: Double = 32
     static let flashSize: Double = 56
+    static let canisterSize: Double = 28
 
     /// How long a flash shows: 0.2 s, less than `Weapon.lightCannon`'s time between shots.
     static let flashTicks: Double = 12
@@ -41,7 +42,7 @@ struct ProjectilePlacement {
     private(set) var shots = InlineArray<256, ShotInstance>(repeating: ShotInstance(centre: .zero, up: .zero))
     private(set) var shotCount = 0
 
-    private(set) var flashes = InlineArray<32, HitFlashInstance>(
+    private(set) var flashes = InlineArray<96, HitFlashInstance>(
         repeating: HitFlashInstance(centre: .zero, up: .zero, opacity: 0, kind: 0)
     )
     private(set) var flashCount = 0
@@ -50,6 +51,7 @@ struct ProjectilePlacement {
     ///   latest, as for the ship's pose: 1 draws the latest tick.
     init(
         projectiles: ProjectilePool,
+        loot: LootField? = nil,
         tickCount: UInt64,
         tickFraction: Double,
         camera: Camera,
@@ -76,6 +78,25 @@ struct ProjectilePlacement {
                 centre: centre, up: pixels(position + direction(shot.velocity) * (Self.shotSize / 2)) - centre
             )
             shotCount += 1
+        }
+
+        // The loot canisters (SKY-64) as steady amber markers through the
+        // same instanced draw, so a drop is visible where it drifts; a
+        // dedicated canister sprite can replace the marker without touching
+        // the simulation. Credits and cargo read the same for now.
+        var canisterIndex = 0
+        while canisterIndex < (loot?.count ?? 0), flashCount < flashes.count {
+            let canister = loot![canisterIndex]
+            canisterIndex += 1
+            let position = canister.position - canister.velocity * lag
+            let centre = pixels(position)
+            flashes[flashCount] = HitFlashInstance(
+                centre: centre,
+                up: pixels(position + Vector2(x: 0, y: Self.canisterSize / 2)) - centre,
+                opacity: 1,
+                kind: HitFlashKind.penetration.rawValue
+            )
+            flashCount += 1
         }
 
         // Newest first, until one is over. The latest hit is at most a tick old when it first shows.
