@@ -315,11 +315,11 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
-        // The off-screen arrow over the world, under the text (034 FR-001): shown
-        // only while the current system's star — the landmark at the origin
-        // (024 FR-015) — has its disc entirely off screen, pointing back to it
-        // from the screen edge. No distance label.
-        encodeOffScreenArrow(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
+        // The radar layer over the world, under the text (034 FR-001, SKY-44): an edge indicator for
+        // each off-screen body. No distance label.
+        encodeRadar(
+            bodies: bodies, camera: camera, surface: surface, docked: state.docked != nil, encoder: encoder
+        )
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -402,33 +402,31 @@ public final class Renderer {
         bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
     }
 
-    /// Draws the off-screen arrow to the current system's star (034 FR-001),
-    /// or nothing while any part of the star's disc is on screen, when there
-    /// is no camera or no star in the frame's bodies, or, in instrumented
-    /// builds, under `--no-bodies` with the star it points to. The star is
-    /// the frame's one `.star` body (024: exactly one per system), so the
-    /// arrow follows jumps to other systems and uses that star's own size.
+    /// Draws the radar layer: one edge indicator for each body of the current
+    /// system with nothing of it on screen (034 FR-001, SKY-44), clear of the
+    /// pause button while it is drawn. Nothing without a camera or, in
+    /// instrumented builds, under `--no-bodies` with the bodies it points to.
     /// Allocation-free: the placement is a stack value.
-    private func encodeOffScreenArrow(
+    private func encodeRadar(
         bodies: DrawnBodies,
         camera: Camera?,
         surface: RenderSurface,
+        docked: Bool,
         encoder: any MTLRenderCommandEncoder
     ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsBodies else { return }
         #endif
+        let radar = RadarPlacement(
+            bodies: bodies, camera: camera, surface: surface,
+            pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil
+        )
         var index = 0
-        while index < bodies.count {
-            let body = bodies.storage[index]
+        while index < radar.count {
+            if let indicator = radar.indicators[index] {
+                offScreenArrow.encode(indicator, encoder: encoder)
+            }
             index += 1
-            guard body.kind == .star else { continue }
-            guard let placement = OffScreenArrowPlacement(
-                targetPosition: body.position, size: body.size,
-                camera: camera, surface: surface
-            ) else { return }
-            offScreenArrow.encode(placement, encoder: encoder)
-            return
         }
     }
 
