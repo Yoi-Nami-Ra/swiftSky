@@ -26,7 +26,9 @@ description: |
   - The chart fragment enters the chart model as an unlicensed chart,
     with its legality consequences, not as a free licensed route.
   - Undiscovered coordinates leak nothing: no map marker, menu entry or
-    save-visible hint beyond the encrypted store.
+    hint in game. "Encrypted" is story wording, not real encryption:
+    saves and bundled data stay plain JSON, the game simply never shows
+    undiscovered coordinates.
   - Headless tests: proximity boundary, one-time discovery, save/load of
     progress, reward grant exactly once.
   Dependencies/blockers: SKY-117 charted/licensed lanes, SKY-122 starting

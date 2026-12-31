@@ -5,7 +5,7 @@ description: |
   Part of SKY-58. A ship at zero hull explodes (effect from SKY-87) and drops
   loot: credits or cargo canisters that drift and can be picked up by flying
   over them, into the cargo hold (SKY-52). The player's own destruction ends
-  the run and returns to the last save (SKY-57).
+  the run and returns to the docked checkpoint (032 US2).
 
   Done when: tests cover the drop and the pickup into a full hold; destroying
   a hostile and collecting its loot works on iOS and macOS.
@@ -28,13 +28,15 @@ description: |
   - Pickup respects cargo units and hold capacity (SKY-129/130, done): a
     canister that does not fit stays in space, nothing is partially taken
     unless spec decides otherwise; pickup is atomic.
-  - Canisters drift with Newtonian motion, have a bounded lifetime or
-    count, and are removed from the ship/object table cleanly.
-  - Player destruction reloads the last save; debt, story progress,
-    hidden-coordinate progress and AI unlock state are not reset beyond
-    what the save holds (see open decision).
+  - Canisters drift with Newtonian motion and live in their own
+    fixed-capacity storage (ShipTable holds ships only); capacity is
+    open for spec, with a stated bound and expiry rule.
+  - Player destruction returns to the docked checkpoint (032 US2);
+    debt, story progress, hidden-coordinate progress and AI unlock
+    state are not reset beyond what that checkpoint holds (see open
+    decision).
   - Headless tests: drop contents, pickup into full and near-full hold,
-    canister expiry, player-destruction reload.
+    canister expiry, player-destruction return to the docked checkpoint, destroyed ship never saved over it.
   Dependencies/blockers: SKY-59, SKY-87, SKY-121. SKY-52 and SKY-57 done.
   Open decisions: whether progress made since the last save survives
   player destruction or returns to saved values; loot tables and credit

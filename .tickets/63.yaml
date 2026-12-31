@@ -36,8 +36,16 @@ description: |
     with SKY-96 able to override per station area later.
   - The hostile respects the ship table (SKY-99, done): spawned and
     removed through it, never reusing an id.
+  - This ticket also steps and draws other ships: today only the
+    player's ship is stepped, recharged and drawn, so motion, shield
+    and energy stepping plus drawing for non-player ships are in scope
+    here, with allocs=0 in the frame loop.
+  - Save: the hostile is not saved; quitting or backgrounding during a
+    fight and reloading leaves no hostile (decided here, spec may
+    revisit with a stated reason).
   - Headless tests: every transition, flee threshold edges, docked
-    target, determinism replay.
+    target, determinism replay, non-player stepping/drawing state,
+    hostile absent after load.
   Dependencies/blockers: SKY-60 weapons, SKY-87 sprite/effects, SKY-120,
   SKY-121. SKY-99 and SKY-119 are done.
   Open decisions: detection/aggro range and losing the target; whether

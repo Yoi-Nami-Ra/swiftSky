@@ -15,7 +15,9 @@ description: |
   Scope: inherited debt to the Quiet Hand paid in instalments on due
   dates, with escalating consequences and collector visits for missed
   payments, never instant game over. Working for the smugglers can pay
-  faster at a reputation cost (contract mechanics themselves are SKY-65).
+  faster; the reputation cost belongs to the faction model (SKY-83,
+  Phase3) and is left to it or a follow-up, not assumed here. Contract
+  mechanics themselves are SKY-65.
   Acceptance criteria:
   - Debt state (principal, instalment size, due dates, missed count) is
     simulation state, saved and loaded (SKY-57, done); due dates use the
@@ -26,7 +28,7 @@ description: |
     visitor, stronger measures), each step tested; no step ends the run
     by itself.
   - Early/extra payment and smuggler-work credit reduce the same balance;
-    reputation cost is applied through the faction model, not ad hoc.
+    any reputation cost is applied later through SKY-83, not ad hoc here.
   - The player can always see balance, next instalment and due date.
   - Headless tests: due-date boundaries, payment, insufficient funds,
     missed-payment ladder, save/load mid-schedule.
