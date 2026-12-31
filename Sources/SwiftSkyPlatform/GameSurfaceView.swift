@@ -134,6 +134,11 @@ public struct GameSurfaceView: View {
                 host.post(.debugShields(.regenerate))
                 return .handled
             }
+            .onKeyPress(keys.debugFire, phases: .down) { _ in
+                guard ready.debugGun.isOn else { return .ignored }
+                host.post(.debugGunToggled)
+                return .handled
+            }
             #endif
 
             // The docked screen over the surface (027 FR-001, FR-002, contracts C1, C2, C9,
@@ -249,6 +254,9 @@ public struct GameSurfaceView: View {
         /// (SKY-120).
         var debugShieldClass: ShieldClass?
 
+        /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
+        var debugGun = DebugGunOption(arguments: [])
+
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
 
@@ -306,15 +314,20 @@ public struct GameSurfaceView: View {
             // debug arguments (FR-012). The market data rides in both, beside the launch system
             // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
+            var debugState = initialState
+            if setup.debugShieldClass != nil || setup.debugGun.isOn {
+                debugState = SimulationState(tickCount: 0, ship: Ship(
+                    shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
+                ))
+            }
+            if setup.debugGun.isOn { DebugGunOption.addTarget(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
-                initialState: setup.debugShieldClass.map {
-                    SimulationState(tickCount: 0, ship: Ship(shieldClass: $0))
-                } ?? initialState,
+                initialState: debugState,
                 writer: writer,
                 commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
@@ -363,16 +376,21 @@ public struct GameSurfaceView: View {
             loop?.post(event)
         }
 
+        /// A new game with a random seed (SKY-121).
+        private static func newGame() -> SimulationState {
+            SimulationState(seed: .random(in: .min ... .max))
+        }
+
         /// The state to start from, and the writer unless nothing may be saved (032 FR-014, FR-015).
         private static func restore(_ setup: Setup) -> (SimulationState, SaveWriter?) {
             guard let store = setup.saveStore, let galaxy = setup.galaxy, let commodities = setup.commodities
-            else { return (SimulationState(), nil) }
+            else { return (newGame(), nil) }
             let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
             switch store.load(galaxy: galaxy, commodities: commodities) {
             case .loaded(let state):
                 return (state, writer)
             case .newGame(let savingEnabled):
-                return (SimulationState(), savingEnabled ? writer : nil)
+                return (newGame(), savingEnabled ? writer : nil)
             }
         }
 
@@ -528,6 +546,7 @@ public struct GameSurfaceView: View {
             setup.debugStartDocked = dockedOption.docked || dockedOption.quiet
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
+            setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -655,6 +674,7 @@ struct DebugSaveOption: Equatable {
             || docked.quiet
             || DebugShipOptions(arguments: arguments).spins
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
+            || DebugGunOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }
 }

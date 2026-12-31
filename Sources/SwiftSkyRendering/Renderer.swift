@@ -59,6 +59,9 @@ public final class Renderer {
     /// The off-screen arrow's pipeline, built once (034 FR-004, SKY-40).
     private let offScreenArrow: OffScreenArrow
 
+    /// The shots and hit flashes (SKY-62).
+    private let projectileSprites: ProjectileSprites
+
     /// Whether Reduce Motion is on (031 FR-006): flames hold steady instead of
     /// flickering. Set by the platform layer through a surface event, from the
     /// setting read on the main thread; the renderer never reads it itself.
@@ -192,6 +195,9 @@ public final class Renderer {
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
         self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
         self.offScreenArrow = try OffScreenArrow(device: device, library: library, pixelFormat: pixelFormat)
+        self.projectileSprites = try ProjectileSprites(
+            device: device, library: library, pixelFormat: pixelFormat, commandQueue: queue
+        )
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -238,6 +244,8 @@ public final class Renderer {
     /// - Parameter poseTick: the latest tick at or behind `shipPose`: the tick before the latest when the
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
+    /// - Parameter tickFraction: how far `shipPose` is from the tick before the latest to the latest, 1
+    ///   under `--no-interpolation`: the shots are drawn at that moment too (SKY-62).
     /// - Parameter camera: the frame's camera, built once per frame by the loop from the blended ship
     ///   position (023 FR-006, FR-007, contract C15). Handed down to everything drawn in the world;
     ///   `nil` draws no world content — the background quad and text still present, and the frame
@@ -252,6 +260,7 @@ public final class Renderer {
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        tickFraction: Double,
         camera: Camera?,
         bodies: DrawnBodies,
         surface: RenderSurface,
@@ -314,6 +323,17 @@ public final class Renderer {
             at: shipPose, state: state, camera: camera, surface: surface,
             timestamp: timestamp, encoder: encoder
         )
+
+        // The shots and hit flashes over the ships, so a hit shows on its ship (SKY-62).
+        if let camera {
+            projectileSprites.encode(
+                ProjectilePlacement(
+                    projectiles: state.projectiles, tickCount: state.tickCount, tickFraction: tickFraction,
+                    camera: camera, surface: surface, reduceMotion: reduceMotion
+                ),
+                surface: surface, encoder: encoder
+            )
+        }
 
         // The radar layer over the world, under the text (034 FR-001, SKY-44): an edge indicator for
         // each off-screen body. No distance label.

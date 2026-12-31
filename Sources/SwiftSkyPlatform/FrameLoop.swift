@@ -192,6 +192,17 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         return lines
     }()
 
+    /// The `--debug-gun` keys applied in step 1 (SKY-60), written in step 6 like the order lines.
+    private var pendingGunLines: [DebugGunLogLine] = {
+        var lines: [DebugGunLogLine] = []
+        lines.reserveCapacity(8)
+        return lines
+    }()
+
+    /// How many projectile hits have been logged (SKY-60). The state keeps the latest hits, so step 6 reads
+    /// the new ones from it.
+    private var loggedHits: UInt64 = 0
+
     /// The commodity ids in list order (028 trade.md C16, research R8): the trade log line's
     /// commodity field, resolved by index at write time the way the docked line resolves its
     /// body's name through the loaded system — the launch path loads them with the commodity
@@ -490,18 +501,20 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         handOffSaves()
         writer.write(state, to: .resume)
         // As in `handOffSaves()`: the loop keeps running after a save on request (SKY-127).
-        state.unshareShips()
+        state.unshareStorage()
     }
 
     /// Hands the noted states to the writer. Allocates when there are any, so it is only called
     /// outside the counted stretch (032 FR-013).
     @inline(never)
     private func handOffSaves() {
-        guard let writer, let pending = saveTriggers.takePending() else { return }
-        if let checkpoint = pending.checkpoint { writer.write(checkpoint, to: .checkpoint) }
-        if let resume = pending.resume { writer.write(resume, to: .resume) }
-        // The writer now shares the ships: copy them here, not inside the next frame (SKY-127).
-        state.unshareShips()
+        // Taken with no writer too: a noted copy left waiting would share the storage with the running
+        // state, and the next frames would copy it inside the counted stretch (SKY-60).
+        guard let pending = saveTriggers.takePending() else { return }
+        if let checkpoint = pending.checkpoint { writer?.write(checkpoint, to: .checkpoint) }
+        if let resume = pending.resume { writer?.write(resume, to: .resume) }
+        // The writer now shares the ships and shots: copy them here, not inside the next frame (SKY-127).
+        state.unshareStorage()
     }
 
     /// Applies one event while docked, noting an undock with the state before it (032 FR-011).
@@ -662,6 +675,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         #if SWIFTSKY_INSTRUMENTATION
         case .debugShields(let action):
             pendingShieldLines.append(action.apply(to: &state))
+        case .debugGunToggled:
+            pendingGunLines.append(DebugGunLogLine(togglingGunOf: &state))
         #endif
         case .willTerminate:
             // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
@@ -715,6 +730,16 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 instrumentation.recordDebugShields(line)
             }
             pendingShieldLines.removeAll(keepingCapacity: true)
+        }
+        if !pendingGunLines.isEmpty {
+            for line in pendingGunLines {
+                instrumentation.recordDebugGun(line)
+            }
+            pendingGunLines.removeAll(keepingCapacity: true)
+        }
+        while loggedHits < state.projectiles.hitCount {
+            if let hit = state.projectiles.hit(loggedHits) { instrumentation.recordHit(hit) }
+            loggedHits += 1
         }
         if let arrival = pendingArrival {
             pendingArrival = nil
@@ -921,8 +946,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         let interpolates = true
         #endif
         let tickPose = ShipPose(state.playerShip)
+        let tickFraction = interpolates ? accumulator.tickFraction : 1
         let shipPose = interpolates
-            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: accumulator.tickFraction)
+            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: tickFraction)
             : tickPose
         // The latest tick at or behind the drawn pose, from the same switch, so the order overlay's
         // reached points always agree with the sprite (014 contract C4, FR-012).
@@ -976,6 +1002,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
+            tickFraction: tickFraction,
             camera: camera,
             bodies: bodies,
             surface: surface,

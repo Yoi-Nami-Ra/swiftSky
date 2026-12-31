@@ -1,4 +1,4 @@
-// DebugShields.swift — trying the shield classes by hand (SKY-120), while nothing deals damage (SKY-60) and
+// DebugShields.swift — trying the shield classes by hand (SKY-120), while no hostile deals damage (SKY-63) and
 // no player control regenerates shields. Debug and instrumented Release builds only: plain Release has
 // neither the argument, the keys nor the log lines.
 
@@ -40,6 +40,9 @@ public enum DebugShieldAction: Sendable, Equatable {
             tickCount: state.tickCount,
             hull: ship.health.hull,
             shields: ship.health.shields,
+            armour: ship.armour.current,
+            internalDamage: ship.internalDamage.total,
+            cargo: ship.hold.used,
             charge: ship.energy.charge
         )
     }
@@ -53,6 +56,9 @@ struct DebugShieldLogLine: Equatable {
     let tickCount: UInt64
     let hull: Double
     let shields: Double
+    let armour: Double
+    let internalDamage: Double
+    let cargo: Int
     let charge: Double
 }
 #endif

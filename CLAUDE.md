@@ -202,12 +202,12 @@ artifacts, keep them consistent with these templates.
   window, 4 Hz refresh) sits beside `Instrumentation.swift` in the platform layer.
 - `Sources/SwiftSkySimulation/ShipTable.swift` (030, SKY-99) — `ShipID` (persistent, never
   reused; the launch ship is 1, `UInt64.max` reserved), `ShipTable` (32 slots in one array buffer, which copies of the state share until one is mutated:
-  the frame loop advances in place with `Simulation.advance(&state, …)` and calls `unshareShips()` after a
+  the frame loop advances in place with `Simulation.advance(&state, …)` and calls `unshareStorage()` after a
   save, so no frame allocates, SKY-127; lookup by
   scan, the player slot mutated in place through an internal `_modify` subscript), and on
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
-  the player's ship is flown, damaged, traded with or drawn; other active ships are stored.
+  the player's ship is flown, traded with or drawn; other active ships are stored, and shots hit them (SKY-60).
 - Save and load (032, SKY-57): `Sources/SwiftSkySimulation/SavedGame.swift` (the version-1 JSON shape and its
   rejections; a new state field that must survive a restart goes here) and, in `Sources/SwiftSkyPlatform/`,
   `SaveStore.swift` (`resume.json` and `checkpoint.json` in Application Support/bundle id; a rejected file is
@@ -219,10 +219,19 @@ artifacts, keep them consistent with these templates.
   `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
-  shields absorb first, the overflow goes into the hull, and shields come back by the rule of their class
-  (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)`,
-  which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
-  `hull` and `shields` lines after the order. Nothing deals damage yet, except the `--debug-shields` key.
+  shields absorb first, the overflow goes to the armour (`ShipArmour.swift`) and the hull, and shields come back by the rule of their class
+  (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)` or, for a hit on
+  any ship, `damage(_:slot:)`; both do nothing to a docked player. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
+  `hull` and `shields` lines after the order. Projectile hits deal damage (SKY-60).
+- `Sources/SwiftSkySimulation/ShipArmour.swift` and `SimulationRandom.swift` (SKY-121) — what happens behind the
+  shields, in one place: `Ship.takeHit(_:random:)`. A hit penetrates with the chance (full − current) / full of
+  `Ship.armour` (100 points); if not, the armour wears by it and only what is more than its points reaches the
+  hull. A penetration goes into the hull whole, has a 70% chance to damage one `ShipComponent` (a fixed table of
+  sizes and resistance until SKY-74; `Ship.internalDamage`, recorded only, with no effect yet) and, by how full the
+  hold is, destroys one item of cargo. `DamageOutcome` tells where a hit went and is in `ProjectileHit.outcome`.
+  Nothing repairs armour or components, and the overlay does not show them. Chance comes only from
+  `SimulationState.random`, a seed and a draw count: saved, random for a new game (`SimulationState(seed:)`), 0 in
+  tests and debug launches. Draw no number in a prediction or a renderer: it would change what follows.
 - `Sources/SwiftSkySimulation/ShieldClass.swift` (SKY-120) — the shield generator's class, fixed for the
   generator's life, and its placeholder values: `continuous` (SKY-59's 10 points per second 3 s after the last
   damage; the starting ship), `reset` (full again 5 s after full depletion, never from partly drained; a hit
@@ -236,8 +245,26 @@ artifacts, keep them consistent with these templates.
   `ships[playerShipSlot].energy` once per tick it runs, before `Ship.tickSystems()` at the end of the tick, which
   recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
   served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
-  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. Only on-demand shields
-  (SKY-120) draw energy, between ticks when asked.
+  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. On-demand shields
+  (SKY-120) draw between ticks when asked, and the gun (SKY-60) draws once per shot, inside the tick.
+- `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
+  cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
+  `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
+  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61).
+  `finishTick()` ends every tick of both `Simulation.advance` loops, after the
+  motion: shots move and hit (a swept test against `Ship.hitRadius`), then the player's gun fires, then `tickSystems()`; SKY-63
+  adds the other ships' guns, and their motion in `firstHit`. A shot hits any ship except its shooter, a docked
+  player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
+  transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
+  shots nor the gun's state are saved.
+- `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
+  flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
+  a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
+  whole (blue ring) from one the armour stopped (white half burst off a plate, facing the shooter) and a penetration
+  (whole amber burst); each is drawn in `swiftsky_projectile_fragment`. Shots sit at the ship pose's moment through `render`'s `tickFraction`. A full
+  pool's instances are exactly the 4 KB `setVertexBytes` takes, so a larger pool or instance needs a buffer. Reduce
+  Motion keeps flashes one size and dimmer. The images are byte-identical copies of
+  `design/sprites/{projectile,hit}.png`, which `verify.sh` checks.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -525,8 +552,9 @@ artifacts, keep them consistent with these templates.
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
-  `debug shields …` line (SKY-120). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
-  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin` and `--debug-shields` imply `--no-save`, which wins.
+  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 190 units ahead; its
+  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields` and `--debug-gun` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

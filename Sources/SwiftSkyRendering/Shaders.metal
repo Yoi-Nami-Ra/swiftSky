@@ -524,3 +524,105 @@ fragment float4 swiftsky_arrow_fragment(
 {
     return uniforms.colour;
 }
+
+// MARK: - Shots and hit flashes (SKY-62)
+//
+// One instanced draw: the shots, then the flashes over them. Each instance is a square image placed by
+// `ProjectilePlacement`, in surface pixels, +y down.
+
+namespace swiftsky {
+
+/// Mirrors `ShotInstance` on the Swift side — 16 bytes.
+struct ShotInstance {
+    float2 centre;
+    float2 up;  // centre to the middle of the top edge
+};
+
+/// Mirrors `HitFlashInstance` on the Swift side — 24 bytes.
+struct HitFlashInstance {
+    float2 centre;
+    float2 up;
+    float opacity;
+    float kind;  // a ProjectileKind
+};
+
+/// Mirrors `ProjectileUniforms` on the Swift side — 16 bytes.
+struct ProjectileUniforms {
+    float2 surfacePixels;
+    uint shotCount;
+};
+
+/// 0 is a shot, the rest `HitFlashKind`'s raw values.
+enum ProjectileKind : int { shot = 0, shieldHit = 1, armourHit = 2, penetration = 3 };
+
+struct ProjectileRasterizerData {
+    float4 position [[position]];
+    float2 uv;
+    float opacity [[flat]];
+    int kind [[flat]];
+};
+
+}  // namespace swiftsky
+
+/// Corners as `swiftsky_sprite_vertex`: bottom-left, bottom-right, top-left, top-right.
+vertex swiftsky::ProjectileRasterizerData swiftsky_projectile_vertex(
+    uint vertexID [[vertex_id]],
+    uint instanceID [[instance_id]],
+    constant swiftsky::ShotInstance *shots [[buffer(0)]],
+    constant swiftsky::HitFlashInstance *flashes [[buffer(1)]],
+    constant swiftsky::ProjectileUniforms &uniforms [[buffer(2)]])
+{
+    swiftsky::ProjectileRasterizerData out;
+    float2 centre, up;
+    if (instanceID < uniforms.shotCount) {
+        centre = shots[instanceID].centre;
+        up = shots[instanceID].up;
+        out.opacity = 1.0;
+        out.kind = swiftsky::shot;
+    } else {
+        const swiftsky::HitFlashInstance flash = flashes[instanceID - uniforms.shotCount];
+        centre = flash.centre;
+        up = flash.up;
+        out.opacity = flash.opacity;
+        out.kind = int(flash.kind);
+    }
+    const float2 right = float2(-up.y, up.x);
+    const float2 pixel = centre + ((vertexID & 1) ? right : -right) + ((vertexID & 2) ? up : -up);
+    out.position = float4(pixel.x / uniforms.surfacePixels.x * 2.0 - 1.0,
+                          1.0 - pixel.y / uniforms.surfacePixels.y * 2.0,
+                          0.0, 1.0);
+    out.uv = float2(vertexID & 1, 1 - (vertexID >> 1));
+    return out;
+}
+
+/// Premultiplied, for "over" blending.
+fragment float4 swiftsky_projectile_fragment(
+    swiftsky::ProjectileRasterizerData in [[stage_in]],
+    texture2d<float> shotImage [[texture(0)]],
+    texture2d<float> hitImage [[texture(1)]])
+{
+    constexpr sampler trilinear(filter::linear, mip_filter::linear, address::clamp_to_zero);
+    // Both sampled before branching: the mip level needs neighbouring pixels to sample too.
+    const float4 bolt = shotImage.sample(trilinear, in.uv);
+    const float4 burst = hitImage.sample(trilinear, in.uv);
+    switch (in.kind) {
+        case swiftsky::shot:
+            return bolt;
+        case swiftsky::shieldHit: {
+            const float radius = length(in.uv - 0.5) * 2.0;
+            const float ring = 1.0 - smoothstep(0.0, 0.16, abs(radius - 0.82));
+            const float coverage = saturate(ring + burst.a * 0.5);
+            return float4(float3(0.25, 0.65, 1.0) * coverage, coverage) * in.opacity;
+        }
+        case swiftsky::armourHit: {
+            // The image's top half faces the shooter; the plate lies across the middle.
+            const float2 offset = abs(in.uv - float2(0.5, 0.53));
+            const float plate = (1.0 - smoothstep(0.025, 0.05, offset.y)) * (1.0 - smoothstep(0.32, 0.4, offset.x));
+            const float coverage = max(plate, in.uv.y < 0.53 ? burst.a : 0.0);
+            return float4(float3(0.85, 0.9, 0.95) * coverage, coverage) * in.opacity;
+        }
+        case swiftsky::penetration:
+        default:
+            return burst * in.opacity;
+    }
+}

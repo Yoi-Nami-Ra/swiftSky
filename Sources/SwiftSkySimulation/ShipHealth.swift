@@ -1,5 +1,5 @@
 /// A ship's hull and shield points (SKY-59): shields absorb damage first and come back by the rules of
-/// their `ShieldClass` (SKY-120), the hull takes the overflow and never recovers. A hull at zero is a destroyed ship; what happens
+/// their `ShieldClass` (SKY-120), the hull takes what gets past the armour (SKY-121) and never recovers. A hull at zero is a destroyed ship; what happens
 /// then is SKY-64's.
 public struct ShipHealth: Sendable, Equatable {
     /// The launch ship's full hull and full shields, in points.
@@ -74,16 +74,15 @@ public struct ShipHealth: Sendable, Equatable {
         self.cooldownRemaining = cooldownRemaining
     }
 
-    /// Takes `amount` points of damage, all of it into the hull while the shields are offline. Any hit
-    /// restarts the continuous class's delay; only the hit that depletes the shields starts the reset
-    /// class's wait. An amount that is not a
-    /// positive finite number does nothing. Module-internal, so that damage from outside goes through
-    /// `SimulationState.damage(_:)` and its docked rule.
-    mutating func damage(_ amount: Double) {
-        guard amount.isFinite, amount > 0 else { return }
+    /// The shields' part of a hit of `amount` points, positive and finite: nothing while they are offline.
+    /// Any hit restarts the continuous class's delay; only the hit that depletes the shields starts the
+    /// reset class's wait. Called through `Ship.takeHit(_:random:)`, which `SimulationState.damage(_:)`
+    /// and its docked rule lead to.
+    ///
+    /// - Returns: how much of it the shields absorbed.
+    mutating func absorb(_ amount: Double) -> Double {
         let absorbed = shieldsOfflineRemaining > 0 ? 0 : min(shields, amount)
         shields -= absorbed
-        hull = max(0, hull - (amount - absorbed))
         switch shieldClass {
         case .continuous:
             rechargeDelayRemaining = Self.rechargeDelayTicks
@@ -92,6 +91,12 @@ public struct ShipHealth: Sendable, Equatable {
         case .onDemand:
             break
         }
+        return absorbed
+    }
+
+    /// Takes `amount` points off the hull.
+    mutating func damageHull(_ amount: Double) {
+        hull = max(0, hull - amount)
     }
 
     /// Takes the shields offline for `ShieldClass.onlineDelayTicks`: the ship undocked (SKY-120).

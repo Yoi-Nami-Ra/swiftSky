@@ -61,11 +61,10 @@ struct BodySprites {
 
     /// Decodes one body image, turning each way it can fail into the one renderer error with the
     /// image named (FR-012, contract C28) — `loadShipImage`'s shape.
-    private static func loadBitmap(named name: String) throws(RendererError) -> ShipImageBitmap {
+    private static func loadBitmap(named name: String, size: Int) throws(RendererError) -> ShipImageBitmap {
         guard let url = bundledURL(for: name) else {
             throw .bodyImageUnavailable(reason: "\(name).png is missing from the app")
         }
-        let size = Self.sizePixels
         do {
             return try ShipImageBitmap(contentsOf: url, expectedSize: size)
         } catch {
@@ -83,16 +82,18 @@ struct BodySprites {
     }
 
     /// Builds one kind's texture through the shared helper, mapping a creation failure to
-    /// `bodyImageUnavailable` with the image named (FR-012, contract C28).
-    private static func makeTexture(
+    /// `bodyImageUnavailable` with the image named (FR-012, contract C28). `ProjectileSprites` builds its
+    /// smaller images with it too (SKY-62).
+    static func makeTexture(
         for name: String,
+        size: Int = sizePixels,
         device: any MTLDevice,
         commandQueue: any MTLCommandQueue
     ) throws(RendererError) -> any MTLTexture {
         try SpriteTexture.make(
             device: device,
             commandQueue: commandQueue,
-            image: loadBitmap(named: name),
+            image: loadBitmap(named: name, size: size),
             label: "swiftSky.bodyImage.\(name)",
             unavailable: { .bodyImageUnavailable(reason: "\(name).png: \($0)") }
         )

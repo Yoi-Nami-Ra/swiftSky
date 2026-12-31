@@ -1,7 +1,7 @@
-import SwiftSkySimulation
 import Testing
 
 @testable import SwiftSkyRendering
+@testable import SwiftSkySimulation
 
 @Suite("CameraZoom")
 struct CameraZoomTests {
@@ -55,5 +55,22 @@ struct CameraZoomTests {
         zoom.zoom(by: 0.5)
         zoom.advance(seconds: 1.0 / 60, reduceMotion: true)
         #expect(zoom.current == 0.5)
+    }
+
+    @Test("Shots are placed and sized through the zoomed camera", arguments: [CameraZoom.minimum, CameraZoom.maximum])
+    func shots(zoom: Double) throws {
+        let surface = RenderSurface(widthPixels: 800, heightPixels: 600, backingScale: 1)
+        let camera = try #require(Camera(surface: surface, centre: .zero, zoom: zoom))
+        var projectiles = ProjectilePool()
+        projectiles.add(Projectile(
+            shooter: ShipID(rawValue: 1), position: Vector2(x: 100, y: 0), velocity: Vector2(x: 0, y: 10),
+            damage: 10, damageType: .kinetic, ticksRemaining: 10
+        ))
+        let placement = ProjectilePlacement(
+            projectiles: projectiles, tickCount: 1, tickFraction: 1,
+            camera: camera, surface: surface, reduceMotion: false
+        )
+        #expect(placement.shots[0].centre == SIMD2(Float(400 + 100 * zoom), 300))
+        #expect(placement.shots[0].up == SIMD2(0, -Float(ProjectilePlacement.shotSize / 2 * zoom)))
     }
 }

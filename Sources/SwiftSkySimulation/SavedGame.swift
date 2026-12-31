@@ -45,6 +45,9 @@ public struct SavedGame: Codable, Equatable, Sendable {
         var shieldResetTicks: Int
         var shieldCooldownTicks: Int
         var batteryCharge: Double
+        var armour: Double
+        /// Points by component id; undamaged components are left out.
+        var internalDamage: [String: Double]
     }
 
     /// Exactly one of the two keys.
@@ -65,10 +68,17 @@ public struct SavedGame: Codable, Equatable, Sendable {
     var credits: Int
     var playerShipID: UInt64
     var nextShipID: UInt64
+    /// `nil` in a save from before SKY-121.
+    var randomSeed: UInt64?
+    var randomDraws: UInt64
     var ship: SavedShip
     var docked: String?
     var order: Order?
     var jump: Jump?
+    /// Chart states that differ from the new game's (SKY-117), by system id and
+    /// by lane key. Absent in older saves: the new game's all-licensed chart.
+    var chartSystems: [String: String]
+    var chartLanes: [String: String]
 
     private static let aligning = "aligning"
     private static let transitioning = "transitioning"
@@ -102,6 +112,12 @@ public struct SavedGame: Codable, Equatable, Sendable {
         credits = state.credits
         playerShipID = state.playerShipID.rawValue
         nextShipID = state.nextShipID.rawValue
+        randomSeed = state.random.seed
+        randomDraws = state.random.drawCount
+        var internalDamage: [String: Double] = [:]
+        for component in ShipComponent.allCases where player.internalDamage[component] > 0 {
+            internalDamage[component.id] = player.internalDamage[component]
+        }
         ship = SavedShip(
             position: Point(player.position),
             velocity: Point(player.velocity),
@@ -116,7 +132,9 @@ public struct SavedGame: Codable, Equatable, Sendable {
             shieldOfflineTicks: player.health.shieldsOfflineRemaining,
             shieldResetTicks: player.health.resetWaitRemaining,
             shieldCooldownTicks: player.health.cooldownRemaining,
-            batteryCharge: player.energy.charge
+            batteryCharge: player.energy.charge,
+            armour: player.armour.current,
+            internalDamage: internalDamage
         )
         if let target = state.docked {
             docked = try bodyID(target.bodyIndex)
@@ -128,6 +146,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
                 order = Order(destination: Point(flown.destination), dockBody: nil)
             }
         }
+        chartSystems = state.chart.systems.mapValues(\.rawValue)
+        chartLanes = state.chart.lanes.mapValues(\.rawValue)
         if let current = state.jump {
             jump = Jump(
                 destination: try systemID(current.destinationIndex),
@@ -163,10 +183,11 @@ public struct SavedGame: Codable, Equatable, Sendable {
     }
 
     /// The state this save loads as (032 FR-006, FR-007): the stored values, then the dock, the
-    /// order issued again, or the jump.
+    /// order issued again, or the jump. `freshSeed` is for a save that has no seed (SKY-121).
     public func state(
         galaxy: GalaxyMap,
-        commodities: CommodityList
+        commodities: CommodityList,
+        freshSeed: UInt64 = .random(in: .min ... .max)
     ) throws(SaveRejection) -> SimulationState {
         try validate()
         func systemIndex(_ id: String) throws(SaveRejection) -> Int {
@@ -210,15 +231,34 @@ public struct SavedGame: Codable, Equatable, Sendable {
             cooldownRemaining: ship.shieldCooldownTicks
         )
         player.energy = ShipEnergy(charge: ship.batteryCharge)
+        player.armour = ShipArmour(current: ship.armour)
+        for (id, points) in ship.internalDamage {
+            guard let component = ShipComponent.allCases.first(where: { $0.id == id })
+            else { throw .unknownID(id) }
+            player.internalDamage.add(points, to: component)
+        }
 
         var state = SimulationState()
         // Before any order: the planned path records the tick.
         state.tickCount = tickCount
         state.currentSystemIndex = current
         state.credits = credits
+        state.random = randomSeed.map { SimulationRandom(seed: $0, drawCount: randomDraws) }
+            ?? SimulationRandom(seed: freshSeed)
         state.playerShipID = ShipID(rawValue: playerShipID)
         state.nextShipID = ShipID(rawValue: nextShipID)
         state.ships = ShipTable(playerID: state.playerShipID, ship: player)
+        for id in chartSystems.keys { _ = try systemIndex(id) }
+        for key in chartLanes.keys {
+            let ids = key.split(separator: "|", omittingEmptySubsequences: false)
+            guard ids.count == 2 else { throw .invalidValue(key: "chartLanes") }
+            _ = try systemIndex(String(ids[0]))
+            _ = try systemIndex(String(ids[1]))
+        }
+        state.chart = GalaxyChart(
+            systems: chartSystems.compactMapValues(ChartState.init(rawValue:)),
+            lanes: chartLanes.compactMapValues(ChartState.init(rawValue:))
+        )
 
         if let docked {
             state.docked = try dockTarget(docked)
@@ -278,6 +318,9 @@ public struct SavedGame: Codable, Equatable, Sendable {
         try require(ship.shieldCooldownTicks >= 0, "ship.shieldCooldownTicks")
         // No upper rule: the battery may have shrunk since the save (SKY-119).
         try require(ship.batteryCharge.isFinite && ship.batteryCharge >= 0, "ship.batteryCharge")
+        // No upper rule for either: the maximums may have changed since the save (SKY-121).
+        try require(ship.armour.isFinite && ship.armour >= 0, "ship.armour")
+        try require(ship.internalDamage.values.allSatisfy { $0.isFinite && $0 >= 0 }, "ship.internalDamage")
         if let order {
             try require((order.destination == nil) != (order.dockBody == nil), "order")
             try require(order.destination?.isFinite ?? true, "order.destination")
@@ -285,6 +328,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         if let jump {
             try require(jump.phase == Self.aligning || jump.phase == Self.transitioning, "jump.phase")
         }
+        try require(chartSystems.values.allSatisfy { ChartState(rawValue: $0) != nil }, "chartSystems")
+        try require(chartLanes.values.allSatisfy { ChartState(rawValue: $0) != nil }, "chartLanes")
         try require(order == nil || docked == nil, "order")
         try require(jump == nil || (docked == nil && order == nil), "jump")
     }
@@ -303,10 +348,14 @@ extension SavedGame {
         playerShipID = try keys.decodeIfPresent(UInt64.self, forKey: .playerShipID)
             ?? new.playerShipID.rawValue
         nextShipID = try keys.decodeIfPresent(UInt64.self, forKey: .nextShipID) ?? new.nextShipID.rawValue
+        randomSeed = try keys.decodeIfPresent(UInt64.self, forKey: .randomSeed)
+        randomDraws = try keys.decodeIfPresent(UInt64.self, forKey: .randomDraws) ?? 0
         ship = try keys.decode(SavedShip.self, forKey: .ship)
         docked = try keys.decodeIfPresent(String.self, forKey: .docked)
         order = try keys.decodeIfPresent(Order.self, forKey: .order)
         jump = try keys.decodeIfPresent(Jump.self, forKey: .jump)
+        chartSystems = try keys.decodeIfPresent([String: String].self, forKey: .chartSystems) ?? [:]
+        chartLanes = try keys.decodeIfPresent([String: String].self, forKey: .chartLanes) ?? [:]
     }
 }
 
@@ -334,6 +383,8 @@ extension SavedGame.SavedShip {
         shieldCooldownTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldCooldownTicks)
             ?? new.health.cooldownRemaining
         batteryCharge = try keys.decodeIfPresent(Double.self, forKey: .batteryCharge) ?? new.energy.charge
+        armour = try keys.decodeIfPresent(Double.self, forKey: .armour) ?? new.armour.current
+        internalDamage = try keys.decodeIfPresent([String: Double].self, forKey: .internalDamage) ?? [:]
     }
 }
 
