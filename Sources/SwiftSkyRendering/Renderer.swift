@@ -29,6 +29,12 @@ public final class Renderer {
     /// optional extra, so a failure here is a `RendererError` (007 FR-005), unlike text.
     private let ship: ShipSprite
 
+    /// The hostile ship's texture (SKY-63), from SKY-87's `npc-ship.png`, built once through
+    /// the ship's pipeline like the bodies. `nil` while the bundled copy of the sprite is
+    /// not in the rendering resources yet: a hostile then draws with the ship's texture
+    /// rather than not at all, and a present but unreadable copy still fails `init`.
+    private let npcShipTexture: (any MTLTexture)?
+
     /// The bodies' three textures and their encode (024 FR-011, contracts C25, C27, research R8).
     /// Part of the game like the ship, drawn in every build — plain Release included (contract C32)
     /// — so a failure here is a `RendererError` too (024 FR-012, contract C28): a load or creation
@@ -194,6 +200,7 @@ public final class Renderer {
             commandQueue: queue,
             pipelineState: ship.pipelineState
         )
+        self.npcShipTexture = try Self.loadNPCShipTexture(device: device, commandQueue: queue)
         self.orderOverlay = try OrderOverlayPipelines(device: device, library: library, pixelFormat: pixelFormat)
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
         self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
@@ -318,6 +325,12 @@ public final class Renderer {
         // drawn through the frame's one camera (023 FR-007).
         encodeOrderOverlay(
             state: state, shipPose: shipPose, poseTick: poseTick, camera: camera, surface: surface, encoder: encoder
+        )
+
+        // The other ships (SKY-63) under the player's, through the same camera: a hostile
+        // with its own sprite, any other ship with the ship's.
+        encodeOtherShips(
+            state: state, camera: camera, surface: surface, tickFraction: tickFraction, encoder: encoder
         )
 
         // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
@@ -597,6 +610,59 @@ public final class Renderer {
         }
     }
 
+    /// Draws every ship that is not the player's (SKY-63), in slot order, through the
+    /// frame's `camera`, or nothing when there is no camera or, in Debug, when
+    /// `--no-ship` hid the ships. A hostile draws with SKY-87's NPC sprite when its
+    /// bundled copy is present, any other ship with the ship's texture.
+    ///
+    /// Allocation-free: the other ships arrive in one fixed-capacity value, each
+    /// placement is a value, and its corners go to the GPU through `setVertexBytes`,
+    /// exactly as the player's ship is drawn. Each ship is drawn at the frame's moment
+    /// between ticks, backed along its velocity by the unticked fraction — the same
+    /// blend the player's pose gets, without keeping a previous pose per ship.
+    private func encodeOtherShips(
+        state: SimulationState,
+        camera: Camera?,
+        surface: RenderSurface,
+        tickFraction: Double,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsShip else { return }
+        #endif
+        guard camera != nil else { return }
+        let others = state.otherShips
+        guard others.count > 0 else { return }
+        let back = (1 - tickFraction) * FixedTimestep.tickDuration
+        encoder.setRenderPipelineState(self.ship.pipelineState)
+        var index = 0
+        while index < others.count {
+            defer { index += 1 }
+            let other = others[index]
+            guard let placement = ShipSpritePlacement(
+                position: other.position - other.velocity * back,
+                heading: other.heading - other.angularVelocity * back,
+                camera: camera, surface: surface
+            )
+            else { continue }
+            let (a, b, c, d) = placement.clipCorners
+            var corners = (
+                SIMD2<Float>(Float(a.x), Float(a.y)),
+                SIMD2<Float>(Float(b.x), Float(b.y)),
+                SIMD2<Float>(Float(c.x), Float(c.y)),
+                SIMD2<Float>(Float(d.x), Float(d.y))
+            )
+            withUnsafeBytes(of: &corners) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.setFragmentTexture(
+                other.isHostile ? (npcShipTexture ?? self.ship.texture) : self.ship.texture,
+                index: 0
+            )
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: ShipSprite.vertexCount)
+        }
+    }
+
     /// Draws the ship at its pose, through the frame's `camera`, or nothing when there is no camera
     /// (007 FR-012, 023 FR-005, contract C15) or, in Debug, when `--no-ship` hid it.
     ///
@@ -766,6 +832,40 @@ public final class Renderer {
                 throw .shipImageUnavailable(reason: "ship.png is \(width)×\(height) pixels, and 80×80 is expected")
             }
         }
+    }
+
+    /// Builds the hostile ship's texture from the bundled copy of SKY-87's
+    /// `npc-ship.png` (SKY-63), or `nil` while that copy is not in the rendering
+    /// resources yet — a hostile then draws with the ship's texture. A present but
+    /// unreadable or wrong-sized copy is a `RendererError`, like the ship's image.
+    private static func loadNPCShipTexture(
+        device: any MTLDevice, commandQueue: any MTLCommandQueue
+    ) throws(RendererError) -> (any MTLTexture)? {
+        guard let url = Bundle.module.url(forResource: "npc-ship", withExtension: "png") else {
+            return nil
+        }
+        let image: ShipImageBitmap
+        do {
+            image = try ShipImageBitmap(contentsOf: url)
+        } catch {
+            switch error {
+            case .missing:
+                return nil
+            case .undecodable:
+                throw .shipImageUnavailable(reason: "npc-ship.png is not a readable image")
+            case .wrongSize(let width, let height):
+                throw .shipImageUnavailable(
+                    reason: "npc-ship.png is \(width)×\(height) pixels, and 80×80 is expected"
+                )
+            }
+        }
+        return try SpriteTexture.make(
+            device: device,
+            commandQueue: commandQueue,
+            image: image,
+            label: "swiftSky.npcShipImage",
+            unavailable: { .shipImageUnavailable(reason: $0) }
+        )
     }
 
     /// Makes sure the atlas matches this frame's backing scale, writes this frame's text, and returns the
