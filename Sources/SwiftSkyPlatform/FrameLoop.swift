@@ -57,6 +57,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// (FR-031 discipline, 023 R4).
     private var lastDrawnCamera: Camera?
 
+    /// The view's scale (SKY-45): presentation state, so it is neither saved nor part of the
+    /// simulation. Loop thread only.
+    private var zoom = CameraZoom()
+
     private let renderer: Renderer
     private let layer: CAMetalLayer
 
@@ -112,6 +116,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
 
     /// The boost status last published (SKY-126); `nil` before this loop's first frame. Loop thread only.
     private var publishedBoost: BoostStatus?
+
+    /// When the jump status is published (SKY-116).
+    private var jumpStatusPublisher = JumpStatusPublisher()
 
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
@@ -609,6 +616,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             #else
             _ = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
             #endif
+        case .zoomRequested(let factor):
+            zoom.zoom(by: factor)
         case .screenLeaveRequested:
             // The leave intent's state effect, a logic-layer transition applied at the boundary:
             // the composed transition (027 FR-005, contracts/intents-and-verification.md L2,
@@ -664,13 +673,25 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         case .jumpRequested(let reduceMotion):
             // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
             // (SKY-56) selects a destination, the interim trigger jumps to the
-            // first lane neighbour; the logic entry point already takes the
+            // first charted lane neighbour; the logic entry point already takes the
             // explicit destination and refuses inside the radius, docked, or
             // mid-jump, changing nothing.
             if let galaxy,
-               let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
-                _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+               let destination = JumpStatus.destination(for: state, galaxy: galaxy) {
+                jumpStatusPublisher.noteOrder(
+                    state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+                )
             }
+        case .emergencyJumpRequested(let reduceMotion):
+            if let galaxy {
+                jumpStatusPublisher.noteOrder(
+                    state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: reduceMotion)
+                )
+            }
+        case .refuelRequested:
+            state.refuel()
+        case .jumpHUDChanged(let texture):
+            renderer.jumpHUD = texture
         case .pauseToggleRequested:
             state.togglePause()
         case .boostToggleRequested:
@@ -823,6 +844,17 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Publishes the jump status on this loop's first frame and on every change (SKY-116).
+    private func publishJumpStatus() {
+        guard let status = jumpStatusPublisher.next(state: state, galaxy: galaxy, timestamp: frameTimestamp)
+        else { return }
+        let sequence = DispatchTime.now().uptimeNanoseconds
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(jumpStatus: status, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -880,6 +912,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         publishScreenSnapshot()
         publishPaused()
         publishBoost()
+        publishJumpStatus()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
 
@@ -970,8 +1003,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         let interpolates = true
         #endif
         let tickPose = ShipPose(state.playerShip)
+        let tickFraction = interpolates ? accumulator.tickFraction : 1
         let shipPose = interpolates
-            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: accumulator.tickFraction)
+            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: tickFraction)
             : tickPose
         // The latest tick at or behind the drawn pose, from the same switch, so the order overlay's
         // reached points always agree with the sprite (014 contract C4, FR-012).
@@ -981,7 +1015,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         //     no lead, and the heading never rotates the view (023 FR-006, R3, contract C14). Built
         //     once here, the only build per frame, and handed to everything drawn (023 FR-007). `nil`
         //     only for a non-finite blended position, which a finite ship cannot produce (023 FR-005).
-        let camera = Camera(surface: surface, centre: shipPose.position)
+        // Smoothed here, so it moves while paused too (SKY-45).
+        zoom.advance(seconds: elapsed, reduceMotion: renderer.reduceMotion)
+        let camera = Camera(surface: surface, centre: shipPose.position, zoom: zoom.current)
 
         // 4d. The frame's bodies (024 FR-009, contracts C17–C19): one `DrawnBodies` value per frame,
         //     built from the launch system at the frame's last completed tick — the tick the
@@ -1023,6 +1059,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
+            tickFraction: tickFraction,
             camera: camera,
             bodies: bodies,
             surface: surface,

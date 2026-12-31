@@ -45,6 +45,9 @@ struct MetalSurface {
     /// The boost status (SKY-126): the rest of the accessibility value, and the boost action.
     let boost: BoostStatus
 
+    /// What the jump fuel plate says (SKY-116), as part of the surface's accessibility value.
+    let jumpText: String?
+
     /// Called once with the layer the frame loop's display link should attach to. Returns the sink the
     /// view pushes surface events and, on iOS, taps into, which the loop drains at a frame boundary
     /// (FR-029, FR-031, 008 FR-004).
@@ -80,7 +83,7 @@ extension MetalSurface: NSViewRepresentable {
         // VoiceOver treats the same way (verified in quickstart check 12). The view's own geometry
         // tracking is untouched — SwiftUI state still never drives what is drawn (FR-001, FR-012b).
         view.setAccessibilityHidden(surfaceHidden(screenOpen: screenOpen))
-        view.updateStateAccessibility(paused: paused, boost: boost)
+        view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }
 
@@ -92,7 +95,7 @@ extension MetalSurface: UIViewRepresentable {
     func updateUIView(_ view: MetalSurfaceView, context: Context) {
         // See the macOS note above.
         view.accessibilityElementsHidden = surfaceHidden(screenOpen: screenOpen)
-        view.updateStateAccessibility(paused: paused, boost: boost)
+        view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }
 

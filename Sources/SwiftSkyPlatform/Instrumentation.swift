@@ -370,12 +370,12 @@ struct Instrumentation {
     }
 
     /// Logs one applied `--debug-shields` key (SKY-120): `debug shields regenerate rejected coolingDown
-    /// tick=… hull=… shields=… battery=…`. Called after the counted stretch, like `recordOrder`.
+    /// tick=… hull=… shields=… armour=… internal=… cargo=… battery=…`. Called after the counted stretch, like `recordOrder`.
     func recordDebugShields(_ line: DebugShieldLogLine) {
         let action = String(describing: line.action)
         let outcome = line.rejection.map { "rejected \($0)" } ?? "applied"
         Self.log.notice(
-            "debug shields \(action, privacy: .public) \(outcome, privacy: .public) tick=\(line.tickCount, privacy: .public) hull=\(line.hull, privacy: .public) shields=\(line.shields, privacy: .public) battery=\(line.charge, privacy: .public)"
+            "debug shields \(action, privacy: .public) \(outcome, privacy: .public) tick=\(line.tickCount, privacy: .public) hull=\(line.hull, privacy: .public) shields=\(line.shields, privacy: .public) armour=\(line.armour, privacy: .public) internal=\(line.internalDamage, privacy: .public) cargo=\(line.cargo, privacy: .public) battery=\(line.charge, privacy: .public)"
         )
     }
 
@@ -387,11 +387,11 @@ struct Instrumentation {
         )
     }
 
-    /// Logs one shot that hit a ship (SKY-60): `projectile hit ship=2 damage=10 absorbed=10 tick=…`. Called
-    /// after the counted stretch.
+    /// Logs one shot that hit a ship (SKY-60): `projectile hit ship=2 damage=10 absorbed=10
+    /// armour=0 penetrated=false tick=…`. Called after the counted stretch.
     func recordHit(_ hit: ProjectileHit) {
         Self.log.notice(
-            "projectile hit ship=\(hit.target.rawValue, privacy: .public) damage=\(hit.damage, privacy: .public) absorbed=\(hit.absorbedByShields, privacy: .public) tick=\(hit.tick, privacy: .public)"
+            "projectile hit ship=\(hit.target.rawValue, privacy: .public) damage=\(hit.damage, privacy: .public) absorbed=\(hit.absorbedByShields, privacy: .public) armour=\(hit.outcome.absorbedByArmour, privacy: .public) penetrated=\(hit.outcome.penetrated, privacy: .public) tick=\(hit.tick, privacy: .public)"
         )
     }
 

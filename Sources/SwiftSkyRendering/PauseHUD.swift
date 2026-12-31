@@ -103,7 +103,7 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
         )
     }
 
-    private static func draw(
+    static func draw(
         _ texture: any MTLTexture,
         in rect: CGRect,
         surface: RenderSurface,
@@ -143,7 +143,7 @@ public struct PauseHUDBuilder: Sendable {
         )
     }
 
-    private func texture(_ image: CGImage, name: String) throws(RendererError) -> any MTLTexture {
+    func texture(_ image: CGImage, name: String) throws(RendererError) -> any MTLTexture {
         let bitmap: ShipImageBitmap
         do {
             bitmap = try ShipImageBitmap(image: image)

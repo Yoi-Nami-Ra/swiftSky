@@ -100,7 +100,7 @@ struct DebugWorldGrid {
         let origin = camera.world(fromView: Vector2(x: 0, y: 0))
         var uniforms = GridUniforms(
             origin: SIMD2(Float(origin.x), Float(origin.y)),
-            worldUnitsPerPixel: Float(1 / surface.backingScale),
+            worldUnitsPerPixel: Float(1 / (surface.backingScale * camera.zoom)),
             spacingWorldUnits: Style.spacingWorldUnits
         )
         encoder.setRenderPipelineState(pipelineState)

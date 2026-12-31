@@ -175,7 +175,10 @@ struct BoosterTests {
         #expect(!docked.booster.isOn && docked.toggleBoost() == .docked)
 
         var jumping = SimulationState()
-        jumping.jump = JumpOrder(originIndex: 0, destinationIndex: 1, heading: 0, reduceMotion: false, isIllegal: false, phase: .aligning)
+        jumping.jump = JumpOrder(
+            originIndex: 0, destinationIndex: 1, heading: 0, reduceMotion: false, isIllegal: false,
+            isEmergency: false, fuelCost: 0, phase: .aligning
+        )
         #expect(jumping.toggleBoost() == .jumping)
 
         var destroyed = Self.ordered()

@@ -89,10 +89,12 @@ final class MetalSurfaceView: PlatformView {
     }
 
     /// The surface says "Paused" and "Boost on" while they are, and offers the other states as actions
-    /// (033 FR-008, SKY-126); boost only while it can be started or stopped.
-    func updateStateAccessibility(paused: Bool, boost: BoostStatus) {
-        let states = [paused ? UserFacingText.pausePaused : nil, UserFacingText.boostState(boost)].compactMap(\.self)
-        let value = states.isEmpty ? nil : states.joined(separator: ", ")
+    /// (033 FR-008, SKY-126); boost only while it can be started or stopped. It also says what the jump
+    /// fuel plate shows (SKY-116).
+    func updateGameAccessibility(paused: Bool, boost: BoostStatus, jumpText: String?) {
+        let parts = [paused ? UserFacingText.pausePaused : nil, UserFacingText.boostState(boost), jumpText]
+            .compactMap(\.self)
+        let value = parts.isEmpty ? nil : parts.joined(separator: "\n")
         var actions: [(name: String, event: SurfaceEvent)] = [
             (paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause, .pauseToggleRequested)
         ]
@@ -297,6 +299,18 @@ final class MetalSurfaceView: PlatformView {
     /// `NSView`'s default; it is written out so the decision is visible.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         false
+    }
+
+    // MARK: - Scrolling (SKY-45)
+
+    /// Scrolling up zooms in and down zooms out, by the mouse wheel or two fingers on the trackpad,
+    /// following the system's scroll direction setting.
+    override func scrollWheel(with event: NSEvent) {
+        let factor = ScrollZoom.factor(
+            deltaY: Double(event.scrollingDeltaY), isPrecise: event.hasPreciseScrollingDeltas
+        )
+        guard factor != 1 else { return }
+        onSurfaceChange?(.zoomRequested(factor: factor))
     }
 
     override func viewDidMoveToWindow() {

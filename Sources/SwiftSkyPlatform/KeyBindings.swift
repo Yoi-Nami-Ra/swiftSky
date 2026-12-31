@@ -7,6 +7,10 @@ struct KeyBindings {
     /// Starts and stops boosting (SKY-126).
     var boost: KeyEquivalent = "b"
 
+    /// Orders a jump (029), and the emergency jump home (SKY-116).
+    var jump: KeyEquivalent = "j"
+    var emergencyJump: KeyEquivalent = "e"
+
     #if SWIFTSKY_INSTRUMENTATION
     /// Under `--debug-shields` only: damages the ship, and asks for an on-demand regeneration.
     var debugHit: KeyEquivalent = "h"

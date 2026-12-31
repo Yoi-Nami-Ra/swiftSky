@@ -160,6 +160,18 @@ jump_sprite_matches() {
 run_stage "Sources/SwiftSkyRendering/Resources/jump.png is byte-identical to design/sprites/jump.png" \
     jump_sprite_matches
 
+projectile_sprite_matches() {
+    cmp -s design/sprites/projectile.png Sources/SwiftSkyRendering/Resources/projectile.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/projectile.png is byte-identical to design/sprites/projectile.png" \
+    projectile_sprite_matches
+
+hit_sprite_matches() {
+    cmp -s design/sprites/hit.png Sources/SwiftSkyRendering/Resources/hit.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/hit.png is byte-identical to design/sprites/hit.png" \
+    hit_sprite_matches
+
 # ---------------------------------------------------------------------------
 # The space background (SKY-35). design/backgrounds/space.jpg is the source of truth. To fix a copy
 # that drifted:
@@ -316,7 +328,7 @@ if [ -d swiftSky.xcodeproj ]; then
             -derivedDataPath .build/release-check CLANG_MODULES_PRUNE_AFTER=0 \
             CODE_SIGNING_ALLOWED=NO -quiet || return 1
         found=$(strings -a .build/release-check/Build/Products/Release/swiftSky.app/Contents/MacOS/swiftSky |
-            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | cargo  free |debug-docked|debug-shields|debug shields|debug-gun|debug gun|projectile hit|boost status=|no-save|reset-save|no-bodies|no-background|no-pause-hud|market open|screen leave applied' || true)
+            grep -E 'skipped=|dropped=|worst=|SWIFTSKY_INSTRUMENTATION|no-debug-cargo|hold    | cargo  free |debug-docked|debug-shields|debug shields|debug-gun|debug gun|projectile hit|boost status=|debug-jump-fuel|no-save|reset-save|no-bodies|no-background|no-pause-hud|market open|screen leave applied' || true)
         if [ -n "$found" ]; then
             printf 'instrumentation found in the Release executable:\n%s\n' "$found"
             return 1

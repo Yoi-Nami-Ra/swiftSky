@@ -52,7 +52,7 @@ struct ShipSpritePlacement: Sendable, Equatable {
         let view = camera.view(fromWorld: position)
         let centre = Vector2(x: (view.x * scale).rounded(), y: (view.y * scale).rounded())
 
-        let half = GameSpace.shipLength / 2 * scale
+        let half = GameSpace.shipLength / 2 * camera.zoom * scale
         let cosine = cos(heading)
         let sine = sin(heading)
         let upX = half * cosine, upY = -half * sine

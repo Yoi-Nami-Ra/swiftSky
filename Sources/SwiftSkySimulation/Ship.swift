@@ -115,8 +115,15 @@ public struct Ship: Sendable, Equatable {
     /// `SimulationState.damage(_:)`.
     public internal(set) var health: ShipHealth
 
+    /// Armour and the damage behind it (SKY-121). Motion and autopilot never read either.
+    public internal(set) var armour: ShipArmour
+    public internal(set) var internalDamage: InternalDamage
+
     /// Generator and battery (SKY-119). Only a boosted burn draws from it (SKY-126); the autopilot never reads it.
     public internal(set) var energy: ShipEnergy
+
+    /// Jump fuel (SKY-116). Motion and autopilot never read it; used only by jumps.
+    public internal(set) var fuel: JumpFuel
 
     /// The forward-firing gun (SKY-60). Motion and autopilot never read it.
     public internal(set) var gun: Gun
@@ -125,10 +132,12 @@ public struct Ship: Sendable, Equatable {
     public init(
         limits: ShipLimits = .default,
         hold: CargoHold = .launch,
-        shieldClass: ShieldClass = .continuous
+        shieldClass: ShieldClass = .continuous,
+        weapon: Weapon = .lightCannon
     ) {
         self.init(position: .zero, velocity: .zero, heading: 0, angularVelocity: 0, limits: limits, hold: hold)
         health = ShipHealth(shieldClass: shieldClass)
+        gun = Gun(weapon: weapon)
     }
 
     /// A ship mid-flight, for tests. The heading is wrapped into (−π, π]; the angular velocity is taken
@@ -148,7 +157,10 @@ public struct Ship: Sendable, Equatable {
         self.limits = limits
         self.hold = hold
         self.health = .launch
+        self.armour = ShipArmour()
+        self.internalDamage = InternalDamage()
         self.energy = .launch
+        self.fuel = .launch
         self.gun = Gun()
     }
 

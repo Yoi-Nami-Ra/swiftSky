@@ -54,6 +54,11 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// cases the same way.
     case screenLeaveRequested
 
+    /// The player asked to zoom the view (SKY-45): the factor to multiply the view's scale by, above
+    /// 1 to zoom in. A factor rather than a scroll delta, so a pinch can post it too. Applied at the
+    /// frame boundary to the loop's `CameraZoom`, which clamps it.
+    case zoomRequested(factor: Double)
+
     /// The player asked to open the market while docked at a station (027 FR-006, contracts T1–T4,
     /// research R4): the docked screen's Trade entry, the seam specs/028's market screen answers.
     /// A bare case, no payload — the docked state already names the station, and an intent case
@@ -96,6 +101,16 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// Carries the Reduce Motion setting read on the main thread; the destination
     /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
     case jumpRequested(reduceMotion: Bool)
+
+    /// The player asked for the emergency jump home (SKY-116). The drain applies
+    /// `SimulationState.setEmergencyJumpOrder`, which refuses while the fuel covers the way home.
+    case emergencyJumpRequested(reduceMotion: Bool)
+
+    /// The docked screen's Refuel (SKY-116). The drain applies `SimulationState.refuel()`.
+    case refuelRequested
+
+    /// A new jump fuel plate, built on the main thread for a new status or text size (SKY-116).
+    case jumpHUDChanged(JumpHUDTexture)
 
     /// The player asked to pause or resume (033 FR-005, FR-008): the key or the accessibility action.
     /// The drain applies `SimulationState.togglePause()`, which refuses while docked.

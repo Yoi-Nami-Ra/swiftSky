@@ -1,5 +1,5 @@
-/// What a shot does damage with (SKY-60). Armour will treat the two differently (SKY-121); until then it
-/// changes nothing.
+/// What a shot does damage with (SKY-60). Carried by every hit; armour treats both the
+/// same (SKY-121).
 public enum DamageType: Sendable, Equatable {
     case kinetic
     case energy

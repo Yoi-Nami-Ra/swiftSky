@@ -57,6 +57,49 @@ public enum UserFacingText {
         String(localized: "docked.trade.accessibilityLabel", bundle: .module)
     }
 
+    /// The Refuel control (SKY-116).
+    static var dockedRefuel: String { String(localized: "docked.refuel", bundle: .module) }
+
+    static var dockedRefuelAccessibilityLabel: String {
+        String(localized: "docked.refuel.accessibilityLabel", bundle: .module)
+    }
+
+    /// The jump fuel plate (SKY-116); the docked screen shows the first line too.
+    static func jumpFuel(_ fuel: Int, capacity: Int) -> String {
+        String(format: String(localized: "jump.fuel", bundle: .module), fuel, capacity)
+    }
+
+    static func jumpNext(_ system: String, cost: Int) -> String {
+        String(format: String(localized: "jump.next", bundle: .module), system, cost)
+    }
+
+    static func jumpNextNotEnoughFuel(_ system: String, cost: Int) -> String {
+        String(format: String(localized: "jump.nextNotEnoughFuel", bundle: .module), system, cost)
+    }
+
+    static func jumpEmergency(_ system: String, fee: Int) -> String {
+        String(format: String(localized: "jump.emergency", bundle: .module), system, fee)
+    }
+
+    /// A line with the key that does it.
+    static func jumpKeyHint(_ line: String, key: String) -> String {
+        String(format: String(localized: "jump.keyHint", bundle: .module), line, key)
+    }
+
+    /// Why a jump order was refused.
+    static func jumpRejection(_ rejection: JumpRejection) -> String {
+        switch rejection {
+        case .insufficientFuel: String(localized: "jump.rejection.insufficientFuel", bundle: .module)
+        case .insideJumpRadius: String(localized: "jump.rejection.insideJumpRadius", bundle: .module)
+        case .alreadyJumping: String(localized: "jump.rejection.alreadyJumping", bundle: .module)
+        case .docked: String(localized: "jump.rejection.docked", bundle: .module)
+        case .alreadyHome: String(localized: "jump.rejection.alreadyHome", bundle: .module)
+        case .enoughFuelToReachHome: String(localized: "jump.rejection.enoughFuelToReachHome", bundle: .module)
+        case .notNeighbour, .laneUnknown, .laneStoryHidden, .destinationUnknown, .destinationStoryHidden:
+            String(localized: "jump.rejection.noRoute", bundle: .module)
+        }
+    }
+
     /// The market screen's wording (028 FR-013–FR-016, contracts/market-screen.md C12, C13,
     /// SKY-15): every string the market screen shows or announces, through the catalog with no
     /// `defaultValue` like all the rest. The screen is a shipping feature, so the members are

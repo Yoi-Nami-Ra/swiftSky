@@ -9,7 +9,8 @@ public enum PauseHUDPlacement {
     public static let buttonSide = 44.0
     public static let margin = 16.0
 
-    /// The gap under the button when the label has to move below it, in points.
+    /// The gap under the button when the label has to move below it, and between the jump fuel plate and
+    /// the boost button, in points.
     private static let gap = 8.0
 
     /// The top-right corner, inside the safe-area insets plus the margin.
@@ -49,6 +50,25 @@ public enum PauseHUDPlacement {
         let button = buttonRect(surface: surface)
         guard showsButton, rect.intersects(button) else { return rect }
         return snapped(x: x, y: button.maxY + gap, width: size.width, height: size.height, surface: surface)
+    }
+
+    /// The jump fuel plate (SKY-116): the bottom-left corner of the safe area inside the margin, scaled
+    /// down when it is wider or taller than the room there. The boost button's corner is always left free
+    /// (SKY-126), so the plate does not change size when the button comes and goes.
+    public static func jumpPlateRect(size: CGSize, surface: RenderSurface) -> CGRect {
+        let insets = surface.safeAreaInsets
+        let bottom = Double(surface.heightPixels) / surface.backingScale - insets.bottom - margin
+        let room = CGSize(
+            width: Double(surface.widthPixels) / surface.backingScale - insets.left - insets.right - 2 * margin
+                - buttonSide - gap,
+            height: bottom - insets.top - margin
+        )
+        let scale = max(0, min(1, room.width / size.width, room.height / size.height))
+        let height = size.height * scale
+        return snapped(
+            x: insets.left + margin, y: bottom - height, width: size.width * scale, height: height,
+            surface: surface
+        )
     }
 
     /// The rectangle with its origin on a whole surface pixel.

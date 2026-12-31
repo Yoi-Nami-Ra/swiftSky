@@ -34,7 +34,11 @@ struct SavedGameTests {
         var state = SimulationState(tickCount: 5_400, ship: ship)
         state.credits = 940
         state.insertShip(Ship())
-        state.damage(130)
+        state.random = SimulationRandom(seed: .max)
+        state.damage(230)
+        state.playerShip.armour = ShipArmour(current: 12.5)
+        state.playerShip.internalDamage.add(7.25, to: .engine)
+        state.playerShip.internalDamage.add(10, to: .shieldGenerator)
         _ = state.playerShip.energy.draw(62.7)
         return state
     }
@@ -49,6 +53,8 @@ struct SavedGameTests {
         #expect(bits(loaded.playerShip) == bits(state.playerShip))
         #expect(bits(loaded.playerShip.health) == bits(state.playerShip.health))
         #expect(bits(loaded.playerShip.energy) == bits(state.playerShip.energy))
+        #expect(armourBits(loaded.playerShip) == armourBits(state.playerShip))
+        #expect(loaded.random == state.random)
         #expect(loaded.playerShip.hold == state.playerShip.hold)
         #expect(bits(loaded.docked) == bits(state.docked))
         #expect(loaded.autopilot.order == state.autopilot.order)
@@ -139,7 +145,7 @@ struct SavedGameTests {
             forResource: "save-v1-essential", withExtension: "json", subdirectory: "Fixtures"
         ))
         let loaded = try SavedGame.decode(Data(contentsOf: url))
-            .state(galaxy: galaxy, commodities: commodities)
+            .state(galaxy: galaxy, commodities: commodities, freshSeed: 0)
         let expected = SimulationState(
             tickCount: 0,
             ship: Ship(position: Vector2(x: 120.5, y: -40), velocity: .zero, heading: 0, angularVelocity: 0)
@@ -193,6 +199,7 @@ struct SavedGameTests {
     @Test func unknownIDs() {
         #expect(rejection(file(system: "nowhere")) == .unknownID("nowhere"))
         #expect(rejection(file(ship: #", "hold": {"gold": 1}"#)) == .unknownID("gold"))
+        #expect(rejection(file(ship: #", "internalDamage": {"cloak": 1}"#)) == .unknownID("cloak"))
         #expect(rejection(file(#", "docked": "nope""#)) == .unknownID("nope"))
         // A star and a planet are not dockable.
         #expect(rejection(file(#", "docked": "star""#)) == .unknownID("star"))
@@ -215,6 +222,8 @@ struct SavedGameTests {
             (#", "shieldResetTicks": -1"#, "ship.shieldResetTicks"),
             (#", "shieldCooldownTicks": -1"#, "ship.shieldCooldownTicks"),
             (#", "batteryCharge": -1"#, "ship.batteryCharge"),
+            (#", "armour": -1"#, "ship.armour"),
+            (#", "internalDamage": {"gun": -1}"#, "ship.internalDamage"),
         ]
         for (ship, key) in ships {
             #expect(rejection(file(ship: ship)) == .invalidValue(key: key), "\(ship)")
@@ -293,6 +302,35 @@ struct SavedGameTests {
         expectSaved(try reload(state), equals: state)
     }
 
+    @Test func olderSavesLoadWithFullArmourNoInternalDamageAndAFreshSeed() throws {
+        let old = try SavedGame.decode(Data(file(ship: #", "hull": 40"#).utf8))
+        let state = try old.state(galaxy: galaxy, commodities: commodities, freshSeed: 77)
+        #expect(state.playerShip.health.hull == 40)
+        #expect(state.playerShip.armour == ShipArmour())
+        #expect(state.playerShip.internalDamage == InternalDamage())
+        #expect(state.random == SimulationRandom(seed: 77))
+        // Without one given, every load of such a save gets its own.
+        #expect(try old.state(galaxy: galaxy, commodities: commodities).random
+            != old.state(galaxy: galaxy, commodities: commodities).random)
+    }
+
+    /// Maximums that shrank since the save limit what it holds.
+    @Test func armourAndInternalDamageAboveTheirMaximumsAreLimited() throws {
+        let ship = try SavedGame
+            .decode(Data(file(ship: #", "armour": 500, "internalDamage": {"gun": 500}"#).utf8))
+            .state(galaxy: galaxy, commodities: commodities).playerShip
+        #expect(ship.armour == ShipArmour() && ship.internalDamage[.gun] == ShipComponent.gun.maxDamage)
+    }
+
+    @Test func hitsAfterALoadAreTheOnesThatWereComing() throws {
+        var state = flying()
+        state.playerShip.health = .launch
+        var loaded = try reload(state)
+        for _ in 0..<15 { #expect(loaded.damage(10) == state.damage(10)) }
+        #expect(state.random.drawCount > 1)
+        expectSaved(loaded, equals: state)
+    }
+
     /// A save from before SKY-120 keeps its shields and delay; only the new fields get defaults.
     @Test func shotsAndTheGunAreNotSaved() throws {
         var state = flying()
@@ -313,7 +351,49 @@ struct SavedGameTests {
         #expect(health.resetWaitRemaining == 0 && health.cooldownRemaining == 0)
     }
 
+    @Test func jumpFuelIsSavedAndDefaultsToFull() throws {
+        var state = flying()
+        state.playerShip.fuel.amount = 37
+        #expect(try reload(state).playerShip.fuel == state.playerShip.fuel)
+
+        func fuel(_ ship: String) throws -> Int {
+            try SavedGame.decode(Data(file(ship: ship).utf8))
+                .state(galaxy: galaxy, commodities: commodities).playerShip.fuel.amount
+        }
+        #expect(try fuel("") == JumpFuel.defaultCapacity)
+        #expect(try fuel(#","jumpFuel":0"#) == 0)
+        // Above the tank: it may have shrunk since the save.
+        #expect(try fuel(#","jumpFuel":9999"#) == JumpFuel.defaultCapacity)
+        #expect(rejection(file(ship: #","jumpFuel":-1"#)) == .invalidValue(key: "ship.jumpFuel"))
+    }
+
+    /// A save made before the jump commits charges on its own flight, one made after never again.
+    @Test(arguments: [false, true])
+    func reloadingNeverChargesAJumpTwice(emergency: Bool) throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        state.currentSystemIndex = 1
+        if emergency {
+            state.playerShip.fuel.amount = 5
+            #expect(state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: false) == nil)
+        } else {
+            #expect(state.setJumpOrder(to: 0, galaxy: galaxy, reduceMotion: false) == nil)
+        }
+        let arrived = Simulation.advance(state, ticks: 1_200)
+        #expect(arrived.currentSystemIndex == 0)
+        #expect((arrived.playerShip.fuel != state.playerShip.fuel) == !emergency)
+        #expect((arrived.credits != state.credits) == emergency)
+
+        let aligning = try reload(state)
+        #expect(aligning.jump == state.jump)
+        while !state.isJumpTransitioning { state = Simulation.advance(state, ticks: 1) }
+        for loaded in [Simulation.advance(aligning, ticks: 1_200), try reload(state)] {
+            #expect(loaded.currentSystemIndex == 0)
+            #expect(loaded.playerShip.fuel == arrived.playerShip.fuel)
+            #expect(loaded.credits == arrived.credits)
+        }
+    }
+
     @Test func extraKeysAreIgnored() {
-        #expect(rejection(file(#", "fuel": 3"#, ship: #", "armour": 1"#)) == nil)
+        #expect(rejection(file(#", "fuel": 3"#, ship: #", "paint": 1"#)) == nil)
     }
 }

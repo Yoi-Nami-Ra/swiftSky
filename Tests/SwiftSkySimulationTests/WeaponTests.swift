@@ -180,7 +180,7 @@ struct WeaponTests {
 
     // MARK: Hits
 
-    @Test("The player's shots hit a ship ahead: shields first, then hull, with every hit recorded")
+    @Test("The player's shots hit a ship ahead: shields first, then armour and hull, with every hit recorded")
     func hits() throws {
         var state = firing(ship())
         state.insertShip(ship(at: Vector2(x: 300, y: 0)))
@@ -195,20 +195,23 @@ struct WeaponTests {
         #expect(hit.damage == 10 && hit.damageType == .kinetic && hit.absorbedByShields == 10)
         #expect(health(state)?.shields == 90 && health(state)?.hull == 100)
 
-        // 20 hits destroy it; later shots pass through what is left.
+        // Between 20 and 30 hits destroy it, by how many the armour stops (SKY-121); later shots pass
+        // through what is left.
         state = Simulation.advance(state, ticks: 600)
         #expect(health(state)?.isDestroyed == true)
-        #expect(state.projectiles.hitCount == 20)
+        #expect((20...30).contains(state.projectiles.hitCount))
         #expect(state.projectiles.count == 6)
-        #expect(state.projectiles.hit(19)?.absorbedByShields == 0)
+        let last = try #require(state.projectiles.hit(state.projectiles.hitCount - 1)?.outcome)
+        #expect(last.absorbedByShields == 0 && last.absorbedByArmour < 10)
         #expect(state.playerShip.health == .launch)
     }
 
     @Test("A hit tells how much the shields absorbed when it goes through them")
     func partlyAbsorbed() {
-        var state = shot(from: .zero, velocity: Vector2(x: 600, y: 0), damage: 130, target: Vector2(x: 25, y: 0))
+        var state = shot(from: .zero, velocity: Vector2(x: 600, y: 0), damage: 230, target: Vector2(x: 25, y: 0))
         state = Simulation.advance(state, ticks: 1)
         #expect(state.projectiles.hit(0)?.absorbedByShields == 100)
+        #expect(state.projectiles.hit(0)?.outcome.absorbedByArmour == 100)
         #expect(state.projectiles.hit(0)?.damageType == .energy)
         #expect(health(state)?.shields == 0 && health(state)?.hull == 70)
     }
@@ -264,7 +267,7 @@ struct WeaponTests {
         for number in 0..<40 {
             pool.record(ProjectileHit(
                 tick: UInt64(number), shooter: player, target: player, position: .zero, velocity: .zero,
-                damage: 1, damageType: .kinetic, absorbedByShields: 0
+                damage: 1, damageType: .kinetic, outcome: DamageOutcome()
             ))
         }
         #expect(pool.hitCount == 40)
@@ -311,7 +314,7 @@ struct WeaponTests {
         ))
         state = Simulation.advance(state, ticks: 1)
         #expect(state.projectiles.hit(0)?.absorbedByShields == 0)
-        #expect(state.playerShip.health.hull == 90 && state.playerShip.health.shields == 100)
+        #expect(state.playerShip.armour.current == 90 && state.playerShip.health.shields == 100)
     }
 
     @Test("A jump: the gun fires while aligning, stops for the transition, and no shot arrives")

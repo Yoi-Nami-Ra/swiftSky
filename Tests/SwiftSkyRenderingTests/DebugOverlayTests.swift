@@ -329,7 +329,7 @@ struct DebugOverlayTests {
     @Test("Hull and shields follow the order in whole points, rounded up (SKY-59)")
     func healthLines() {
         var state = SimulationState(tickCount: 7)
-        state.damage(199.5)
+        state.damage(299.5)
         let text = lines(in: written(example, ship: DebugOverlayShip(state)))
         #expect(Array(text[12...13]) == ["hull    1 / 100", "shields 0 / 100"])
     }
