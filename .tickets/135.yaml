@@ -1,0 +1,36 @@
+id: 135
+title: "Add a player control for on-demand shields"
+type: feature
+description: |
+  Part of SKY-58. SKY-120 adds the on-demand shield class: one regeneration
+  costs battery energy and starts a cooldown. Only a debug key can ask for it.
+  The player needs a real control on both platforms: a key on macOS (in
+  `KeyBindings.swift`) and a button on iOS, both going through
+  `SimulationState.regenerateShields()`.
+
+  Needed before SKY-74 lets a player fit an on-demand generator. The starting
+  ship has the continuous class, so nobody misses the control until then.
+
+  Open for refinement:
+  - Which key, and where the iOS button goes beside the pause button.
+  - How the control shows that it is ready, cooling down or short of energy,
+    not by colour alone.
+  - What the player sees or hears when a request is refused.
+  - Whether the control is hidden for the other two classes.
+  - Whether a request made during active pause stays refused (SKY-120) or is
+    carried out on resume, like orders.
+  - Whether the iOS button needs artwork, and who supplies it.
+
+  Done when:
+  - The key and the button regenerate the shields on macOS and iOS, and
+    VoiceOver can use the control.
+  - Headless tests cover the button's placement and hit area, and what the
+    control shows in each state.
+  - The debug trigger from SKY-120 stays out of plain Release.
+platform: macos
+status: refine
+phase: Phase2
+priority: medium
+parent: 58
+blocked_by: [120]
+designs: []
