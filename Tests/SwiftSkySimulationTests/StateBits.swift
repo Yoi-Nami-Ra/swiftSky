@@ -13,7 +13,8 @@
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
     [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health)
-        + bits(state.playerShip.energy) + bits(state.autopilot) + bits(state.plannedPath)
+        + bits(state.playerShip.energy) + bits(state.playerShip.gun) + bits(state.projectiles)
+        + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
@@ -119,4 +120,20 @@ func bits(_ health: ShipHealth) -> [UInt64] {
 /// Generator and battery's exact bits (SKY-119), apart from the ship's for the same reason.
 func bits(_ energy: ShipEnergy) -> [UInt64] {
     [energy.capacity, energy.outputPerSecond, energy.charge].map(\.bitPattern)
+}
+
+/// The gun's trigger and time to the next shot (SKY-60). The weapon is fixed data.
+func bits(_ gun: Gun) -> [UInt64] {
+    [gun.isFiring ? 1 : 0, UInt64(gun.cooldownRemaining)]
+}
+
+/// The shots in flight and the number of hits (SKY-60).
+func bits(_ pool: ProjectilePool) -> [UInt64] {
+    var result = [UInt64(pool.count), pool.hitCount]
+    for index in 0..<pool.count {
+        let shot = pool[index]
+        result += [shot.shooter.rawValue, UInt64(shot.ticksRemaining)]
+        result += [shot.position.x, shot.position.y, shot.velocity.x, shot.velocity.y, shot.damage].map(\.bitPattern)
+    }
+    return result
 }

@@ -79,8 +79,11 @@ public struct ShipHealth: Sendable, Equatable {
     /// class's wait. An amount that is not a
     /// positive finite number does nothing. Module-internal, so that damage from outside goes through
     /// `SimulationState.damage(_:)` and its docked rule.
-    mutating func damage(_ amount: Double) {
-        guard amount.isFinite, amount > 0 else { return }
+    ///
+    /// - Returns: how much of it the shields absorbed.
+    @discardableResult
+    mutating func damage(_ amount: Double) -> Double {
+        guard amount.isFinite, amount > 0 else { return 0 }
         let absorbed = shieldsOfflineRemaining > 0 ? 0 : min(shields, amount)
         shields -= absorbed
         hull = max(0, hull - (amount - absorbed))
@@ -92,6 +95,7 @@ public struct ShipHealth: Sendable, Equatable {
         case .onDemand:
             break
         }
+        return absorbed
     }
 
     /// Takes the shields offline for `ShieldClass.onlineDelayTicks`: the ship undocked (SKY-120).

@@ -146,6 +146,11 @@ struct CameraTests {
         #expect(GameSpace.shipLength == 40)
     }
 
+    @Test("Shots hit a circle as wide as the drawn ship is long (SKY-60)")
+    func shipHitCircle() {
+        #expect(2 * Ship.hitRadius == GameSpace.shipLength)
+    }
+
     // MARK: - World → view and world → clip (US1)
 
     @Test(

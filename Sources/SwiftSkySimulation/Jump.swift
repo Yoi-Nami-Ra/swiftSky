@@ -161,6 +161,7 @@ extension SimulationState {
                 jump = order
                 ships[playerShipSlot].velocity = .zero
                 ships[playerShipSlot].angularVelocity = 0
+                setFiring(false)
                 return .zero
             }
             // Turn-only input: the target turn rate that would close the gap in
@@ -185,7 +186,8 @@ extension SimulationState {
         }
     }
 
-    /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over.
+    /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over and
+    /// the old system's shots gone (SKY-60).
     /// Arms no fade, so a loaded jump (032) has none.
     mutating func arrive(in destinationIndex: Int, heading: Double) {
         currentSystemIndex = destinationIndex
@@ -193,6 +195,7 @@ extension SimulationState {
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].heading = heading
         ships[playerShipSlot].angularVelocity = 0
+        projectiles.clear()
         jump = nil
     }
 }
