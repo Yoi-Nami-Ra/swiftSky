@@ -111,6 +111,18 @@ struct CombatTargetTests {
         #expect(!state.playerShip.gun.isFiring)
     }
 
+    @Test("Arriving in another system clears the target left behind and stops firing")
+    func jumpArrivalClears() {
+        var (state, _) = stateWithTarget()
+        _ = state.tapCombatTarget(at: Vector2(x: 190, y: 0))
+        _ = state.tapCombatTarget(at: Vector2(x: 190, y: 0))
+        #expect(state.playerShip.gun.isFiring)
+        state.arrive(in: 1, heading: 0)
+        #expect(state.combatTargetID == nil)
+        #expect(state.combatTarget == nil)
+        #expect(!state.playerShip.gun.isFiring)
+    }
+
     @Test("A destroyed target clears on the tick it dies and is not fired on again")
     func destroyedClears() {
         var (state, _) = stateWithTarget()

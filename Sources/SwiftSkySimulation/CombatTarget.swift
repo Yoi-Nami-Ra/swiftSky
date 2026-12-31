@@ -95,7 +95,8 @@ extension SimulationState {
     }
 
     /// Drops the selection and stops the gun (SKY-61): the player's own ship tapped, the target
-    /// removed or destroyed, or another ship becoming the player's.
+    /// removed or destroyed, another ship becoming the player's, or arrival in another system
+    /// after a jump, where the target ship was left behind.
     mutating func clearCombatTarget() {
         combatTargetID = nil
         setFiring(false)

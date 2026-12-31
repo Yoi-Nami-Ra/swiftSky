@@ -11,6 +11,12 @@ description: |
   Done when: selection, clearing and the off-screen arrow work on iOS and
   macOS; tests cover the hit test that picks a ship over a move order.
 
+  Out of scope: turning to face the target. The gun (SKY-60) fires along
+  the heading, so ordered fire hits only while the player faces the
+  target; aiming by manoeuvre is this ticket's answer, and any
+  turn-to-face help needs its own ticket and design decision (it
+  interacts with the autopilot's braking attitude).
+
   Design alignment (2026-12-23):
   The target display includes armour as well as hull and shields. Internal
   damage may be shown later when SKY-121 exposes it.

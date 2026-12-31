@@ -528,22 +528,26 @@ public final class Renderer {
                 type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
                 instanceCount: 1
             )
-            var fillUniforms = uniforms(
-                colour: fill,
-                lineHalfWidth: TargetOverlayStyle.barHeight / 2 * scale
-            )
-            setUniforms(&fillUniforms)
-            var filled = (
-                SIMD2<Float>(Float(bar.start.x), Float(bar.start.y)),
-                SIMD2<Float>(Float(bar.fillEnd.x), Float(bar.fillEnd.y))
-            )
-            withUnsafeBytes(of: &filled) { bytes in
-                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            // An empty bar draws no fill: at fraction 0 the segment degenerates to a
+            // point, which the overlay shader would draw as a coloured disc.
+            if bar.fillEnd.x > bar.start.x {
+                var fillUniforms = uniforms(
+                    colour: fill,
+                    lineHalfWidth: TargetOverlayStyle.barHeight / 2 * scale
+                )
+                setUniforms(&fillUniforms)
+                var filled = (
+                    SIMD2<Float>(Float(bar.start.x), Float(bar.start.y)),
+                    SIMD2<Float>(Float(bar.fillEnd.x), Float(bar.fillEnd.y))
+                )
+                withUnsafeBytes(of: &filled) { bytes in
+                    encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+                }
+                encoder.drawPrimitives(
+                    type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                    instanceCount: 1
+                )
             }
-            encoder.drawPrimitives(
-                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
-                instanceCount: 1
-            )
             index += 1
         }
     }
