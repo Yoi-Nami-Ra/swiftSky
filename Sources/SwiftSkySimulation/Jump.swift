@@ -34,6 +34,10 @@ public struct JumpOrder: Sendable, Equatable {
     /// known-unlicensed system (SKY-117): allowed, but flagged illegal
     /// before the jump commits, for whatever reads it later.
     public let isIllegal: Bool
+    /// Whether this is the emergency jump home (SKY-116), paid in credits.
+    public let isEmergency: Bool
+    /// The fuel this jump uses when it commits (SKY-116).
+    public let fuelCost: Int
     public internal(set) var phase: JumpPhase
 
     /// Transition progress in `0...1` while transitioning, `nil` while aligning.
@@ -62,6 +66,12 @@ public enum JumpRejection: Sendable, Equatable {
     case destinationUnknown
     /// The destination system is kept off the chart by the story (SKY-117).
     case destinationStoryHidden
+    /// The tank holds less than the jump costs (SKY-116).
+    case insufficientFuel
+    /// An emergency jump leads home, and the ship is already there (SKY-116).
+    case alreadyHome
+    /// The ship can reach home on its own fuel, so it gets no emergency jump (SKY-116).
+    case enoughFuelToReachHome
 }
 
 /// The jump rules' constants and pure helpers (029).
@@ -114,7 +124,7 @@ extension SimulationState {
     /// the current system, the lane and destination charted (SKY-117: unknown
     /// and story-hidden lanes and destinations refuse by name, an unlicensed
     /// lane or destination jumps flagged illegal), not
-    /// docked, outside the jump radius. A refusal returns
+    /// docked, enough fuel (SKY-116), outside the jump radius. A refusal returns
     /// its reason and changes nothing. Acceptance clears any move order and planned
     /// path — the jump replaces them — and starts aligning.
     ///
@@ -147,7 +157,27 @@ extension SimulationState {
         case .knownUnlicensed, .licensed: break
         }
         if docked != nil { return .docked }
+        guard let fuelCost = jumpFuelCost(to: destinationIndex, galaxy: galaxy),
+              fuelCost <= playerShip.fuel.amount
+        else { return .insufficientFuel }
         guard Jump.isOutsideJumpRadius(playerShip.position) else { return .insideJumpRadius }
+        beginJump(
+            to: destinationIndex, galaxy: galaxy, reduceMotion: reduceMotion,
+            isIllegal: laneState == .knownUnlicensed || destinationState == .knownUnlicensed,
+            isEmergency: false, fuelCost: fuelCost
+        )
+        return nil
+    }
+
+    /// Starts an accepted jump: it replaces any move order and starts aligning.
+    mutating func beginJump(
+        to destinationIndex: Int,
+        galaxy: GalaxyMap,
+        reduceMotion: Bool,
+        isIllegal: Bool,
+        isEmergency: Bool,
+        fuelCost: Int
+    ) {
         let heading = Jump.travelHeading(
             from: galaxy.systems[currentSystemIndex].mapPosition,
             to: galaxy.systems[destinationIndex].mapPosition
@@ -159,11 +189,11 @@ extension SimulationState {
             destinationIndex: destinationIndex,
             heading: heading,
             reduceMotion: reduceMotion,
-            isIllegal: laneState == .knownUnlicensed
-                || destinationState == .knownUnlicensed,
+            isIllegal: isIllegal,
+            isEmergency: isEmergency,
+            fuelCost: fuelCost,
             phase: .aligning
         )
-        return nil
     }
 
     /// One jump tick (029 FR-003, FR-004), called by `Simulation.advance`'s loop
@@ -171,7 +201,7 @@ extension SimulationState {
     ///
     /// Aligning: drifting back inside the radius cancels the jump; otherwise the
     /// ship turns toward the jump heading with no thrust, and alignment within
-    /// tolerance starts the transition. Transitioning: the ship holds still and
+    /// tolerance starts the transition: the jump commits and is charged (SKY-116). Transitioning: the ship holds still and
     /// the countdown runs; at zero the destination becomes the current system and
     /// the ship is placed at its arrival edge, at rest, heading inward, with the
     /// arrival fade armed for the renderer.
@@ -193,6 +223,8 @@ extension SimulationState {
                     : Jump.transitionTicks
                 order.phase = .transitioning(ticksRemaining: total, totalTicks: total)
                 jump = order
+                ships[playerShipSlot].fuel.amount -= order.fuelCost
+                if order.isEmergency { credits -= EmergencyJump.fee(credits: credits) }
                 ships[playerShipSlot].velocity = .zero
                 ships[playerShipSlot].angularVelocity = 0
                 setFiring(false)
@@ -221,8 +253,7 @@ extension SimulationState {
     }
 
     /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over,
-    /// the old system's shots gone (SKY-60) and no combat target carried over (SKY-61): the target
-    /// ship stays in the system left behind.
+    /// the old system's shots gone (SKY-60) and the combat target left behind cleared (SKY-61).
     /// Arms no fade, so a loaded jump (032) has none.
     mutating func arrive(in destinationIndex: Int, heading: Double) {
         currentSystemIndex = destinationIndex
