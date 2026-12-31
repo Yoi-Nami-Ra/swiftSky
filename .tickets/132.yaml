@@ -9,6 +9,24 @@ description: |
   bulk ones 2-5, the rest 1). Check 3-5 trade routes on paper: profit
   per CU, travel time, risk and fuel/jump cost if such costs exist.
 
+  Refine (2026-12-31):
+  - Scope: numbers only. Commodity sizes (bulk 2-5, rest 1) land in
+    the data files; ship capacity is CargoHold.defaultCapacity in
+    code until SKY-122 creates ship data, so this ticket changes
+    that constant (20-500 CU direction) and says so. No other code
+    behaviour changes. Market prices in market.json may change in
+    the same pass, since size above 1 changes profit per CU.
+  - The balance table (spec or ADR) shows 3-5 trade routes on paper:
+    profit per CU, travel time, risk, and fuel/jump cost where those
+    exist, with the assumptions stated next to the numbers.
+  - Order against SKY-122: this ticket goes first with today's ship
+    and sets the starting numbers; SKY-122 (blocked_by 132) then
+    moves them into ship data unchanged, so table and data cannot
+    drift apart. Later ships get capacities in the same table even
+    before they are flyable.
+  - Done-when evidence is the table plus the data diff; a numbers-only
+    change without the table does not close this ticket.
+
   Done when: a balance table lands in the specification or an ADR, not
   just numbers in JSON, and the data files carry the chosen values.
 platform: macos

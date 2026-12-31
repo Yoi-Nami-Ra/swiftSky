@@ -6,6 +6,31 @@ description: |
   shield regeneration. Boosting stops or is rejected when energy is
   insufficient. Exact thrust, duration and heat rules are open for refinement.
 
+  Refine (2026-12-31):
+  - Scope: a booster control that draws from the battery (SKY-119)
+    once per tick while active, through the same draw path as other
+    consumers; first-come-first-served order against weapons and
+    shield regeneration is stated in the plan.
+  - Insufficient energy stops boosting with the named rejection and
+    it stays off until the player starts it again, so an empty
+    battery cannot make it stutter tick by tick; the battery never
+    goes negative and normal thrust is unaffected.
+  - Motion effect is a thrust multiplier on the existing limits, not
+    a new physics path; determinism and allocs=0 in the frame loop
+    hold as elsewhere.
+  - The ship is flown by orders and the autopilot plans flip and
+    braking from the thrust limits, with the path predicted when the
+    order is given: boosting applies to the burn only, never to
+    braking, and starting or stopping boost re-predicts the path, so
+    a boosted order still arrives without overshoot. Done when
+    covers that arrival test headlessly.
+  - Manual checklist: the boost control on iOS and macOS, including
+    the empty-battery stop.
+  - The explicit-input advance loop must step draws and recharge per
+    tick before boosters draw while stepped (noted in SKY-119).
+  - Open for the plan: thrust multiplier, draw rate, heat or cooldown
+    rules, and the control on iOS and macOS.
+
   Done when: headless tests cover booster energy drain, insufficient-energy
   behaviour and the effect on ship motion.
 platform: macos
