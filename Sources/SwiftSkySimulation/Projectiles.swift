@@ -129,7 +129,7 @@ extension SimulationState {
     /// - Returns: whether the gun is now as asked.
     @discardableResult
     public mutating func setFiring(_ firing: Bool) -> Bool {
-        guard !firing || (docked == nil && !isJumpTransitioning) else { return false }
+        guard !firing || (docked == nil && !isJumpTransitioning && !playerDestroyed) else { return false }
         ships[playerShipSlot].gun.isFiring = firing
         return true
     }
@@ -142,6 +142,11 @@ extension SimulationState {
     mutating func finishTick() {
         tickCount += 1
         moveProjectiles()
+        // Loot drifts, expires and is collected, then ships at zero hull are
+        // destroyed and drop theirs (SKY-64): a fresh drop is not collected
+        // or aged on the tick it appears.
+        tickLoot()
+        processDestruction()
         // A target the shots just killed clears before the gun can fire again (SKY-61).
         clearDeadCombatTarget()
         var slot = 0

@@ -195,10 +195,12 @@ struct WeaponTests {
         #expect(hit.damage == 10 && hit.damageType == .kinetic && hit.absorbedByShields == 10)
         #expect(health(state)?.shields == 90 && health(state)?.hull == 100)
 
-        // Between 20 and 30 hits destroy it, by how many the armour stops (SKY-121); later shots pass
-        // through what is left.
+        // Between 20 and 30 hits destroy it, by how many the armour stops (SKY-121); the wreck
+        // leaves the table and drops its loot (SKY-64), and later shots pass through both.
         state = Simulation.advance(state, ticks: 600)
-        #expect(health(state)?.isDestroyed == true)
+        #expect(health(state) == nil)
+        #expect(state.loot.count == 1)
+        #expect(state.loot[0].isCredits)
         #expect((20...30).contains(state.projectiles.hitCount))
         #expect(state.projectiles.count == 6)
         let last = try #require(state.projectiles.hit(state.projectiles.hitCount - 1)?.outcome)

@@ -8,13 +8,22 @@ import Testing
 @Suite("ProjectilePlacement")
 struct ProjectilePlacementTests {
     private func placement(
-        _ projectiles: ProjectilePool, tickCount: UInt64 = 0, tickFraction: Double = 1, reduceMotion: Bool = false
+        _ projectiles: ProjectilePool, loot: LootField? = nil, explosions: ExplosionField? = nil,
+        tickCount: UInt64 = 0, tickFraction: Double = 1, reduceMotion: Bool = false
     ) throws -> ProjectilePlacement {
         let surface = RenderSurface(widthPixels: 1600, heightPixels: 1200, backingScale: 2)
         return ProjectilePlacement(
-            projectiles: projectiles, tickCount: tickCount, tickFraction: tickFraction,
+            projectiles: projectiles, loot: loot, explosions: explosions,
+            tickCount: tickCount, tickFraction: tickFraction,
             camera: try #require(Camera(surface: surface, centre: .zero)), surface: surface,
             reduceMotion: reduceMotion
+        )
+    }
+
+    private func canister() -> LootCanister {
+        LootCanister(
+            position: Vector2(x: 100, y: 0), velocity: .zero, commodityIndex: nil,
+            amount: 50, size: 0, ticksRemaining: LootField.lifetimeTicks
         )
     }
 
@@ -97,6 +106,63 @@ struct ProjectilePlacementTests {
         #expect(half.flashes[0].opacity == 0.5)
         #expect(start.flashes[0].up == SIMD2(-28, 0) && half.flashes[0].up == SIMD2(-42, 0))
         #expect(try placement(pool, tickCount: 32, tickFraction: 0).flashCount == 0)
+    }
+
+    @Test("A canister draws steady from its own image, an explosion grows and fades")
+    func canisterAndExplosion() throws {
+        var loot = LootField()
+        loot.add(canister())
+        var explosions = ExplosionField()
+        explosions.record(ShipExplosion(tick: 20, position: Vector2(x: -100, y: 0), velocity: .zero))
+
+        let start = try placement(ProjectilePool(), loot: loot, explosions: explosions, tickCount: 20, tickFraction: 0)
+        #expect(start.flashCount == 2)
+        #expect(start.flashes[0].kind == HitFlashKind.explosion.rawValue)
+        #expect(start.flashes[0].centre == SIMD2(600, 600))
+        #expect(start.flashes[0].opacity == 1)
+        #expect(start.flashes[1].kind == HitFlashKind.canister.rawValue)
+        #expect(start.flashes[1].centre == SIMD2(1000, 600))
+        #expect(start.flashes[1].opacity == 1)
+
+        // Halfway through the explosion it is bigger and half faded; the
+        // canister is unchanged. After its ticks only the canister remains.
+        let half = try placement(ProjectilePool(), loot: loot, explosions: explosions, tickCount: 38, tickFraction: 0)
+        #expect(half.flashes[0].opacity == 0.5)
+        #expect(abs(half.flashes[0].up.y) > abs(start.flashes[0].up.y))
+        #expect(half.flashes[1].opacity == 1)
+        let over = try placement(ProjectilePool(), loot: loot, explosions: explosions, tickCount: 56, tickFraction: 0)
+        #expect(over.flashCount == 1)
+        #expect(over.flashes[0].kind == HitFlashKind.canister.rawValue)
+    }
+
+    @Test("Under Reduce Motion an explosion is dimmer and does not grow")
+    func explosionReduceMotion() throws {
+        var explosions = ExplosionField()
+        explosions.record(ShipExplosion(tick: 20, position: .zero, velocity: .zero))
+        let start = try placement(
+            ProjectilePool(), explosions: explosions, tickCount: 20, tickFraction: 0, reduceMotion: true
+        )
+        let later = try placement(
+            ProjectilePool(), explosions: explosions, tickCount: 38, tickFraction: 0, reduceMotion: true
+        )
+        #expect(start.flashes[0].opacity == 0.4)
+        #expect(later.flashes[0].opacity == 0.2)
+        #expect(start.flashes[0].up == later.flashes[0].up)
+    }
+
+    @Test("Every canister, kept hit and kept explosion fits at once")
+    func fullField() throws {
+        var pool = ProjectilePool()
+        for _ in 0..<40 { pool.record(hit(tick: 5, absorbed: 10)) }
+        var loot = LootField()
+        for _ in 0..<LootField.capacity { loot.add(canister()) }
+        var explosions = ExplosionField()
+        for _ in 0..<ExplosionField.capacity {
+            explosions.record(ShipExplosion(tick: 5, position: .zero, velocity: .zero))
+        }
+        let placed = try placement(pool, loot: loot, explosions: explosions, tickCount: 5)
+        #expect(placed.flashCount == LootField.capacity + ProjectilePool.hitCapacity + ExplosionField.capacity)
+        #expect(MemoryLayout.size(ofValue: placed.flashes) <= 4096)
     }
 
     @Test("Under Reduce Motion a flash is dimmer and does not grow")

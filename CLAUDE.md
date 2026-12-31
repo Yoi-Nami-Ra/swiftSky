@@ -222,8 +222,8 @@ artifacts, keep them consistent with these templates.
   rejections; a new state field that must survive a restart goes here) and, in `Sources/SwiftSkyPlatform/`,
   `SaveStore.swift` (`resume.json` and `checkpoint.json` in Application Support/bundle id; a rejected file is
   renamed aside), `SaveTriggers.swift` (which state goes to which slot) and `SaveWriter.swift` (a serial
-  queue). `FrameLoop.saveNow()` and the quit path work without a frame, within 1 s. `readCheckpoint` is not
-  wired (SKY-64).
+  queue). `FrameLoop.saveNow()` and the quit path work without a frame, within 1 s. The
+  checkpoint is read when the player's ship is destroyed (SKY-64, `Loot.swift`), and a destroyed ship is never saved.
 - `Sources/SwiftSkySimulation/Ship.swift` and `ShipMotion.swift` — the ship, its limits, the control
   input and the per-tick rule. `ShipMotion.swift` imports
   `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
@@ -231,7 +231,7 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
   shields absorb first, the overflow goes to the armour (`ShipArmour.swift`) and the hull, and shields come back by the rule of their class
   (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)` or, for a hit on
-  any ship, `damage(_:slot:)`; both do nothing to a docked player. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
+  any ship, `damage(_:slot:)`; both do nothing to a docked player. Hull zero is `isDestroyed`, handled in the same tick by `processDestruction()` (`Loot.swift`, SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Projectile hits deal damage (SKY-60).
 - `Sources/SwiftSkySimulation/ShipArmour.swift` and `SimulationRandom.swift` (SKY-121) — what happens behind the
   shields, in one place: `Ship.takeHit(_:random:)`. A hit penetrates with the chance (full − current) / full of
@@ -275,6 +275,18 @@ artifacts, keep them consistent with these templates.
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
+- `Sources/SwiftSkySimulation/Loot.swift` (SKY-64) — destruction and loot, run by `finishTick()` after the shots
+  have moved. A destroyed ship other than the player's leaves the ship table and drops canisters that keep its
+  velocity: one of credits (150 for a hostile, 50 for any other ship; placeholders) and one for each commodity left in
+  its hold. `SimulationState.loot` holds up to 64 in an array buffer, which `unshareStorage()` covers; a drop into a
+  full field evicts the oldest, and each lasts 3 minutes. The player picks one up by flying over it, whole or
+  not at all, never while docked. Shots pass through canisters, a jump's arrival clears them, and they are not saved.
+  The player's own destruction drops nothing: it sets `playerDestroyed`, which refuses orders and fire, and
+  `FrameLoop.restoreDestroyedPlayerIfNeeded()` puts the whole state back to the docked checkpoint, or starts a new game
+  without one; `SaveWriter.restoreAfterDestruction(_:)` waits for queued writes before it reads. Every destroyed ship is
+  also recorded in `SimulationState.explosions` (the latest 32, read by number like the hits). `ProjectilePlacement`
+  draws explosions (0.6 s, in ticks, dimmer under Reduce Motion) and canisters in the shots' instanced draw, from byte-identical
+  copies of `design/sprites/{explosion,canister}.png`, which `verify.sh` checks.
 - `Sources/SwiftSkySimulation/CombatTarget.swift` (SKY-61) — `SimulationState.tapCombatTarget(at:radius:)`:
   a tap or click hit-tests the active ships (nearest within the radius, ties to the earlier
   slot, destroyed ships skipped) before any move or dock order, so a ship hit wins over both. Tap

@@ -120,6 +120,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// When the jump status is published (SKY-116).
     private var jumpStatusPublisher = JumpStatusPublisher()
 
+    /// The tick at which the player's destruction was first seen (SKY-64), so
+    /// the checkpoint restore can wait until the explosion has shown. `nil`
+    /// while the player lives. Loop thread only.
+    private var destroyedAtTick: UInt64?
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -501,6 +506,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     private func saveCurrentState() {
         guard let writer else { return }
         _ = applyPendingEvents()
+        // Never save the destroyed ship (SKY-64): restore the checkpoint
+        // first, so the resume write below holds the restored state.
+        restoreDestroyedPlayerIfNeeded()
         #if SWIFTSKY_INSTRUMENTATION
         writePendingLogLines()
         #endif
@@ -520,6 +528,52 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         if let checkpoint = pending.checkpoint { writer?.write(checkpoint, to: .checkpoint) }
         if let resume = pending.resume { writer?.write(resume, to: .resume) }
         // The writer now shares the ships and shots: copy them here, not inside the next frame (SKY-127).
+        state.unshareStorage()
+    }
+
+    /// The frame path's restore (SKY-64): waits until the player's explosion
+    /// has shown for its full duration, so the destruction is seen instead of
+    /// the state swapping to the checkpoint in the same frame. A pause holds
+    /// the tick count, so it holds the explosion and the wait with it. The
+    /// save paths call `restoreDestroyedPlayerIfNeeded()` directly: quitting
+    /// or saving mid-explosion restores at once, never saving the wreck.
+    @inline(never)
+    private func restoreDestroyedPlayerAfterExplosion() {
+        guard state.playerDestroyed else {
+            destroyedAtTick = nil
+            return
+        }
+        if destroyedAtTick == nil { destroyedAtTick = state.tickCount }
+        guard let destroyedAtTick,
+              state.tickCount - destroyedAtTick >= UInt64(ShipExplosion.durationTicks)
+        else { return }
+        restoreDestroyedPlayerIfNeeded()
+    }
+
+    /// Player destruction (SKY-64): everything returns to the docked
+    /// checkpoint — progress since then, debt, story, hidden-coordinate and
+    /// AI-unlock state included as their tickets add them — and the restored
+    /// state is written to the resume slot, so a relaunch loads it too. With
+    /// no checkpoint to return to, a new game starts. A no-op while the
+    /// player lives. Loop thread only, outside the counted stretch.
+    @inline(never)
+    private func restoreDestroyedPlayerIfNeeded() {
+        guard state.playerDestroyed else { return }
+        destroyedAtTick = nil
+        if let writer {
+            // Reads the checkpoint with the writer queue drained first and
+            // writes the restored state to the resume slot (SKY-64).
+            guard let restored = writer.restoreAfterDestruction(state) else { return }
+            state = restored
+        } else {
+            // No writer (`--no-save`): no checkpoint to return to.
+            state = SimulationState(seed: .random(in: .min ... .max))
+        }
+        saveTriggers = SaveTriggers(docked: state.docked != nil)
+        previousPose = ShipPose(state.playerShip)
+        #if SWIFTSKY_INSTRUMENTATION
+        loggedHits = state.projectiles.hitCount
+        #endif
         state.unshareStorage()
     }
 
@@ -923,6 +977,11 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         publishJumpStatus()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
+        // The player's destruction (SKY-64) restores the docked checkpoint
+        // here, outside the counted stretch: reading the checkpoint file
+        // allocates. The restore waits until the explosion has shown, so the
+        // player sees their ship go before the state swaps.
+        restoreDestroyedPlayerAfterExplosion()
 
         // 6. Instrumentation. Debug/profiling only, log only, allocation-free (FR-021d–f).
         switch outcome {

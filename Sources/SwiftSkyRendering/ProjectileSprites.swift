@@ -1,8 +1,8 @@
 import Metal
 import SwiftSkySimulation
 
-/// The pipeline and the two textures of the shots and hit flashes (SKY-62), built once. One instanced
-/// draw per frame, or none when there is nothing to draw.
+/// The pipeline and the four textures of the shots, hit flashes, canisters and explosions (SKY-62,
+/// SKY-64), built once. One instanced draw per frame, or none when there is nothing to draw.
 ///
 /// The instances go inline through `setVertexBytes`, shots and flashes at an index each, so there is no
 /// buffer to share with the GPU and no allocation.
@@ -12,6 +12,8 @@ struct ProjectileSprites {
     private let pipelineState: any MTLRenderPipelineState
     private let shot: any MTLTexture
     private let hit: any MTLTexture
+    private let canister: any MTLTexture
+    private let explosion: any MTLTexture
 
     init(
         device: any MTLDevice,
@@ -46,6 +48,10 @@ struct ProjectileSprites {
         }
         shot = try BodySprites.makeTexture(for: "projectile", size: 64, device: device, commandQueue: commandQueue)
         hit = try BodySprites.makeTexture(for: "hit", size: 128, device: device, commandQueue: commandQueue)
+        canister = try BodySprites.makeTexture(for: "canister", size: 128, device: device, commandQueue: commandQueue)
+        explosion = try BodySprites.makeTexture(
+            for: "explosion", size: 512, device: device, commandQueue: commandQueue
+        )
     }
 
     func encode(_ placement: ProjectilePlacement, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -66,6 +72,8 @@ struct ProjectileSprites {
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<ProjectileUniforms>.stride, index: 2)
         encoder.setFragmentTexture(shot, index: 0)
         encoder.setFragmentTexture(hit, index: 1)
+        encoder.setFragmentTexture(canister, index: 2)
+        encoder.setFragmentTexture(explosion, index: 3)
         encoder.drawPrimitives(
             type: .triangleStrip, vertexStart: 0, vertexCount: Self.vertexCount, instanceCount: count
         )

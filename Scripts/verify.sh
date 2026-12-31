@@ -180,6 +180,18 @@ hit_sprite_matches() {
 run_stage "Sources/SwiftSkyRendering/Resources/hit.png is byte-identical to design/sprites/hit.png" \
     hit_sprite_matches
 
+explosion_sprite_matches() {
+    cmp -s design/sprites/explosion.png Sources/SwiftSkyRendering/Resources/explosion.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/explosion.png is byte-identical to design/sprites/explosion.png" \
+    explosion_sprite_matches
+
+canister_sprite_matches() {
+    cmp -s design/sprites/canister.png Sources/SwiftSkyRendering/Resources/canister.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/canister.png is byte-identical to design/sprites/canister.png" \
+    canister_sprite_matches
+
 # ---------------------------------------------------------------------------
 # The space background (SKY-35). design/backgrounds/space.jpg is the source of truth. To fix a copy
 # that drifted:

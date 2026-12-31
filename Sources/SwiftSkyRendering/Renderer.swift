@@ -333,17 +333,23 @@ public final class Renderer {
         )
 
         // The ship over the background, at this frame's drawn pose (007 FR-001, FR-009; 013 FR-006),
-        // through the same camera (023 FR-007). Nothing here writes back to the logic layer.
-        encodeShip(
-            at: shipPose, state: state, camera: camera, surface: surface,
-            timestamp: timestamp, encoder: encoder
-        )
+        // through the same camera (023 FR-007). Nothing here writes back to the logic layer. A
+        // destroyed player ship is not drawn (SKY-64): it has exploded, and only the explosion
+        // shows until the checkpoint is restored, as for any other ship.
+        if !state.playerDestroyed {
+            encodeShip(
+                at: shipPose, state: state, camera: camera, surface: surface,
+                timestamp: timestamp, encoder: encoder
+            )
+        }
 
-        // The shots and hit flashes over the ships, so a hit shows on its ship (SKY-62).
+        // The shots, hit flashes, canisters and explosions over the ships, so a hit shows on its
+        // ship and a wreck's loot shows where it drifts (SKY-62, SKY-64).
         if let camera {
             projectileSprites.encode(
                 ProjectilePlacement(
-                    projectiles: state.projectiles, tickCount: state.tickCount, tickFraction: tickFraction,
+                    projectiles: state.projectiles, loot: state.loot, explosions: state.explosions,
+                    tickCount: state.tickCount, tickFraction: tickFraction,
                     camera: camera, surface: surface, reduceMotion: reduceMotion
                 ),
                 surface: surface, encoder: encoder

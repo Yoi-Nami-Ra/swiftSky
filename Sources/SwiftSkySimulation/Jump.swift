@@ -265,8 +265,9 @@ extension SimulationState {
     }
 
     /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over,
-    /// the old system's shots gone (SKY-60), the combat target left behind cleared (SKY-61) and the
-    /// old system's other ships left behind with it (SKY-63): the active table holds the current
+    /// the old system's shots, canisters and explosions gone (SKY-60, SKY-64), the combat target
+    /// left behind cleared (SKY-61) and the old system's other ships left behind with it (SKY-63):
+    /// the active table holds the current
     /// system's ships, so a hostile does not follow the player through a jump.
     /// Arms no fade, so a loaded jump (032) has none. A route moves on when its next leg was the one
     /// flown and is dropped by any other arrival (SKY-56).
@@ -283,6 +284,8 @@ extension SimulationState {
         ships[playerShipSlot].heading = heading
         ships[playerShipSlot].angularVelocity = 0
         projectiles.clear()
+        loot.clear()
+        explosions.clear()
         clearCombatTarget()
         var slot = 0
         while slot < ShipTable.capacity {

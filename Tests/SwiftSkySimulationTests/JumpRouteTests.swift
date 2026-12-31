@@ -56,6 +56,18 @@ struct JumpRouteTests {
         return ticks
     }
 
+    @Test("The player's destruction ends the flight, and the wreck gets no order")
+    func destructionEndsTheFlight() {
+        var state = flying(state(), to: anvil)
+        state = Simulation.advance(state, ticks: 10)
+        #expect(state.autopilot.order != nil)
+        state.damage(10_000)
+        state = Simulation.advance(state, ticks: 5)
+        #expect(state.playerDestroyed)
+        #expect(state.route?.isUnderway == false)
+        #expect(state.autopilot.order == nil && state.jump == nil)
+    }
+
     private func result(_ state: SimulationState, to destination: Int) -> MapPlotResult? {
         var state = state
         plot(&state, to: destination)

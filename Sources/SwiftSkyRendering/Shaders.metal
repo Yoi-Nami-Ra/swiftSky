@@ -525,7 +525,7 @@ fragment float4 swiftsky_arrow_fragment(
     return uniforms.colour;
 }
 
-// MARK: - Shots and hit flashes (SKY-62)
+// MARK: - Shots, hit flashes, canisters and explosions (SKY-62, SKY-64)
 //
 // One instanced draw: the shots, then the flashes over them. Each instance is a square image placed by
 // `ProjectilePlacement`, in surface pixels, +y down.
@@ -553,7 +553,9 @@ struct ProjectileUniforms {
 };
 
 /// 0 is a shot, the rest `HitFlashKind`'s raw values.
-enum ProjectileKind : int { shot = 0, shieldHit = 1, armourHit = 2, penetration = 3 };
+enum ProjectileKind : int {
+    shot = 0, shieldHit = 1, armourHit = 2, penetration = 3, canister = 4, explosion = 5
+};
 
 struct ProjectileRasterizerData {
     float4 position [[position]];
@@ -599,12 +601,16 @@ vertex swiftsky::ProjectileRasterizerData swiftsky_projectile_vertex(
 fragment float4 swiftsky_projectile_fragment(
     swiftsky::ProjectileRasterizerData in [[stage_in]],
     texture2d<float> shotImage [[texture(0)]],
-    texture2d<float> hitImage [[texture(1)]])
+    texture2d<float> hitImage [[texture(1)]],
+    texture2d<float> canisterImage [[texture(2)]],
+    texture2d<float> explosionImage [[texture(3)]])
 {
     constexpr sampler trilinear(filter::linear, mip_filter::linear, address::clamp_to_zero);
-    // Both sampled before branching: the mip level needs neighbouring pixels to sample too.
+    // All sampled before branching: the mip level needs neighbouring pixels to sample too.
     const float4 bolt = shotImage.sample(trilinear, in.uv);
     const float4 burst = hitImage.sample(trilinear, in.uv);
+    const float4 canister = canisterImage.sample(trilinear, in.uv);
+    const float4 explosion = explosionImage.sample(trilinear, in.uv);
     switch (in.kind) {
         case swiftsky::shot:
             return bolt;
@@ -621,6 +627,10 @@ fragment float4 swiftsky_projectile_fragment(
             const float coverage = max(plate, in.uv.y < 0.53 ? burst.a : 0.0);
             return float4(float3(0.85, 0.9, 0.95) * coverage, coverage) * in.opacity;
         }
+        case swiftsky::canister:
+            return canister * in.opacity;
+        case swiftsky::explosion:
+            return explosion * in.opacity;
         case swiftsky::penetration:
         default:
             return burst * in.opacity;
