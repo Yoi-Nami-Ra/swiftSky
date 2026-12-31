@@ -1,7 +1,8 @@
-// Loot.swift — destruction and loot (SKY-64): a ship at zero hull is removed and
-// drops canisters that drift with Newtonian motion until the player flies over
-// them, they expire, or the field evicts the oldest to stay within its bound.
-// The explosion effect itself is SKY-87; this file is the logic under it.
+// Loot.swift — destruction and loot (SKY-64): a ship at zero hull explodes, is
+// removed and drops canisters that drift with Newtonian motion until the player
+// flies over them, they expire, or the field evicts the oldest to stay within
+// its bound. The explosion is recorded here for the renderer to draw from
+// SKY-87's image, like a hit flash.
 //
 // Proposals this ticket settles until balance work replaces them: a destroyed
 // hostile drops 150 credits, any other ship 50, plus every surviving cargo
@@ -101,6 +102,62 @@ public struct LootField: Sendable, Equatable {
     }
 }
 
+/// One ship that exploded: what drawing the explosion (SKY-87's image) needs
+/// to know, recorded as a hit is, since the ship itself leaves the table.
+public struct ShipExplosion: Sendable, Equatable {
+    /// The state's tick count after the tick of the destruction.
+    public let tick: UInt64
+    /// Where the ship was when it was destroyed.
+    public let position: Vector2
+    /// The ship's velocity, which the explosion keeps drifting with.
+    public let velocity: Vector2
+}
+
+/// The latest explosions, oldest first, in a ring like the projectile pool's
+/// hits: a reader that remembers `count` finds the new ones.
+public struct ExplosionField: Sendable, Equatable {
+    /// How many of the latest explosions are kept: every ship in the table
+    /// exploding at once fits.
+    public static let capacity = ShipTable.capacity
+
+    /// Explosion number n is at n modulo `capacity`, which is the array's length.
+    private var explosions: [ShipExplosion?] = Array(repeating: nil, count: capacity)
+
+    /// How many explosions there have been. Never goes down.
+    public private(set) var count: UInt64 = 0
+
+    init() {}
+
+    /// Explosion number `number`, counted from 0, or `nil` once it is no longer
+    /// kept, or after `clear()`.
+    public func explosion(_ number: UInt64) -> ShipExplosion? {
+        let kept = UInt64(Self.capacity)
+        guard number < count, count - number <= kept else { return nil }
+        return explosions[Int(number % kept)]
+    }
+
+    mutating func record(_ explosion: ShipExplosion) {
+        explosions[Int(count % UInt64(Self.capacity))] = explosion
+        count += 1
+    }
+
+    /// Drops the kept explosions: their positions belong to a system the player
+    /// has left, like the shots' and the canisters'.
+    mutating func clear() {
+        guard count > 0 else { return }
+        var index = 0
+        while index < Self.capacity {
+            explosions[index] = nil
+            index += 1
+        }
+    }
+
+    /// Makes the buffer this field's own.
+    mutating func unshare() {
+        explosions.withUnsafeMutableBufferPointer { _ in }
+    }
+}
+
 extension SimulationState {
     /// One tick of the loot field, run by `finishTick()` before destruction is
     /// processed, so a fresh drop drifts a full tick before it can be picked
@@ -154,9 +211,10 @@ extension SimulationState {
     }
 
     /// Destruction at zero hull (SKY-64), run by `finishTick()` after the
-    /// shots have moved: every destroyed ship but the player's drops its loot
-    /// and leaves the table, so its ID is never reused and a selected target
-    /// clears with it (SKY-61). The player's destruction ends the run instead:
+    /// shots have moved: every destroyed ship explodes, and every one but the
+    /// player's drops its loot and leaves the table, so its ID is never reused
+    /// and a selected target clears with it (SKY-61). The player's destruction
+    /// ends the run instead:
     /// the order, path, booster and gun stop, `playerDestroyed` is set, and
     /// the platform layer restores the docked checkpoint — nothing here saves
     /// the destroyed ship over it.
@@ -169,6 +227,7 @@ extension SimulationState {
             else { continue }
             if slot == playerShipSlot {
                 guard !playerDestroyed else { continue }
+                recordExplosion(of: ships[slot])
                 playerDestroyed = true
                 autopilot.clearOrder()
                 plannedPath = .empty
@@ -176,20 +235,25 @@ extension SimulationState {
                 ships[slot].gun.isFiring = false
                 clearCombatTarget()
             } else {
+                recordExplosion(of: ships[slot])
                 dropLoot(from: ships[slot])
                 removeShip(id)
             }
         }
     }
 
+    private mutating func recordExplosion(of ship: Ship) {
+        explosions.record(ShipExplosion(tick: tickCount, position: ship.position, velocity: ship.velocity))
+    }
+
     /// What a destroyed ship leaves behind: one credits canister and one
     /// canister per commodity still in its hold — surviving cargo only, since
     /// penetration damage (SKY-121) already removed what it destroyed. The
-    /// canisters inherit the ship's velocity and are spread across its
-    /// heading so they do not stack on one point.
+    /// canisters inherit the ship's velocity and are spread across it so they
+    /// do not stack on one point.
     private mutating func dropLoot(from ship: Ship) {
-        // Across the heading, for the spread; no trigonometry needed beyond
-        // the heading's own direction.
+        // Across the velocity, for the spread; no trigonometry needed beyond
+        // the velocity's own direction.
         let across = Vector2(x: -ship.velocity.y, y: ship.velocity.x)
         let speed = (across.x * across.x + across.y * across.y).squareRoot()
         let side = speed > 0 ? across * (1 / speed) : Vector2(x: 0, y: 1)

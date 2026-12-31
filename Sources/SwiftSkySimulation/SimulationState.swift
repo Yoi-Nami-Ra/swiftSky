@@ -62,6 +62,10 @@ public struct SimulationState: Sendable, Equatable {
     /// like the shots: a loaded game starts with none.
     public internal(set) var loot: LootField
 
+    /// The latest ship explosions (SKY-64), for the renderer to draw. Not
+    /// saved, like the hits.
+    public internal(set) var explosions: ExplosionField
+
     /// Whether the player's ship has been destroyed (SKY-64): the run is over
     /// and the platform layer restores the docked checkpoint. Set only by the
     /// destruction transition in `Loot.swift`; not saved, and a loaded ship at
@@ -83,6 +87,7 @@ public struct SimulationState: Sendable, Equatable {
         ships.unshare()
         projectiles.unshare()
         loot.unshare()
+        explosions.unshare()
     }
 
     /// What the player's engines did on the last tick (031 FR-001, SKY-41), recorded
@@ -202,6 +207,7 @@ public struct SimulationState: Sendable, Equatable {
         self.playerShipSlot = 0
         self.projectiles = ProjectilePool()
         self.loot = LootField()
+        self.explosions = ExplosionField()
         self.playerDestroyed = false
         self.combatTargetID = nil
         self.random = SimulationRandom(seed: 0)

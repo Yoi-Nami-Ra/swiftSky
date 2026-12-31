@@ -26,9 +26,31 @@ final class SaveWriter: Sendable {
 
     /// The last docked checkpoint, read synchronously: the player's
     /// destruction restores it (SKY-64), which happens once, on the loop
-    /// thread, outside the counted stretch.
+    /// thread, outside the counted stretch. The writer queue is drained
+    /// first, so a checkpoint write queued just before the destruction —
+    /// docking notes one the same frame the ship dies — is on disk before
+    /// the read, and the restore cannot return to the previous checkpoint
+    /// and overwrite the resume slot with it. Never call this on the writer
+    /// queue itself.
     func readCheckpoint() -> SimulationState? {
-        store.readCheckpoint(galaxy: galaxy, commodities: commodities)
+        queue.sync {}
+        return store.readCheckpoint(galaxy: galaxy, commodities: commodities)
+    }
+
+    /// The state the game continues with after the player's destruction
+    /// (SKY-64): the whole docked checkpoint, written to the resume slot so a
+    /// relaunch loads it too, or a new game when there is no checkpoint to
+    /// return to. `nil` while the player lives, changing nothing.
+    func restoreAfterDestruction(_ state: SimulationState) -> SimulationState? {
+        guard state.playerDestroyed else { return nil }
+        var restored = state
+        if let checkpoint = readCheckpoint() {
+            restored.restoreCheckpoint(checkpoint)
+        } else {
+            restored = SimulationState(seed: .random(in: .min ... .max))
+        }
+        write(restored, to: .resume)
+        return restored
     }
 
     func write(_ state: SimulationState, to slot: SaveStore.Slot) {

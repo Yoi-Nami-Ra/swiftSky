@@ -50,6 +50,10 @@ struct LootTests {
         }
         state = Simulation.advance(state, ticks: 1)
         #expect(state.ship(withID: id) == nil)
+        // The explosion is recorded for the renderer, where the ship died.
+        #expect(state.explosions.count == 1)
+        #expect(state.explosions.explosion(0)?.position == Vector2(x: 500, y: 0))
+        #expect(state.explosions.explosion(0)?.tick == state.tickCount)
         #expect(state.loot.count == 3)
         #expect(state.loot[0].isCredits)
         #expect(state.loot[0].amount == LootField.shipCredits)
@@ -145,7 +149,8 @@ struct LootTests {
     func capacityBound() {
         var state = SimulationState()
         // Fill the field with wrecks far away, one canister each, then one
-        // more: the count stays at capacity.
+        // more: the count stays at capacity and the oldest canister — the
+        // first wreck's, at x 5,000 — is the one evicted.
         var inserted = 0
         while inserted <= LootField.capacity {
             _ = state.insertShip(wreck(at: Vector2(x: 5_000 + Double(inserted) * 100, y: 0)))
@@ -153,6 +158,26 @@ struct LootTests {
             inserted += 1
         }
         #expect(state.loot.count == LootField.capacity)
+        #expect(state.loot[0].position == Vector2(x: 5_100, y: 0))
+        #expect(state.loot[state.loot.count - 1].position
+            == Vector2(x: 5_000 + Double(LootField.capacity) * 100, y: 0))
+    }
+
+    @Test("Jump arrival clears the canisters and explosions left behind")
+    func jumpArrivalClearsLoot() throws {
+        let galaxy = try GalaxyMap.load()
+        var state = SimulationState()
+        state.playerShip.position = Vector2(x: Jump.jumpRadius + 1, y: 0)
+        _ = state.insertShip(wreck(at: Vector2(x: 20_000, y: 20_000)))
+        state = Simulation.advance(state, ticks: 1)
+        #expect(state.loot.count == 1)
+        #expect(state.explosions.count == 1)
+        #expect(state.setJumpOrder(to: 1, galaxy: galaxy, reduceMotion: false) == nil)
+        state = Simulation.advance(state, ticks: 1_200)
+        #expect(state.jump == nil)
+        #expect(state.currentSystemIndex == 1)
+        #expect(state.loot.count == 0)
+        #expect(state.explosions.explosion(0) == nil)
     }
 
     @Test("Player destruction ends the run and the checkpoint restores whole")
@@ -200,5 +225,7 @@ struct LootTests {
         state = Simulation.advance(state, ticks: 10)
         #expect(state.playerDestroyed)
         #expect(state.loot.count == 0)
+        // The player's ship explodes too, once, however long the wreck sits.
+        #expect(state.explosions.count == 1)
     }
 }

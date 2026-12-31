@@ -177,6 +177,68 @@ final class SaveStoreTests {
         #expect(try load() == .loaded(state(credits: 777)))
     }
 
+    @Test("Reading the checkpoint waits for a queued checkpoint write")
+    func readCheckpointDrainsTheQueue() throws {
+        let queue = DispatchQueue(label: "held")
+        let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities, queue: queue)
+        queue.suspend()
+        writer.write(try state(credits: 777), to: .checkpoint)
+        // The read cannot pass the queued write: while the queue is held it
+        // does not return at all, let alone with an older checkpoint.
+        nonisolated(unsafe) var readCheckpoint: SimulationState?
+        let read = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            readCheckpoint = writer.readCheckpoint()
+            read.signal()
+        }
+        #expect(read.wait(timeout: .now() + 0.1) == .timedOut)
+        queue.resume()
+        #expect(read.wait(timeout: .now() + 10) == .success)
+        #expect(readCheckpoint?.credits == 777)
+    }
+
+    @Test("Destruction restores the checkpoint whole and writes it to resume")
+    func restoreAfterDestruction() throws {
+        let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
+        writer.write(try state(credits: 777), to: .checkpoint)
+        writer.write(try state(credits: 777), to: .resume)
+        #expect(writer.waitUntilDone(by: .now() + 10))
+
+        // A living player restores nothing.
+        #expect(try writer.restoreAfterDestruction(state(credits: 5)) == nil)
+
+        var destroyed = try state(credits: 5)
+        destroyed.damage(10_000)
+        destroyed = Simulation.advance(destroyed, ticks: 1)
+        #expect(destroyed.playerDestroyed)
+        let restored = try #require(writer.restoreAfterDestruction(destroyed))
+        #expect(restored == state(credits: 777))
+        #expect(!restored.playerDestroyed)
+        #expect(writer.waitUntilDone(by: .now() + 10))
+        // A relaunch loads the restored state, and the checkpoint is intact.
+        #expect(try load() == .loaded(state(credits: 777)))
+        #expect(checkpoint()?.credits == 777)
+    }
+
+    @Test("Destruction with no checkpoint starts a new game")
+    func restoreWithoutCheckpoint() throws {
+        let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
+        var destroyed = try state(credits: 5)
+        destroyed.damage(10_000)
+        destroyed = Simulation.advance(destroyed, ticks: 1)
+        let restored = try #require(writer.restoreAfterDestruction(destroyed))
+        #expect(!restored.playerDestroyed)
+        #expect(!restored.playerShip.health.isDestroyed)
+        #expect(restored.credits == 1_000)
+        #expect(writer.waitUntilDone(by: .now() + 10))
+        guard case .loaded(let relaunched) = load() else {
+            Issue.record("the new game was not written to the resume slot")
+            return
+        }
+        #expect(relaunched.credits == 1_000)
+        #expect(!relaunched.playerDestroyed)
+    }
+
     @Test func writerGoesOnAfterAFailedWrite() throws {
         try store.write(encoded(credits: 5), to: .resume)
         let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)

@@ -339,11 +339,13 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
-        // The shots and hit flashes over the ships, so a hit shows on its ship (SKY-62).
+        // The shots, hit flashes, canisters and explosions over the ships, so a hit shows on its
+        // ship and a wreck's loot shows where it drifts (SKY-62, SKY-64).
         if let camera {
             projectileSprites.encode(
                 ProjectilePlacement(
-                    projectiles: state.projectiles, loot: state.loot, tickCount: state.tickCount, tickFraction: tickFraction,
+                    projectiles: state.projectiles, loot: state.loot, explosions: state.explosions,
+                    tickCount: state.tickCount, tickFraction: tickFraction,
                     camera: camera, surface: surface, reduceMotion: reduceMotion
                 ),
                 surface: surface, encoder: encoder

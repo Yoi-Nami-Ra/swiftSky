@@ -77,8 +77,10 @@ public struct CargoHold: Sendable, Equatable {
     }
 
     /// Cargo units per item of the commodity at `index`, as last added or
-    /// restored; 0 for an unknown index or an empty slot. What a loot
-    /// canister carries so pickup respects the item's size (SKY-64).
+    /// restored; 0 for an unknown index. The size is not cleared when a slot
+    /// empties, so it is stale there and only read where the amount is above
+    /// zero — as a loot canister carries it, so pickup respects the item's
+    /// size (SKY-64).
     public func size(of index: Int) -> Int {
         isKnown(index) ? sizes[index] : 0
     }

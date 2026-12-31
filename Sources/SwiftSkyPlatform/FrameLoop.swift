@@ -535,9 +535,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     @inline(never)
     private func restoreDestroyedPlayerIfNeeded() {
         guard state.playerDestroyed else { return }
-        if let checkpoint = writer?.readCheckpoint() {
-            state.restoreCheckpoint(checkpoint)
+        if let writer {
+            // Reads the checkpoint with the writer queue drained first and
+            // writes the restored state to the resume slot (SKY-64).
+            guard let restored = writer.restoreAfterDestruction(state) else { return }
+            state = restored
         } else {
+            // No writer (`--no-save`): no checkpoint to return to.
             state = SimulationState(seed: .random(in: .min ... .max))
         }
         saveTriggers = SaveTriggers(docked: state.docked != nil)
@@ -545,7 +549,6 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         #if SWIFTSKY_INSTRUMENTATION
         loggedHits = state.projectiles.hitCount
         #endif
-        writer?.write(state, to: .resume)
         state.unshareStorage()
     }
 
