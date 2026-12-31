@@ -11,7 +11,7 @@ struct StartingShipTests {
     private let data = StartingShip.lisiaLapa
 
     @Test("Lisia Łapa's data, as Phase1 already flew with it")
-    func data() {
+    func shipData() {
         #expect(data.name == "Lisia Łapa")
         #expect(data.cargoCapacity == 40)
         #expect(data.fuelCapacity == 120)
