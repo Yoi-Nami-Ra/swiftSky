@@ -49,11 +49,11 @@ struct ShieldClassTests {
         #expect(health(depleted, after: ShieldClass.resetWaitTicks + 1).shields == 100)
     }
 
-    @Test("A hit during the reset wait goes into the hull and does not restart the wait")
+    @Test("A hit during the reset wait goes past the shields and does not restart the wait")
     func resetHitDuringWait() {
         var state = Simulation.advance(state(.reset, damage: 100), ticks: 200)
         state.damage(10)
-        #expect(state.playerShip.health.hull == 90)
+        #expect(state.playerShip.armour.current == 90)
         #expect(health(state, after: ShieldClass.resetWaitTicks - 200).shields == 0)
         #expect(health(state, after: ShieldClass.resetWaitTicks - 200 + 1).shields == 100)
     }
@@ -145,10 +145,10 @@ struct ShieldClassTests {
         #expect(state.playerShip.health.shieldsOfflineRemaining == ShieldClass.onlineDelayTicks)
         state = Simulation.advance(state, ticks: ShieldClass.onlineDelayTicks - 1)
         state.damage(10)
-        #expect(state.playerShip.health.shields == 100 && state.playerShip.health.hull == 90)
+        #expect(state.playerShip.health.shields == 100 && state.playerShip.armour.current == 90)
         state = Simulation.advance(state, ticks: 1)
         state.damage(10)
-        #expect(state.playerShip.health.shields == 90 && state.playerShip.health.hull == 90)
+        #expect(state.playerShip.health.shields == 90 && state.playerShip.armour.current == 90)
     }
 
     @Test("Continuous shields neither recharge nor count their delay down while offline")

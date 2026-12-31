@@ -31,7 +31,7 @@ final class SaveStoreTests {
     }
 
     private func state(credits: Int) throws -> SimulationState {
-        let json = #"{"version":1,"system":"haven","credits":\#(credits),"ship":{"position":{"x":1,"y":2}}}"#
+        let json = #"{"version":1,"system":"haven","randomSeed":9,"credits":\#(credits),"ship":{"position":{"x":1,"y":2}}}"#
         return try SavedGame.decode(Data(json.utf8)).state(galaxy: galaxy, commodities: commodities)
     }
 

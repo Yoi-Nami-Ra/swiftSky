@@ -40,6 +40,9 @@ public enum DebugShieldAction: Sendable, Equatable {
             tickCount: state.tickCount,
             hull: ship.health.hull,
             shields: ship.health.shields,
+            armour: ship.armour.current,
+            internalDamage: ship.internalDamage.total,
+            cargo: ship.hold.used,
             charge: ship.energy.charge
         )
     }
@@ -53,6 +56,9 @@ struct DebugShieldLogLine: Equatable {
     let tickCount: UInt64
     let hull: Double
     let shields: Double
+    let armour: Double
+    let internalDamage: Double
+    let cargo: Int
     let charge: Double
 }
 #endif

@@ -10,6 +10,8 @@
   "credits": 940,
   "playerShipID": 1,
   "nextShipID": 2,
+  "randomSeed": 1234567890,
+  "randomDraws": 12,
   "ship": {
     "position": { "x": 120.5, "y": -40 },
     "velocity": { "x": 0, "y": 0 },
@@ -24,7 +26,9 @@
     "shieldOfflineTicks": 0,
     "shieldResetTicks": 0,
     "shieldCooldownTicks": 0,
-    "batteryCharge": 100
+    "batteryCharge": 100,
+    "armour": 100,
+    "internalDamage": { "engine": 7.5 }
   },
   "docked": "station"
 }
@@ -58,6 +62,10 @@ At most one of `docked`, `order`, `jump`:
 | `ship.shieldResetTicks` | int | 0 | `≥ 0` (SKY-120) |
 | `ship.shieldCooldownTicks` | int | 0 | `≥ 0` (SKY-120) |
 | `ship.batteryCharge` | double | 100 (full) | finite, `≥ 0`; above the battery's capacity it loads as full (SKY-119) |
+| `ship.armour` | double | 100 (full) | finite, `≥ 0`; above the ship's full armour it loads as full (SKY-121) |
+| `ship.internalDamage` | `{component id: points}` | `{}` | known id (`unknownID`), finite, `≥ 0`; above the component's maximum it loads as the maximum (SKY-121) |
+| `randomSeed` | uint64 | a fresh random one | any (SKY-121) |
+| `randomDraws` | uint64 | 0 | any; ignored without `randomSeed` (SKY-121) |
 | `docked` | body id | absent | a dockable body of `system`, else `unknownID` |
 | `order.destination` | `{x, y}` | absent | finite |
 | `order.dockBody` | body id | absent | as `docked` |
@@ -71,7 +79,7 @@ fail in the decoder as `malformed`; the finite checks cover values built in code
 0 items are not written. Extra keys are ignored.
 
 Not saved: planned path, autopilot phase, market screen, trade receipt, arrival fade, `screenOpen`,
-ship limits, maximum hull and shields, battery capacity and generator output (the code's defaults), other
+ship limits, maximum hull, shields and armour, battery capacity and generator output (the code's defaults), other
 ships, shots in flight and the gun's trigger and time to the next shot (SKY-60).
 
 ## State after a load

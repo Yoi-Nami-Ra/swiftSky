@@ -13,6 +13,7 @@
 /// so the array is fine.
 func bits(_ state: SimulationState) -> [UInt64] {
     [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health)
+        + armourBits(state.playerShip) + [state.random.seed, state.random.drawCount]
         + bits(state.playerShip.energy) + bits(state.playerShip.gun) + bits(state.projectiles)
         + bits(state.autopilot) + bits(state.plannedPath)
         + bits(state.docked)
@@ -115,6 +116,12 @@ func bits(_ health: ShipHealth) -> [UInt64] {
             health.rechargeDelayRemaining, health.shieldsOfflineRemaining, health.resetWaitRemaining,
             health.cooldownRemaining, ShieldClass.allCases.firstIndex(of: health.shieldClass) ?? -1,
         ].map { UInt64(bitPattern: Int64($0)) }
+}
+
+/// The armour and the damage behind it (SKY-121).
+func armourBits(_ ship: Ship) -> [UInt64] {
+    ([ship.armour.full, ship.armour.current] + ShipComponent.allCases.map { ship.internalDamage[$0] })
+        .map(\.bitPattern)
 }
 
 /// Generator and battery's exact bits (SKY-119), apart from the ship's for the same reason.

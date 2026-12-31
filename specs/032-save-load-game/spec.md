@@ -101,11 +101,12 @@ to after the ship is destroyed.
 - **FR-001**: A save MUST carry a format version (1) and: tick count, current system, credits, the
   player's ship (position, velocity, heading, turn rate, cargo capacity, hold, hull, shields, shield
   recharge delay and, since SKY-119, battery charge and, since SKY-120, shield class with its offline,
-  reset-wait and cooldown timers), the player's ship ID, the next ship ID, the
+  reset-wait and cooldown timers and, since SKY-121, armour and internal damage), the player's ship ID,
+  the next ship ID, since SKY-121 the random numbers' seed and draw count, the
   docked body, the move or dock order, and the jump in progress. It MUST be JSON.
 - **FR-002**: Systems, bodies and commodities MUST be stored by id, never by position in a list.
 - **FR-003**: Every key except the essential ones (version, current system, ship position) MUST be
-  optional with a safe default equal to the new game's value.
+  optional with a safe default equal to the new game's value; a missing random seed gets a fresh one.
 - **FR-004**: Only the player's ship is stored. The planned path, the market screen, the last trade
   receipt, the arrival fade and, since SKY-60, the shots in flight and the gun's state are not.
 - **FR-005**: A save MUST be rejected whole, by a named reason, when it is not readable, lacks an
@@ -115,8 +116,9 @@ to after the ship is destroyed.
 
 - **FR-006**: Loading MUST restore every stored value exactly, and MUST issue a move or dock order
   again from the saved ship, order an aligning jump again, and load a transitioning jump as arrived:
-  at the destination's edge, at rest, facing inward, with no fade. One exception to "exactly": a
-  battery charge above the ship's current capacity loads as a full battery (SKY-119).
+  at the destination's edge, at rest, facing inward, with no fade. The exceptions to "exactly": a
+  battery charge above the ship's current capacity loads as a full battery (SKY-119),
+  and armour or internal damage above its maximum loads as the maximum (SKY-121).
 - **FR-007**: A docked save MUST load docked, so the docked screen opens, with the market closed.
 - **FR-008**: The first frame after a load MUST draw the ship at its loaded pose, not blended from
   the origin.
