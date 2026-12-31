@@ -309,6 +309,9 @@ public struct GameSurfaceView: View {
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
         var debugGun = DebugGunOption(arguments: [])
 
+        /// `--debug-hostile`: whether a hostile raider spawns ahead of the ship (SKY-63).
+        var debugHostile = DebugHostileOption(arguments: [])
+
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
 
@@ -368,6 +371,7 @@ public struct GameSurfaceView: View {
             #if SWIFTSKY_INSTRUMENTATION
             var debugState = Self.debugInitialState(setup) ?? initialState
             if setup.debugGun.isOn { DebugGunOption.addTarget(to: &debugState) }
+            if setup.debugHostile.isOn { DebugHostileOption.addHostile(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
@@ -420,9 +424,11 @@ public struct GameSurfaceView: View {
         }
 
         #if SWIFTSKY_INSTRUMENTATION
-        /// The new game `--debug-shields`, `--debug-gun` or `--debug-jump-fuel` asks for, `nil` without any.
+        /// The new game `--debug-shields`, `--debug-gun`, `--debug-jump-fuel` or
+        /// `--debug-hostile` asks for, `nil` without any.
         private static func debugInitialState(_ setup: Setup) -> SimulationState? {
             guard setup.debugShieldClass != nil || setup.debugGun.isOn || setup.debugJumpFuel != nil
+                || setup.debugHostile.isOn
             else { return nil }
             var state = SimulationState(tickCount: 0, ship: Ship(
                 shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
@@ -608,6 +614,7 @@ public struct GameSurfaceView: View {
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
             setup.debugGun = DebugGunOption(arguments: arguments)
+            setup.debugHostile = DebugHostileOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -737,6 +744,7 @@ struct DebugSaveOption: Equatable {
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
             || DebugJumpFuelOption(arguments: arguments).amount != nil
             || DebugGunOption(arguments: arguments).isOn
+            || DebugHostileOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }
 }

@@ -91,6 +91,9 @@ public enum Simulation {
                 state.lastEngineActivity = .zero
             }
             if state.jumpFadeTicksRemaining > 0 { state.jumpFadeTicksRemaining -= 1 }
+            // Every other ship flies its tick too (SKY-63), after the player's motion
+            // and before the shots move, docked and jumping included.
+            state.stepOtherShips()
             state.finishTick()
             // The battery ran out this tick: the rest of the flight is unboosted (SKY-126).
             if boosting, !boostStopped, !state.booster.isOn {
@@ -179,6 +182,7 @@ public enum Simulation {
             state.lastEngineActivity = state.docked == nil
                 ? state.ships[state.playerShipSlot].step(input)
                 : .zero
+            state.stepOtherShips()
             state.finishTick()
         }
     }

@@ -78,7 +78,7 @@ that changes nothing but the receipt; the market screen, a SwiftUI management sc
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
 never-reused `ShipID` through a 32-slot fixed-capacity table in `SimulationState`; `playerShipID` names the flown ship,
-`nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
+`nextShipID` is saved by 032; every stored ship is stepped and drawn from SKY-63) and
 `specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
 rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
 ship from its blended pose, steady under Reduce Motion; no art) and
@@ -207,7 +207,8 @@ artifacts, keep them consistent with these templates.
   scan, the player slot mutated in place through an internal `_modify` subscript), and on
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
-  the player's ship is flown, traded with or drawn; other active ships are stored, and shots hit them (SKY-60).
+  the player's ship is traded with; every active ship is stepped and drawn, and shots hit them
+  (SKY-60, SKY-63).
 - `Sources/SwiftSkySimulation/StartingShip.swift` (SKY-122) — the starting ship as data:
   `StartingShip.lisiaLapa` is the one place her numbers are written (name, hold 40, tank 120 at
   0.2 per map unit, limits, generator 10/s, battery 100, continuous shields 100, hull 100, armour
@@ -267,8 +268,8 @@ artifacts, keep them consistent with these templates.
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
   too. `SimulationState.setFiring(_:)` is the trigger; the player's tap control is SKY-61 (below).
   `finishTick()` ends every tick of both `Simulation.advance` loops, after the
-  motion: shots move and hit (a swept test against `Ship.hitRadius`), then the player's gun fires, then `tickSystems()`; SKY-63
-  adds the other ships' guns, and their motion in `firstHit`. A shot hits any ship except its shooter, a docked
+  motion: shots move and hit (a swept test against `Ship.hitRadius`, meeting every ship where it
+  moved this tick), then every ship's gun fires and its `tickSystems()` runs (SKY-63). A shot hits any ship except its shooter, a docked
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
@@ -285,7 +286,20 @@ artifacts, keep them consistent with these templates.
   destroyed, on a player-ship switch, and on jump arrival. `Sources/SwiftSkyRendering/TargetOverlay.swift`
   draws the red ring with shield, armour and hull bars under the target (an empty bar draws no fill;
   sizes in world units, zooming with the ship), and the SKY-40 arrow placement in target red while
-  the target is off screen; other ships themselves are drawn from SKY-63.
+  the target is off screen; other ships themselves are drawn from SKY-63 (below).
+- `Sources/SwiftSkySimulation/HostileAI.swift` (SKY-63) — the lone raider: `Ship.hostile`
+  holds a `HostilePilot` (patrol, approach, attack, flee; detection 1,200, lose at 1,600,
+  firing distance 450, named constants there), spawned by `SimulationState.spawnHostile(at:)`
+  through the ship table and not saved, so a loaded game has none. Travel flies the pilot's
+  own autopilot; attack steers directly, holding firing distance and facing the player to
+  fire. Flee needs shields down plus hull, armour or internal damage past its threshold;
+  a fleeing hostile burns away and leaves the table beyond 3,000 units, never re-engaging.
+  A docked player is neither targeted nor attacked (the hostile patrols; SKY-96 may override).
+  Every non-player ship is stepped in both advance loops before `finishTick()`, and jump
+  arrival leaves other ships in the old system. Other ships draw under the player's from
+  `SimulationState.otherShips`; a hostile uses SKY-87's `npc-ship.png` from the rendering
+  resources, a byte-identical copy `verify.sh` checks. `--debug-hostile` spawns one 900
+  units ahead in a new game; no encounter spawns one in normal play yet (SKY-65).
 - `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
   flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
   a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
@@ -605,12 +619,12 @@ artifacts, keep them consistent with these templates.
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
-  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 190 units ahead; its
+  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with a ship at rest 190 units ahead; its
   key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62).
   `--debug-jump-fuel=N` starts a new game with N units of jump fuel, just outside the jump radius or, with `--debug-docked`,
   docked (SKY-116).
   `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
-  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields`, `--debug-gun` and `--debug-jump-fuel` imply `--no-save`, which wins.
+  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields`, `--debug-gun`, `--debug-hostile` and `--debug-jump-fuel` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

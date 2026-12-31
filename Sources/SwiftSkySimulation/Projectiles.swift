@@ -134,17 +134,25 @@ extension SimulationState {
         return true
     }
 
-    /// The rest of a tick, once the ship has moved or held still: the tick count, combat, then the shields
+    /// The rest of a tick, once every ship has moved or held still: the tick count, combat, then the shields
     /// and battery, which recharge docked or not (SKY-59, SKY-95, SKY-119), after the tick's draws. Shots
-    /// move before the gun fires, so a new one is at the muzzle at the end of its tick. Only the player's
-    /// ship until SKY-63 steps the others.
+    /// move before the guns fire, so a new one is at the muzzle at the end of its tick. Every active
+    /// ship's gun and systems tick, the player's and the others' alike (SKY-63); a docked or jumping
+    /// player's gun is already stopped by those transitions, so ticking it here fires nothing.
     mutating func finishTick() {
         tickCount += 1
         moveProjectiles()
         // A target the shots just killed clears before the gun can fire again (SKY-61).
         clearDeadCombatTarget()
-        tickGun(slot: playerShipSlot)
-        ships[playerShipSlot].tickSystems()
+        var slot = 0
+        var unseen = ships.count
+        while unseen > 0 {
+            defer { slot += 1 }
+            guard ships.id(inSlot: slot) != nil else { continue }
+            unseen -= 1
+            tickGun(slot: slot)
+            ships[slot].tickSystems()
+        }
     }
 
     private mutating func tickGun(slot: Int) {
@@ -212,10 +220,9 @@ extension SimulationState {
             guard let id = ships.id(inSlot: slot) else { continue }
             unseen -= 1
             guard id != shot.shooter, !isDocked(slot: slot), !ships[slot].health.isDestroyed else { continue }
-            // The ship has already moved this tick; the other ships do not move until SKY-63.
-            let shipStep = slot == playerShipSlot
-                ? ships[slot].velocity * FixedTimestep.tickDuration
-                : .zero
+            // Every ship has already moved this tick (SKY-63): the test starts from
+            // where it was at the tick's start and moves with it.
+            let shipStep = ships[slot].velocity * FixedTimestep.tickDuration
             let start = ships[slot].position - shipStep
             if let fraction = Self.contact(
                 from: shot.position - start, moving: step - shipStep, radius: Ship.hitRadius

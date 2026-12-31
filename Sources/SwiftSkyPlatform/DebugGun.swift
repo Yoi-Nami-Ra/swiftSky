@@ -5,8 +5,9 @@
 #if SWIFTSKY_INSTRUMENTATION
 import SwiftSkySimulation
 
-/// `--debug-gun`: a new game with a second ship at rest straight ahead, which nothing draws, and the
-/// `KeyBindings` debug key that starts and stops the gun. Implies `--no-save`. `--debug-gun=rapid` does the
+/// `--debug-gun`: a new game with a second ship at rest straight ahead — drawn since SKY-63,
+/// like every other ship — and the `KeyBindings` debug key that starts and stops the gun.
+/// Implies `--no-save`. `--debug-gun=rapid` does the
 /// same with `rapidGun`.
 struct DebugGunOption: Equatable {
     static let argument = "--debug-gun"

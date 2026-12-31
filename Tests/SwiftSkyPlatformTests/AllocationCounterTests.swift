@@ -227,7 +227,13 @@ struct AllocationCounterTests {
     // Release build shows the plain zero.
     @Test("Firing, flying, hitting and expiring with 200 shots in flight adds no allocation per tick")
     func projectilesAllocateNothing() {
-        let idle = countAdvancing { _ in }
+        // The same resting ship in both games (SKY-63 steps it in both), so the
+        // comparison measures the shots only.
+        let idle = countAdvancing { state in
+            state.insertShip(Ship(
+                position: Vector2(x: 300, y: 0), velocity: .zero, heading: 0, angularVelocity: 0
+            ))
+        }
         let fight = countAdvancing { state in
             state.insertShip(Ship(
                 position: Vector2(x: 300, y: 0), velocity: .zero, heading: 0, angularVelocity: 0

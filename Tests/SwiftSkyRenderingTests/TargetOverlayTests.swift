@@ -20,14 +20,17 @@ struct TargetOverlayTests {
     @Test("No target, no overlay")
     func noTarget() throws {
         let camera = try #require(Camera(surface: surface, centre: .zero))
-        #expect(TargetOverlay(state: SimulationState(), camera: camera, surface: surface) == nil)
+        #expect(TargetOverlay(state: SimulationState(), camera: camera, surface: surface, tickFraction: 1) == nil)
     }
 
     @Test("On screen: centre in pixels, full fractions, no arrow")
     func onScreen() throws {
         let camera = try #require(Camera(surface: surface, centre: .zero))
         let overlay = try #require(
-            TargetOverlay(state: state(targetAt: Vector2(x: 100, y: 50)), camera: camera, surface: surface)
+            TargetOverlay(
+                state: state(targetAt: Vector2(x: 100, y: 50)), camera: camera,
+                surface: surface, tickFraction: 1
+            )
         )
         // 400×300 pt surface, centre (200, 150); the target is 100 right and 50 up, at 2×.
         #expect(overlay.centrePixels == Vector2(x: 600, y: 200))
@@ -41,7 +44,10 @@ struct TargetOverlayTests {
     func bars() throws {
         let camera = try #require(Camera(surface: surface, centre: .zero))
         let overlay = try #require(
-            TargetOverlay(state: state(targetAt: Vector2(x: 0, y: 100)), camera: camera, surface: surface)
+            TargetOverlay(
+                state: state(targetAt: Vector2(x: 0, y: 100)), camera: camera,
+                surface: surface, tickFraction: 1
+            )
         )
         let shields = overlay.bar(0)
         let armour = overlay.bar(1)
@@ -59,7 +65,10 @@ struct TargetOverlayTests {
     func offScreen() throws {
         let camera = try #require(Camera(surface: surface, centre: .zero))
         let overlay = try #require(
-            TargetOverlay(state: state(targetAt: Vector2(x: 2_000, y: 0)), camera: camera, surface: surface)
+            TargetOverlay(
+                state: state(targetAt: Vector2(x: 2_000, y: 0)), camera: camera,
+                surface: surface, tickFraction: 1
+            )
         )
         let arrow = try #require(overlay.arrow)
         #expect(arrow.direction.x > 0.99)
@@ -68,7 +77,12 @@ struct TargetOverlayTests {
 
     @Test("No camera, no overlay")
     func noCamera() {
-        #expect(TargetOverlay(state: state(targetAt: Vector2(x: 0, y: 100)), camera: nil, surface: surface) == nil)
+        #expect(
+            TargetOverlay(
+                state: state(targetAt: Vector2(x: 0, y: 100)), camera: nil,
+                surface: surface, tickFraction: 1
+            ) == nil
+        )
     }
 }
 
@@ -80,14 +94,16 @@ extension TargetOverlayTests {
             TargetOverlay(
                 state: target,
                 camera: Camera(surface: surface, centre: .zero),
-                surface: surface
+                surface: surface,
+                tickFraction: 1
             )
         )
         let zoomedIn = try #require(
             TargetOverlay(
                 state: target,
                 camera: Camera(surface: surface, centre: .zero, zoom: 2),
-                surface: surface
+                surface: surface,
+                tickFraction: 1
             )
         )
         // The centre follows the camera mapping; every size doubles with the zoom.
@@ -98,5 +114,30 @@ extension TargetOverlayTests {
             == (standardBar.trackEnd.x - standardBar.start.x) * 2)
         #expect(zoomedBar.start.y - zoomedIn.centrePixels.y
             == (standardBar.start.y - standard.centrePixels.y) * 2)
+    }
+}
+
+extension TargetOverlayTests {
+    @Test("A moving target's ring sits between ticks, on the drawn ship")
+    func movingTargetBetweenTicks() throws {
+        var state = SimulationState()
+        // 60 units per second is one unit per tick; at tickFraction 0 the ship is
+        // drawn one unit behind its latest tick, and the ring with it.
+        let position = Vector2(x: 100, y: 50)
+        state.insertShip(Ship(
+            position: position, velocity: Vector2(x: 60, y: 0), heading: 0, angularVelocity: 0
+        ))
+        _ = state.tapCombatTarget(at: position)
+        let camera = try #require(Camera(surface: surface, centre: .zero))
+        let latest = try #require(
+            TargetOverlay(state: state, camera: camera, surface: surface, tickFraction: 1)
+        )
+        let between = try #require(
+            TargetOverlay(state: state, camera: camera, surface: surface, tickFraction: 0)
+        )
+        #expect(latest.centrePixels == Vector2(x: 600, y: 200))
+        // One world unit back at 2x backing scale: two pixels left, same height.
+        #expect(between.centrePixels == Vector2(x: 598, y: 200))
+        #expect(between.bar(0).start.x == latest.bar(0).start.x - 2)
     }
 }

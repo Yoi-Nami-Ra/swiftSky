@@ -52,8 +52,27 @@ description: |
   fleeing ships jump away or only burn away; difficulty tuning values.
   Done when: criteria above pass headlessly and a hostile spawns, attacks
   and flees in play on macOS and iOS (manual-test checklist).
+
+  Implementation decisions (SKY-63):
+  - Detection 1,200 units, lose the target at 1,600, firing distance 450,
+    back to approach beyond 675; all named constants in HostileAI.swift.
+  - Travel (patrol, approach, flee) flies autopilot orders; attack steers
+    directly, holding firing distance and facing the player to fire, as the
+    player manoeuvres while firing (SKY-61). Same motion, energy, shield
+    and armour models; no separate NPC physics or damage path.
+  - A docked player is neither targeted nor attacked; the hostile returns
+    to patrol. SKY-96 may override per station area later.
+  - Fleeing burns away (no jump) and leaves the active table beyond 3,000
+    units from the player; it never re-engages.
+  - Every non-player ship is now stepped, drawn, and ticks its gun and
+    systems; jump arrival leaves other ships in the old system.
+  - No encounter spawns a hostile in normal play yet (that is SKY-65's
+    bounty target); `--debug-hostile` spawns one for manual testing.
+  - Drawing uses SKY-87's npc-ship.png from the rendering resources, a
+    byte-identical copy verify.sh checks; a missing copy is a
+    RendererError, never a fallback to the ship sprite.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58

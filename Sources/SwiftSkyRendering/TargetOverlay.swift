@@ -29,6 +29,20 @@ enum TargetOverlayStyle {
     static let trackColour = OrderOverlayStyle.srgbColour(red: 0.35, green: 0.35, blue: 0.35, strength: 0.55)
 }
 
+/// Where a ship is drawn between ticks (SKY-63): backed along its velocity by the
+/// unticked fraction, the same moment for the ship's sprite and for anything drawn
+/// on it — the target ring, bars and arrow included — so they never drift apart.
+/// `tickFraction` 1 is the latest tick itself.
+enum BetweenTicks {
+    static func position(_ position: Vector2, velocity: Vector2, tickFraction: Double) -> Vector2 {
+        position - velocity * ((1 - tickFraction) * FixedTimestep.tickDuration)
+    }
+
+    static func heading(_ heading: Double, angularVelocity: Double, tickFraction: Double) -> Double {
+        heading - angularVelocity * (1 - tickFraction) * FixedTimestep.tickDuration
+    }
+}
+
 /// What one frame draws of the selected combat target (SKY-61), in surface pixels from the
 /// top-left corner, +y down — the `OrderOverlay` shape: built every frame from the state,
 /// kept by nothing, allocating nothing.
@@ -54,11 +68,15 @@ struct TargetOverlay: Sendable, Equatable {
     let surfaceWidthPixels: Double
     let surfaceHeightPixels: Double
 
-    init?(state: SimulationState, camera: Camera?, surface: RenderSurface) {
+    init?(state: SimulationState, camera: Camera?, surface: RenderSurface, tickFraction: Double) {
         guard let target = state.combatTarget, let camera else { return nil }
         let scale = surface.backingScale
         guard scale.isFinite, scale > 0 else { return nil }
-        let view = camera.view(fromWorld: target.position)
+        // The ring sits on the ship as drawn, between ticks, not on the latest tick.
+        let drawnPosition = BetweenTicks.position(
+            target.position, velocity: target.velocity, tickFraction: tickFraction
+        )
+        let view = camera.view(fromWorld: drawnPosition)
         guard view.x.isFinite, view.y.isFinite else { return nil }
 
         centrePixels = view * scale
@@ -68,7 +86,7 @@ struct TargetOverlay: Sendable, Equatable {
         armourFraction = Self.fraction(target.armour.current, of: target.armour.full)
         hullFraction = Self.fraction(target.health.hull, of: target.health.maxHull)
         arrow = OffScreenArrowPlacement(
-            targetPosition: target.position, size: GameSpace.shipLength,
+            targetPosition: drawnPosition, size: GameSpace.shipLength,
             camera: camera, surface: surface
         )
         surfaceWidthPixels = Double(surface.widthPixels)
