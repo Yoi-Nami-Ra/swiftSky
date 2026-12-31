@@ -106,10 +106,10 @@ struct PauseHUDPlacementTests {
         let insets = surface.safeAreaInsets
         let width = Double(surface.widthPixels) / surface.backingScale
         let bottom = Double(surface.heightPixels) / surface.backingScale - insets.bottom - 16
-        let small = PauseHUDPlacement.jumpPlateRect(size: CGSize(width: 90, height: 40), surface: surface)
-        #expect(small.size == CGSize(width: 90, height: 40))
+        let small = PauseHUDPlacement.jumpPlateRect(size: CGSize(width: 80, height: 40), surface: surface)
+        #expect(small.size == CGSize(width: 80, height: 40))
         #expect(wholePixels(small, surface))
-        for size in [CGSize(width: 90, height: 40), CGSize(width: 5_000, height: 100), CGSize(width: 100, height: 5_000)] {
+        for size in [CGSize(width: 80, height: 40), CGSize(width: 5_000, height: 100), CGSize(width: 100, height: 5_000)] {
             let rect = PauseHUDPlacement.jumpPlateRect(size: size, surface: surface)
             #expect(abs(Double(rect.minX) - insets.left - 16) <= 0.5 / surface.backingScale + 1e-9)
             #expect(abs(Double(rect.maxY) - bottom) <= 0.5 / surface.backingScale + 1e-9)
