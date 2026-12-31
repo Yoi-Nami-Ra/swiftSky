@@ -30,7 +30,8 @@ struct LootTests {
     private func hold(_ entries: [(amount: Int, index: Int, size: Int)], capacity: Int = 40) -> CargoHold {
         var hold = CargoHold(capacity: capacity)
         for entry in entries {
-            #expect(hold.add(entry.amount, of: entry.index, size: entry.size) == nil)
+            let rejection = hold.add(entry.amount, of: entry.index, size: entry.size)
+            #expect(rejection == nil)
         }
         return hold
     }
@@ -41,7 +42,8 @@ struct LootTests {
         // Three of commodity 0 loaded; one is destroyed through armour
         // penetration (SKY-121) before the ship dies, so only two can drop.
         var cargo = hold([(3, 0, 2), (4, 1, 1)])
-        #expect(cargo.loseItem(at: 0) == 0)
+        let lost = cargo.loseItem(at: 0)
+        #expect(lost == 0)
         guard case .success(let id) = state.insertShip(wreck(hold: cargo)) else {
             Issue.record("ship was not inserted")
             return
@@ -174,8 +176,10 @@ struct LootTests {
         #expect(state.playerDestroyed)
         #expect(state.autopilot.order == nil)
         // No orders or fire from a destroyed ship.
-        #expect(!state.setOrder(to: Vector2(x: 0, y: 0)))
-        #expect(!state.setFiring(true))
+        let ordered = state.setOrder(to: Vector2(x: 0, y: 0))
+        #expect(!ordered)
+        let firing = state.setFiring(true)
+        #expect(!firing)
 
         state.restoreCheckpoint(checkpoint)
         #expect(state == checkpoint)
