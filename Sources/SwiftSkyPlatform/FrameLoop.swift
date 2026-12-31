@@ -114,6 +114,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// publishes only around docking. Loop thread only.
     private var pausePublisher = PausePublisher()
 
+    /// When the jump status is published (SKY-116).
+    private var jumpStatusPublisher = JumpStatusPublisher()
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -659,13 +662,25 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         case .jumpRequested(let reduceMotion):
             // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
             // (SKY-56) selects a destination, the interim trigger jumps to the
-            // first lane neighbour; the logic entry point already takes the
+            // first charted lane neighbour; the logic entry point already takes the
             // explicit destination and refuses inside the radius, docked, or
             // mid-jump, changing nothing.
             if let galaxy,
-               let destination = galaxy.neighbours(of: state.currentSystemIndex).first {
-                _ = state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+               let destination = JumpStatus.destination(for: state, galaxy: galaxy) {
+                jumpStatusPublisher.noteOrder(
+                    state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
+                )
             }
+        case .emergencyJumpRequested(let reduceMotion):
+            if let galaxy {
+                jumpStatusPublisher.noteOrder(
+                    state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: reduceMotion)
+                )
+            }
+        case .refuelRequested:
+            state.refuel()
+        case .jumpHUDChanged(let texture):
+            renderer.jumpHUD = texture
         case .pauseToggleRequested:
             state.togglePause()
         case .pauseHUDChanged(let textures):
@@ -800,6 +815,17 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Publishes the jump status on this loop's first frame and on every change (SKY-116).
+    private func publishJumpStatus() {
+        guard let status = jumpStatusPublisher.next(state: state, galaxy: galaxy, timestamp: frameTimestamp)
+        else { return }
+        let sequence = DispatchTime.now().uptimeNanoseconds
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(jumpStatus: status, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -856,6 +882,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // sits here precisely so the counter never sees it (FR-006, SC-003).
         publishScreenSnapshot()
         publishPaused()
+        publishJumpStatus()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
 

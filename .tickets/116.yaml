@@ -45,7 +45,7 @@ description: |
   - Manual test: jump until fuel runs low, rejection shows the
     reason, dock and refuel, jump again (manual-test checklist).
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: high
 parent: 48

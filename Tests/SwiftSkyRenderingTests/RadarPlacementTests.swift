@@ -111,4 +111,23 @@ struct RadarPlacementTests {
         radar.arrange(avoiding: button)
         try checkLayout(radar, button: button)
     }
+
+    /// The plate's usual size, and one that spans the phone's whole width at large text sizes.
+    @Test("Indicators keep clear of the jump fuel plate", arguments: [
+        CGSize(width: 240, height: 60), CGSize(width: 600, height: 300),
+    ])
+    func jumpPlate(size: CGSize) throws {
+        let plate = PauseHUDPlacement.jumpPlateRect(size: size, surface: phone)
+        // Aim straight at the plate's centre, and at its corner of the screen.
+        for aim in [Vector2(x: plate.midX, y: plate.midY), Vector2(x: plate.minX, y: plate.maxY)] {
+            let target = Vector2(x: (aim.x - 195) * 40, y: (422 - aim.y) * 40)
+            var radar = RadarPlacement()
+            let item = try #require(indicator(at: target, size: 600, kind: .star))
+            #expect(plate.contains(CGPoint(x: item.centre.x, y: item.centre.y)))
+            radar.add(item, distance: 1)
+            radar.add(try #require(indicator(at: target)), distance: 2)
+            radar.arrange(avoiding: PauseHUDPlacement.buttonRect(surface: phone), plate: plate)
+            try checkLayout(radar, button: plate)
+        }
+    }
 }

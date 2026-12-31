@@ -18,22 +18,7 @@ enum PauseHUDBitmaps {
     ///   current one. macOS has no app-wide Dynamic Type (033 research R8).
     @MainActor
     static func images(dynamicTypeSize: DynamicTypeSize? = nil) -> PauseHUDImages {
-        #if os(macOS)
-        let font = NSFont.preferredFont(forTextStyle: .title2) as CTFont
-        #else
-        let traits = dynamicTypeSize.map {
-            UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0))
-        }
-        let font = UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits) as CTFont
-        #endif
-
-        let line = CTLineCreateWithAttributedString(NSAttributedString(
-            string: UserFacingText.pausePaused,
-            attributes: [
-                NSAttributedString.Key(kCTFontAttributeName as String): font,
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
-            ]
-        ))
+        let line = line(UserFacingText.pausePaused, font: font(.title2, dynamicTypeSize: dynamicTypeSize))
         var ascent = CGFloat.zero, descent = CGFloat.zero
         let textWidth = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
         let wordSize = CGSize(width: ceil(textWidth) + 32, height: ceil(ascent + descent) + 16)
@@ -60,6 +45,52 @@ enum PauseHUDBitmaps {
             },
             wordSize: wordSize
         )
+    }
+
+    /// The jump fuel plate (SKY-116): `lines`, top to bottom, on one plate.
+    @MainActor
+    static func jumpPlate(lines: [String], dynamicTypeSize: DynamicTypeSize? = nil) -> JumpHUDImage {
+        let font = font(.body, dynamicTypeSize: dynamicTypeSize)
+        let descent = CTFontGetDescent(font)
+        let lineHeight = ceil(CTFontGetAscent(font) + descent + 4)
+        let lines = lines.map { line($0, font: font) }
+        let width = lines.map { CTLineGetTypographicBounds($0, nil, nil, nil) }.max() ?? 0
+        let size = CGSize(width: ceil(width) + 24, height: lineHeight * Double(lines.count) + 12)
+        let image = plate(size) { context in
+            for (index, line) in lines.reversed().enumerated() {
+                context.textPosition = CGPoint(x: 12, y: 8 + descent + lineHeight * Double(index))
+                CTLineDraw(line, context)
+            }
+        }
+        return JumpHUDImage(image: image, size: size)
+    }
+
+    #if os(macOS)
+    private typealias TextStyle = NSFont.TextStyle
+    #else
+    private typealias TextStyle = UIFont.TextStyle
+    #endif
+
+    @MainActor
+    private static func font(_ style: TextStyle, dynamicTypeSize: DynamicTypeSize?) -> CTFont {
+        #if os(macOS)
+        return NSFont.preferredFont(forTextStyle: style) as CTFont
+        #else
+        let traits = dynamicTypeSize.map {
+            UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0))
+        }
+        return UIFont.preferredFont(forTextStyle: style, compatibleWith: traits) as CTFont
+        #endif
+    }
+
+    private static func line(_ text: String, font: CTFont) -> CTLine {
+        CTLineCreateWithAttributedString(NSAttributedString(
+            string: text,
+            attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
+            ]
+        ))
     }
 
     /// A dark rounded plate of `size` points with `draw`'s white marks on it, in point coordinates from

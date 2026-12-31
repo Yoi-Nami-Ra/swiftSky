@@ -49,6 +49,9 @@ public final class Renderer {
     /// draws none.
     public var pauseHUD: PauseHUDTextures?
 
+    /// The jump fuel plate (SKY-116), set by the frame loop; `nil` draws none.
+    public var jumpHUD: JumpHUDTexture?
+
     /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
     /// layer, which also takes its taps, while `showsPauseButton(docked:)` says it is drawn.
     public var hasPauseButton = false
@@ -134,7 +137,7 @@ public final class Renderer {
     /// black quad instead, for the checks that expect a uniformly black surface. Instrumented builds only.
     public var drawsBackground = true
 
-    /// Whether to draw the pause HUD (033). `false` for `--no-pause-hud`, for the checks that expect
+    /// Whether to draw the pause HUD (033) and the jump fuel plate (SKY-116). `false` for `--no-pause-hud`, for the checks that expect
     /// no draw beyond their own or a uniformly black surface. Instrumented builds only.
     public var drawsPauseHUD = true
     #endif
@@ -335,6 +338,9 @@ public final class Renderer {
             )
         }
 
+        // The jump fuel plate over the world (SKY-116); the radar layer keeps clear of it.
+        encodeJumpHUD(surface: surface, encoder: encoder)
+
         // The radar layer over the world, under the text (034 FR-001, SKY-44): an edge indicator for
         // each off-screen body. No distance label.
         encodeRadar(
@@ -393,6 +399,23 @@ public final class Renderer {
         return hasPauseButton && pauseHUD != nil && !docked
     }
 
+    /// Draws the jump fuel plate, or nothing before it is set or, in instrumented builds, under
+    /// `--no-pause-hud`.
+    private func encodeJumpHUD(surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return }
+        #endif
+        jumpHUD?.encode(surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
+    }
+
+    /// Where the jump fuel plate is drawn, or `nil` when `encodeJumpHUD` draws none.
+    private func jumpPlateRect(surface: RenderSurface) -> CGRect? {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return nil }
+        #endif
+        return jumpHUD?.rect(surface: surface)
+    }
+
     /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -424,7 +447,7 @@ public final class Renderer {
 
     /// Draws the radar layer: one edge indicator for each body of the current
     /// system with nothing of it on screen (034 FR-001, SKY-44), clear of the
-    /// pause button while it is drawn. Nothing without a camera or, in
+    /// pause button and the jump fuel plate (SKY-116) while they are drawn. Nothing without a camera or, in
     /// instrumented builds, under `--no-bodies` with the bodies it points to.
     /// Allocation-free: the placement is a stack value.
     private func encodeRadar(
@@ -439,7 +462,8 @@ public final class Renderer {
         #endif
         let radar = RadarPlacement(
             bodies: bodies, camera: camera, surface: surface,
-            pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil
+            pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil,
+            jumpPlate: jumpPlateRect(surface: surface)
         )
         var index = 0
         while index < radar.count {

@@ -282,13 +282,14 @@ artifacts, keep them consistent with these templates.
   feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
   publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
   `PausePublisher` does so on a loop's first frame and on every change.
-- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to; only `pause` so far.
+- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to: Space pauses, `j` jumps and `e` orders the emergency jump
+  (SKY-116), besides the debug keys.
 - `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
   `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
   the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
   the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
   tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`).
-  `--no-pause-hud` (instrumented builds) draws neither.
+  `--no-pause-hud` (instrumented builds) draws neither, nor the jump fuel plate (SKY-116).
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
@@ -381,8 +382,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift`, `RadarPlacement.swift` and
   `OffScreenArrow.swift` (034, SKY-40; SKY-44) — the radar layer: an edge indicator for every body of the
   current system with nothing of it on screen (star: large triangle, planet: small triangle, station:
-  diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other and the pause
-  button. A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
+  diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other, the pause
+  button and the jump fuel plate (SKY-116). A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
   circle per kind; re-measure it when a body sprite changes).
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
@@ -399,6 +400,25 @@ artifacts, keep them consistent with these templates.
   a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
   dockable; the launch system's station "Cradle" (index 3) carries radius 100.
 - `Sources/SwiftSkySimulation/Jump.swift` (029, SKY-55) — the jump rules: radius 6,000 (strict), named rejections, alignment by turn-only input, transition countdown, arrival at the edge facing the origin; `SimulationState.currentSystemIndex`/`jump`, run from `Simulation.advance`'s loop, never the shared tick.
+- `Sources/SwiftSkySimulation/Chart.swift` (SKY-117) — the player's chart: a `ChartState` (`unknown`,
+  `known-unlicensed`, `licensed`, `story-hidden`) per system and per lane, by system id, in
+  `SimulationState.chart`. `GalaxyChart` stores only what differs from the new game's all-licensed chart, and the
+  save holds the same. `GalaxyMap.chartedRoute(from:to:chart:)` routes over known lanes and systems only, with
+  each leg's legality; `setJumpOrder` refuses an uncharted lane or destination by name and flags an unlicensed
+  one with `JumpOrder.isIllegal`.
+- `Sources/SwiftSkySimulation/JumpFuel.swift` (SKY-116) — `Ship.fuel` and every value of jump fuel: a tank of 120
+  units and 0.2 units per map unit, each jump rounded up. `setJumpOrder` refuses with `insufficientFuel`; the fuel
+  is taken when alignment ends and the transition starts, so a cancelled jump uses none and a save past that point
+  is already charged. `SimulationState.refuel()` fills the tank free of charge while docked.
+  `setEmergencyJumpOrder` takes a ship that cannot reach Haven (`GalaxyMap.homeIndex`) on its fuel straight there,
+  whatever the lanes and chart say, for 250 credits, never taking the wallet below 100 and never refused for
+  lack of credits. A jump uses no battery energy and leaves the shields up.
+- `Sources/SwiftSkyPlatform/JumpStatus.swift` and `Sources/SwiftSkyRendering/JumpHUD.swift` (SKY-116) — the fuel
+  plate at the bottom left: fuel, the next jump and its cost, the emergency jump when on offer, and for 5 s why the last
+  jump was refused. `FrameLoop` publishes a `JumpStatus` to `ScreenModel` on change, apart from
+  `ScreenChannel`; the main thread draws the plate with `PauseHUDBitmaps.jumpPlate` and posts the texture back.
+  The docked screen reads the same status for its fuel line and Refuel button, and the surface's accessibility
+  value says it.
 - `Sources/SwiftSkySimulation/GalaxyMap.swift` (SKY-54) — the galaxy: each system with a map position, two-way
   jump lanes, and `route(from:to:)` (fewest jumps by system index, `nil` when unconnected). Decoded in
   `StarSystemList.swift` from the same `star-systems.json` (`mapPosition` per system, top-level `lanes`); only
@@ -544,7 +564,7 @@ artifacts, keep them consistent with these templates.
   `--no-background` draws plain black instead of the space image (SKY-35) and
   `--no-bodies` stops the star system's bodies (024) and the radar layer (034, SKY-44); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
-  expect; on iOS add `--no-pause-hud` (033). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
+  expect; add `--no-pause-hud` (033, SKY-116). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
   faint world-fixed grid (023). `--debug-main-stall`
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
@@ -553,8 +573,11 @@ artifacts, keep them consistent with these templates.
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
   `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 190 units ahead; its
-  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
-  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields` and `--debug-gun` imply `--no-save`, which wins.
+  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62).
+  `--debug-jump-fuel=N` starts a new game with N units of jump fuel, just outside the jump radius or, with `--debug-docked`,
+  docked (SKY-116).
+  `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields`, `--debug-gun` and `--debug-jump-fuel` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

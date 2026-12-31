@@ -88,9 +88,11 @@ final class MetalSurfaceView: PlatformView {
         #endif
     }
 
-    /// The surface says "Paused" while it is, and offers the other state as an action (033 FR-008).
-    func updatePauseAccessibility(paused: Bool) {
-        let value = paused ? UserFacingText.pausePaused : nil
+    /// The surface says "Paused" while it is, and offers the other state as an action (033 FR-008). It
+    /// also says what the jump fuel plate shows (SKY-116).
+    func updateGameAccessibility(paused: Bool, jumpText: String?) {
+        let parts = [paused ? UserFacingText.pausePaused : nil, jumpText].compactMap(\.self)
+        let value = parts.isEmpty ? nil : parts.joined(separator: "\n")
         let name = paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause
         #if os(macOS)
         setAccessibilityValue(value)

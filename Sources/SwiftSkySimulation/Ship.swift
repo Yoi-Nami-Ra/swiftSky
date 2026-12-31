@@ -122,6 +122,9 @@ public struct Ship: Sendable, Equatable {
     /// Generator and battery (SKY-119). Motion and autopilot never read it.
     public internal(set) var energy: ShipEnergy
 
+    /// Jump fuel (SKY-116). Motion and autopilot never read it; used only by jumps.
+    public internal(set) var fuel: JumpFuel
+
     /// The forward-firing gun (SKY-60). Motion and autopilot never read it.
     public internal(set) var gun: Gun
 
@@ -157,6 +160,7 @@ public struct Ship: Sendable, Equatable {
         self.armour = ShipArmour()
         self.internalDamage = InternalDamage()
         self.energy = .launch
+        self.fuel = .launch
         self.gun = Gun()
     }
 

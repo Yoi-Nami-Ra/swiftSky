@@ -65,7 +65,8 @@ public struct GameSurfaceView: View {
             MetalSurface(
                 device: ready.device,
                 screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
-                paused: ready.screenModel.paused
+                paused: ready.screenModel.paused,
+                jumpText: jumpLines(ready).map { $0.joined(separator: "\n") }
             ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
@@ -105,6 +106,7 @@ public struct GameSurfaceView: View {
             // A new text size needs new pause HUD textures, built here and swapped in by the loop
             // (033 FR-006). A failed rebuild keeps the old ones.
             .onChange(of: dynamicTypeSize) { _, size in
+                updateJumpHUD(ready, dynamicTypeSize: size)
                 do throws(RendererError) {
                     let textures = try ready.renderer.pauseHUDBuilder
                         .textures(PauseHUDBitmaps.images(dynamicTypeSize: size))
@@ -115,10 +117,21 @@ public struct GameSurfaceView: View {
                         .error("pause HUD not rebuilt: \(error.diagnosticCode, privacy: .public)")
                 }
             }
+            // The jump fuel plate, rebuilt for every new status; a refusal is announced (SKY-116).
+            .onChange(of: ready.screenModel.jumpStatus) { old, status in
+                updateJumpHUD(ready, dynamicTypeSize: dynamicTypeSize)
+                if let rejection = status?.rejection, status?.rejectionCount != old?.rejectionCount {
+                    AccessibilityNotification.Announcement(UserFacingText.jumpRejection(rejection)).post()
+                }
+            }
+            .onKeyPress(keys.emergencyJump, phases: .down) { _ in
+                host.post(.emergencyJumpRequested(reduceMotion: reduceMotion))
+                return .handled
+            }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
-            // (SKY-56) selects a destination: `j` orders a jump to the first lane
+            // (SKY-56) selects a destination: `j` orders a jump to the first charted lane
             // neighbour; the logic refuses it inside the jump radius or docked.
-            .onKeyPress(KeyEquivalent("j")) {
+            .onKeyPress(keys.jump) {
                 host.post(.jumpRequested(reduceMotion: reduceMotion))
                 return .handled
             }
@@ -192,6 +205,32 @@ public struct GameSurfaceView: View {
         }
     }
 
+    /// The jump fuel plate's lines (SKY-116), `nil` before the first status.
+    private func jumpLines(_ ready: Setup) -> [String]? {
+        #if os(macOS)
+        let jumpKey: String? = keys.jump.character.uppercased()
+        let emergencyKey: String? = keys.emergencyJump.character.uppercased()
+        #else
+        let jumpKey: String? = nil
+        let emergencyKey: String? = nil
+        #endif
+        return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey) { index in
+            ready.galaxy?.systems[index].system.name ?? ""
+        }
+    }
+
+    /// Builds the plate and hands it to the loop. A failed build keeps the old one.
+    private func updateJumpHUD(_ ready: Setup, dynamicTypeSize: DynamicTypeSize) {
+        guard let lines = jumpLines(ready) else { return }
+        do throws(RendererError) {
+            let plate = PauseHUDBitmaps.jumpPlate(lines: lines, dynamicTypeSize: dynamicTypeSize)
+            host.post(.jumpHUDChanged(try ready.renderer.pauseHUDBuilder.texture(plate)))
+        } catch {
+            Logger(subsystem: "com.swiftsky.app", category: "renderer")
+                .error("jump fuel plate not rebuilt: \(error.diagnosticCode, privacy: .public)")
+        }
+    }
+
     /// Device and renderer — everything that can fail, resolved before the loop exists.
     struct Setup {
         let device: any MTLDevice
@@ -254,6 +293,9 @@ public struct GameSurfaceView: View {
         /// (SKY-120).
         var debugShieldClass: ShieldClass?
 
+        /// `--debug-jump-fuel`: the fuel a new game starts with (SKY-116).
+        var debugJumpFuel: Int?
+
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
         var debugGun = DebugGunOption(arguments: [])
 
@@ -314,12 +356,7 @@ public struct GameSurfaceView: View {
             // debug arguments (FR-012). The market data rides in both, beside the launch system
             // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
-            var debugState = initialState
-            if setup.debugShieldClass != nil || setup.debugGun.isOn {
-                debugState = SimulationState(tickCount: 0, ship: Ship(
-                    shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
-                ))
-            }
+            var debugState = Self.debugInitialState(setup) ?? initialState
             if setup.debugGun.isOn { DebugGunOption.addTarget(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
@@ -371,6 +408,19 @@ public struct GameSurfaceView: View {
             ) { [weak created] _ in created?.post(.willTerminate) }
             #endif
         }
+
+        #if SWIFTSKY_INSTRUMENTATION
+        /// The new game `--debug-shields`, `--debug-gun` or `--debug-jump-fuel` asks for, `nil` without any.
+        private static func debugInitialState(_ setup: Setup) -> SimulationState? {
+            guard setup.debugShieldClass != nil || setup.debugGun.isOn || setup.debugJumpFuel != nil
+            else { return nil }
+            var state = SimulationState(tickCount: 0, ship: Ship(
+                shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
+            ))
+            if let amount = setup.debugJumpFuel { state.setDebugJumpFuel(amount) }
+            return state
+        }
+        #endif
 
         func post(_ event: SurfaceEvent) {
             loop?.post(event)
@@ -546,6 +596,7 @@ public struct GameSurfaceView: View {
             setup.debugStartDocked = dockedOption.docked || dockedOption.quiet
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
+            setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
             setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
@@ -617,7 +668,7 @@ public struct GameSurfaceView: View {
 ///
 /// The live overlay is the default. `--no-debug-overlay` turns it off, leaving the background with
 /// the ship on it. Add `--no-ship` (`DebugShipOptions`), `--no-bodies` and `--no-background` for the
-/// uniformly black surface that 001's and 002's visible-output checks expect (on iOS also `--no-pause-hud`). Either test-string argument replaces the
+/// uniformly black surface that 001's and 002's visible-output checks expect (also `--no-pause-hud`). Either test-string argument replaces the
 /// overlay, because both draw in the same corner and the fill needs the whole text capacity.
 enum DebugTextMode: Equatable {
     case overlay
@@ -674,6 +725,7 @@ struct DebugSaveOption: Equatable {
             || docked.quiet
             || DebugShipOptions(arguments: arguments).spins
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
+            || DebugJumpFuelOption(arguments: arguments).amount != nil
             || DebugGunOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }

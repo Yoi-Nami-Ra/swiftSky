@@ -85,6 +85,174 @@
         }
       }
     },
+    "docked.refuel" : {
+      "comment" : "Button that fills the jump fuel tank while docked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuel"
+          }
+        }
+      }
+    },
+    "docked.refuel.accessibilityLabel" : {
+      "comment" : "Accessibility label of the docked screen's Refuel button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuel, fill the jump fuel tank"
+          }
+        }
+      }
+    },
+    "jump.emergency" : {
+      "comment" : "The emergency jump home and its price.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emergency jump to %1$@: %2$d credits"
+          }
+        }
+      }
+    },
+    "jump.fuel" : {
+      "comment" : "Jump fuel in the tank and the tank's size.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump fuel: %1$d / %2$d"
+          }
+        }
+      }
+    },
+    "jump.keyHint" : {
+      "comment" : "A line of the jump fuel plate, then the key that does what it says.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (press %2$@)"
+          }
+        }
+      }
+    },
+    "jump.next" : {
+      "comment" : "The system the next jump leads to and the fuel it uses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next jump: %1$@, %2$d fuel"
+          }
+        }
+      }
+    },
+    "jump.nextNotEnoughFuel" : {
+      "comment" : "As jump.next, when the tank holds less than the jump uses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next jump: %1$@, %2$d fuel, not enough in the tank"
+          }
+        }
+      }
+    },
+    "jump.rejection.alreadyHome" : {
+      "comment" : "Why an emergency jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in the home system."
+          }
+        }
+      }
+    },
+    "jump.rejection.alreadyJumping" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already jumping."
+          }
+        }
+      }
+    },
+    "jump.rejection.docked" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave the dock before jumping."
+          }
+        }
+      }
+    },
+    "jump.rejection.enoughFuelToReachHome" : {
+      "comment" : "Why an emergency jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enough fuel to get home without an emergency jump."
+          }
+        }
+      }
+    },
+    "jump.rejection.insideJumpRadius" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too close to the star to jump. Fly farther out."
+          }
+        }
+      }
+    },
+    "jump.rejection.insufficientFuel" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough jump fuel."
+          }
+        }
+      }
+    },
+    "jump.rejection.noRoute" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No known jump route there."
+          }
+        }
+      }
+    },
     "failure.backgroundImageUnavailable" : {
       "comment" : "Renderer-failure explanation. %@ says which step failed.",
       "extractionState" : "manual",
@@ -176,7 +344,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "swiftSky's shader library is missing the function \u201c%@\u201d. The installation may be incomplete."
+            "value" : "swiftSky's shader library is missing the function “%@”. The installation may be incomplete."
           }
         }
       }
