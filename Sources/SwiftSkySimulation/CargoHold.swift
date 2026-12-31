@@ -36,6 +36,9 @@ public struct CargoHold: Sendable, Equatable {
     /// Items held per slot.
     private var amounts: InlineArray<16, Int>
 
+    /// Cargo units per item in each slot, as last added or restored; meaningless for an empty slot.
+    private var sizes: InlineArray<16, Int>
+
     /// Cargo units taken: the sum of amount × size over the slots. Above `capacity` only when a restored
     /// hold no longer fits (SKY-130).
     public private(set) var used: Int
@@ -45,6 +48,7 @@ public struct CargoHold: Sendable, Equatable {
         self.capacity = max(0, capacity)
         self.commodityCount = min(max(0, commodityCount), Self.maxCommodities)
         self.amounts = InlineArray(repeating: 0)
+        self.sizes = InlineArray(repeating: 0)
         self.used = 0
     }
 
@@ -60,6 +64,7 @@ public struct CargoHold: Sendable, Equatable {
             used = total
         }
         self.amounts = amounts
+        self.sizes = sizes
     }
 
     /// Cargo units left; negative while the hold is over capacity.
@@ -85,6 +90,7 @@ public struct CargoHold: Sendable, Equatable {
         if !isKnown(index) { return .unknownCommodity }
         if !hasSpace(for: amount, size: size) { return .overCapacity }
         amounts[index] += amount
+        sizes[index] = size
         used += amount * size
         return nil
     }
@@ -97,6 +103,25 @@ public struct CargoHold: Sendable, Equatable {
         if amount > amounts[index] { return .notEnoughStock }
         amounts[index] -= amount
         used -= amount * size
+        return nil
+    }
+
+    /// Destroys the item at `roll`, in `0..<1`, of the cargo laid out by cargo unit, so a commodity that
+    /// takes more of the load is hit more often (SKY-121).
+    ///
+    /// - Returns: the item's commodity index, or `nil` when the hold is empty.
+    mutating func loseItem(at roll: Double) -> Int? {
+        var unit = min(Int(roll * Double(used)), used - 1)
+        var index = 0
+        while index < Self.maxCommodities {
+            let units = amounts[index] * sizes[index]
+            if unit < units {
+                guard amounts[index] > 0 else { return nil }
+                return remove(1, of: index, size: sizes[index]) == nil ? index : nil
+            }
+            unit -= units
+            index += 1
+        }
         return nil
     }
 

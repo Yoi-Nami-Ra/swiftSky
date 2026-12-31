@@ -58,6 +58,9 @@ public struct SimulationState: Sendable, Equatable {
     /// The shots in flight and the latest hits (SKY-60). Not saved.
     public internal(set) var projectiles: ProjectilePool
 
+    /// The one source of chance in the simulation (SKY-121). Saved.
+    public internal(set) var random: SimulationRandom
+
     /// Gives this state its own ship and projectile storage if another copy shares it, which allocates.
     /// Whoever keeps a copy of a running state calls this outside the frame, so the next tick need not
     /// (SKY-127).
@@ -147,6 +150,13 @@ public struct SimulationState: Sendable, Equatable {
         self.init(tickCount: 0)
     }
 
+    /// A new game whose chance follows `seed` (SKY-121). Every other initialiser uses seed 0, so a test or
+    /// a debug launch always sees the same outcomes.
+    public init(seed: UInt64) {
+        self.init()
+        random = SimulationRandom(seed: seed)
+    }
+
     /// Creates a state with an explicit tick count and the launch ship. Useful for tests that start
     /// mid-run.
     public init(tickCount: UInt64) {
@@ -171,6 +181,7 @@ public struct SimulationState: Sendable, Equatable {
         self.nextShipID = ShipID(rawValue: 2)
         self.playerShipSlot = 0
         self.projectiles = ProjectilePool()
+        self.random = SimulationRandom(seed: 0)
         self.lastEngineActivity = .zero
         self.autopilot = Autopilot()
         self.plannedPath = .empty
@@ -247,19 +258,18 @@ public struct SimulationState: Sendable, Equatable {
         return true
     }
 
-    /// Damages the player's ship: shields first, the rest into the hull (SKY-59). A docked ship takes no
-    /// damage from any source (SKY-95).
-    public mutating func damage(_ amount: Double) {
+    /// Damages the player's ship by the rules of `Ship.takeHit(_:random:)`: shields, armour, hull (SKY-59,
+    /// SKY-121). A docked ship takes no damage from any source (SKY-95).
+    @discardableResult
+    public mutating func damage(_ amount: Double) -> DamageOutcome {
         damage(amount, slot: playerShipSlot)
     }
 
     /// Damages the ship in `slot` by the same rules. Every source of damage comes through here.
-    ///
-    /// - Returns: how much of it the shields absorbed.
     @discardableResult
-    mutating func damage(_ amount: Double, slot: Int) -> Double {
-        guard !isDocked(slot: slot) else { return 0 }
-        return ships[slot].health.damage(amount)
+    mutating func damage(_ amount: Double, slot: Int) -> DamageOutcome {
+        guard !isDocked(slot: slot) else { return DamageOutcome() }
+        return ships[slot].takeHit(amount, random: &random)
     }
 
     /// Whether the ship in `slot` is docked, which only the player's ship can be.

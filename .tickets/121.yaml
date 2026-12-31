@@ -22,6 +22,13 @@ description: |
     units). Open for spec: damaged cargo removed vs marked; SKY-93 does
     not decide this. Whether SKY-130 blocks this ticket is also open.
 
+  Decided (2026-12-31, owner):
+  - Softer curve: penetration chance is (full armour - current armour) /
+    full armour, without the factor 2, so 0% at full, 25% at three
+    quarters, 50% at half and 100% at zero armour. The original formula
+    made half-worn armour worthless.
+  - Damaged cargo is removed from the hold.
+
   Done when:
   - Headless tests cover the penetration curve at the pinned points, 70%
     internal-damage step, size-weighted component choice, cargo damage by
@@ -31,7 +38,7 @@ description: |
     older saves default to full armour, no internal damage and a fresh
     RNG seed.
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: high
 parent: 58

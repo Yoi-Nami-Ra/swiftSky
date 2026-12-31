@@ -115,6 +115,10 @@ public struct Ship: Sendable, Equatable {
     /// `SimulationState.damage(_:)`.
     public internal(set) var health: ShipHealth
 
+    /// Armour and the damage behind it (SKY-121). Motion and autopilot never read either.
+    public internal(set) var armour: ShipArmour
+    public internal(set) var internalDamage: InternalDamage
+
     /// Generator and battery (SKY-119). Motion and autopilot never read it.
     public internal(set) var energy: ShipEnergy
 
@@ -148,6 +152,8 @@ public struct Ship: Sendable, Equatable {
         self.limits = limits
         self.hold = hold
         self.health = .launch
+        self.armour = ShipArmour()
+        self.internalDamage = InternalDamage()
         self.energy = .launch
         self.gun = Gun()
     }

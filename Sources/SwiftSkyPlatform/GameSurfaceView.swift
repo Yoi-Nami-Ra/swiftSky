@@ -373,16 +373,21 @@ public struct GameSurfaceView: View {
             loop?.post(event)
         }
 
+        /// A new game with a random seed (SKY-121).
+        private static func newGame() -> SimulationState {
+            SimulationState(seed: .random(in: .min ... .max))
+        }
+
         /// The state to start from, and the writer unless nothing may be saved (032 FR-014, FR-015).
         private static func restore(_ setup: Setup) -> (SimulationState, SaveWriter?) {
             guard let store = setup.saveStore, let galaxy = setup.galaxy, let commodities = setup.commodities
-            else { return (SimulationState(), nil) }
+            else { return (newGame(), nil) }
             let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
             switch store.load(galaxy: galaxy, commodities: commodities) {
             case .loaded(let state):
                 return (state, writer)
             case .newGame(let savingEnabled):
-                return (SimulationState(), savingEnabled ? writer : nil)
+                return (newGame(), savingEnabled ? writer : nil)
             }
         }
 

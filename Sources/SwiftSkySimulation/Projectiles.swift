@@ -19,7 +19,7 @@ public struct Projectile: Sendable, Equatable {
     public internal(set) var ticksRemaining: Int
 }
 
-/// One shot that hit a ship: what drawing the hit (SKY-62) and armour (SKY-121) need to know.
+/// One shot that hit a ship: what drawing the hit (SKY-62) needs to know.
 public struct ProjectileHit: Sendable, Equatable {
     /// The state's tick count after the tick of the hit.
     public let tick: UInt64
@@ -31,8 +31,10 @@ public struct ProjectileHit: Sendable, Equatable {
     public let velocity: Vector2
     public let damage: Double
     public let damageType: DamageType
+    /// Where `damage` went: shields, armour, the hull and what is inside (SKY-121).
+    public let outcome: DamageOutcome
     /// How much of `damage` the shields absorbed. The rest reached the ship behind them.
-    public let absorbedByShields: Double
+    public var absorbedByShields: Double { outcome.absorbedByShields }
 }
 
 /// The shots in flight, oldest first, and the latest hits.
@@ -173,7 +175,7 @@ extension SimulationState {
             index += 1
             let step = shot.velocity * FixedTimestep.tickDuration
             if let hit = firstHit(of: shot, step: step) {
-                let absorbed = damage(shot.damage, slot: hit.slot)
+                let outcome = damage(shot.damage, slot: hit.slot)
                 projectiles.record(ProjectileHit(
                     tick: tickCount,
                     shooter: shot.shooter,
@@ -182,7 +184,7 @@ extension SimulationState {
                     velocity: shot.velocity,
                     damage: shot.damage,
                     damageType: shot.damageType,
-                    absorbedByShields: absorbed
+                    outcome: outcome
                 ))
                 continue
             }
