@@ -5,13 +5,13 @@ import Testing
 /// The ship carries a hold (022 FR-001, FR-012, FR-013); motion and autopilot never read it.
 @Suite("Ship hold")
 struct ShipHoldTests {
-    @Test("The launch ship has a 20-unit hold, empty")
+    @Test("The launch ship has a 40-unit hold, empty")
     func launchHold() {
         let ship = Ship()
         #expect(ship.hold.capacity == CargoHold.defaultCapacity)
-        #expect(ship.hold.capacity == 20)
+        #expect(ship.hold.capacity == 40)
         #expect(ship.hold.used == 0)
-        #expect(ship.hold.free == 20)
+        #expect(ship.hold.free == 40)
     }
 
     @Test("Adding cargo to state.playerShip.hold mutates in place")

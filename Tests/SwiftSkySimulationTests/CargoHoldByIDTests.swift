@@ -23,7 +23,7 @@ struct CargoHoldByIDTests {
     }
 
     @Test func knownIDAddsAndRemovesAtItsIndex() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(5, of: "ore", in: list) == nil)
         #expect(hold.amount(of: 1) == 5)
         #expect(hold.remove(2, of: "ore", in: list) == nil)
@@ -32,17 +32,17 @@ struct CargoHoldByIDTests {
     }
 
     @Test func knownIDKeepsTheIndexRules() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(21, of: "water", in: list) == .overCapacity)
         #expect(hold.remove(1, of: "water", in: list) == .notEnoughStock)
-        #expect(hold == CargoHold.launch)
+        #expect(hold == CargoHold(capacity: 20))
     }
 
     @Test func idOperationsUseTheListsSize() throws {
         let bulky = try CommodityList(decoding: Data("""
             { "commodities": [ { "id": "ore", "name": "Ore", "basePrice": 40, "size": 3 } ] }
             """.utf8))
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(7, of: "ore", in: bulky) == .overCapacity)
         #expect(hold.add(6, of: "ore", in: bulky) == nil)
         #expect(hold.used == 18)
@@ -51,7 +51,7 @@ struct CargoHoldByIDTests {
     }
 
     @Test func negativeWinsOverUnknownID() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(-1, of: "no-such-commodity", in: list) == .negativeAmount)
         #expect(hold.remove(-1, of: "no-such-commodity", in: list) == .negativeAmount)
     }

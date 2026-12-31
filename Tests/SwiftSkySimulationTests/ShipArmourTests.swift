@@ -157,7 +157,7 @@ struct ShipArmourTests {
     // MARK: Cargo
 
     @Test("Cargo is lost as often as the hold is full, and never from an empty one",
-          arguments: [(0, 0.0), (5, 0.25), (10, 0.5), (20, 1)])
+          arguments: [(0, 0.0), (10, 0.25), (20, 0.5), (40, 1)])
     func cargoChance(items: Int, chance: Double) {
         let lost = share(outcomes(state(armour: 0, items: items))) { $0.lostCommodity != nil }
         #expect(abs(lost - chance) <= (chance == 0 || chance == 1 ? 0 : 0.02))
@@ -165,9 +165,9 @@ struct ShipArmourTests {
 
     @Test("Lost cargo is removed, one item a hit")
     func cargoIsRemoved() {
-        var state = state(armour: 0, items: 20)
+        var state = state(armour: 0, items: 40)
         #expect(state.damage(1).lostCommodity == 2)
-        #expect(state.playerShip.hold.amount(of: 2) == 19 && state.playerShip.hold.used == 19)
+        #expect(state.playerShip.hold.amount(of: 2) == 39 && state.playerShip.hold.used == 39)
     }
 
     @Test("Items are chosen by the space they take, and take it with them")

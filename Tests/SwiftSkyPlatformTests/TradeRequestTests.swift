@@ -65,9 +65,9 @@ struct TradeRequestTests {
     private let cradle = DockTarget(bodyIndex: 3, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
 
     /// A state docked at the crafted market's station with the launch wallet (1,000 credits)
-    /// and the launch hold (20 cargo units free).
+    /// and a 20-unit hold.
     private func dockedState() -> SimulationState {
-        var state = SimulationState(tickCount: 7)
+        var state = SimulationState(tickCount: 7, ship: Ship(hold: CargoHold(capacity: 20)))
         state.docked = cradle
         return state
     }

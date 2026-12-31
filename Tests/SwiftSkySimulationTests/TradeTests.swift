@@ -98,11 +98,11 @@ struct TradeTests {
     private let station = DockTarget(bodyIndex: 3, centre: Vector2(x: 400, y: 0), dockingRadius: 100)
 
     /// A state docked at the crafted market's station with the launch wallet (1,000 credits)
-    /// and the launch hold (20 cargo units free). The logic layer's docked fact recorded directly, the
+    /// and a 20-unit hold. The logic layer's docked fact recorded directly, the
     /// placement rules being the state's whatever got it there (026's own suite's precedent).
     /// `tickCount` 7 pins that the transition moves nothing but the wallet, the hold and the
     /// receipt.
-    private func dockedState(_ ship: Ship = Ship()) -> SimulationState {
+    private func dockedState(_ ship: Ship = Ship(hold: CargoHold(capacity: 20))) -> SimulationState {
         var state = SimulationState(tickCount: 7, ship: ship)
         state.docked = station
         return state

@@ -25,7 +25,7 @@ struct CommodityListTests {
         #expect(list.count >= 1 && list.count <= 16)
         #expect(Set(list.commodities.map(\.id)).count == list.count)
         #expect(list.commodities.allSatisfy { $0.basePrice > 0 && !$0.name.isEmpty && !$0.id.isEmpty })
-        #expect(list.commodities.allSatisfy { $0.size == 1 })
+        #expect(list.commodities.map(\.size) == [2, 1, 3, 1, 4, 1])
     }
 
     @Test func indexOfID() throws {

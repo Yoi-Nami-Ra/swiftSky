@@ -256,8 +256,8 @@ struct SavedGameTests {
     }
 
     @Test func holdIsRebuiltWithTheCurrentSizesEvenOverCapacity() throws {
-        // A save from before the sizes: 20 ore, a full hold.
-        let old = try SavedGame.decode(Data(file(ship: #", "hold": {"ore": 20}"#).utf8))
+        // A save from before the sizes: 20 ore in the old 20-unit hold, which keeps its saved capacity.
+        let old = try SavedGame.decode(Data(file(ship: #", "cargoCapacity": 20, "hold": {"ore": 20}"#).utf8))
         let bulky = try resized(to: 3)
         let ore = try #require(bulky.index(ofID: "ore"))
         let state = try old.state(galaxy: galaxy, commodities: bulky)
@@ -268,8 +268,9 @@ struct SavedGameTests {
         let data = try SavedGame(state, galaxy: galaxy, commodities: bulky).encoded()
         let again = try SavedGame.decode(data).state(galaxy: galaxy, commodities: bulky)
         #expect(again.playerShip.hold == state.playerShip.hold)
-        // With the shipped sizes the same file is the full hold it was.
-        #expect(try old.state(galaxy: galaxy, commodities: commodities).playerShip.hold.free == 0)
+        // With the shipped sizes the same file is over capacity too, and at size 1 the full hold it was.
+        #expect(try old.state(galaxy: galaxy, commodities: commodities).playerShip.hold.free == -40)
+        #expect(try old.state(galaxy: galaxy, commodities: resized(to: 1)).playerShip.hold.free == 0)
     }
 
     @Test func batteryChargeIsSavedAndDefaultsToFull() throws {

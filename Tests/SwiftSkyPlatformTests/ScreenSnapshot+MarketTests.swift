@@ -107,7 +107,7 @@ struct ScreenSnapshotMarketTests {
         #expect(snapshot.holdAmounts[0] == 7)
         #expect(snapshot.holdAmounts[1] == 0)
         #expect(snapshot.holdUsed == 7)
-        #expect(snapshot.holdCapacity == 20)
+        #expect(snapshot.holdCapacity == 40)
         // The receipt is the state's own — the last applied trade, seq included (C3).
         #expect(snapshot.tradeReceipt == state.tradeReceipt)
         #expect(snapshot.tradeReceipt.seq == 1)
@@ -356,7 +356,7 @@ struct ScreenSnapshotMarketTests {
         #expect(model.marketPriceCount == 2)
         #expect(model.holdAmounts[0] == 0)
         #expect(model.holdUsed == 0)
-        #expect(model.holdCapacity == 20)
+        #expect(model.holdCapacity == 40)
 
         // An equal snapshot at a newer sequence: nothing fires (C13's rule, the market's fields
         // included).
