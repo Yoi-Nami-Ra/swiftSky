@@ -504,9 +504,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// outside the counted stretch (032 FR-013).
     @inline(never)
     private func handOffSaves() {
-        guard let writer, let pending = saveTriggers.takePending() else { return }
-        if let checkpoint = pending.checkpoint { writer.write(checkpoint, to: .checkpoint) }
-        if let resume = pending.resume { writer.write(resume, to: .resume) }
+        // Taken with no writer too: a noted copy left waiting would share the storage with the running
+        // state, and the next frames would copy it inside the counted stretch (SKY-60).
+        guard let pending = saveTriggers.takePending() else { return }
+        if let checkpoint = pending.checkpoint { writer?.write(checkpoint, to: .checkpoint) }
+        if let resume = pending.resume { writer?.write(resume, to: .resume) }
         // The writer now shares the ships and shots: copy them here, not inside the next frame (SKY-127).
         state.unshareStorage()
     }
