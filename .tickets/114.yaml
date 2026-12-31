@@ -53,6 +53,10 @@ description: |
     target or source changes; references to project.pbxproj in scripts
     and CLAUDE.md updated in the same pull request, history in specs
     left alone.
+  - Scripts/app-version.sh reads and rewrites MARKETING_VERSION in
+    the old format with sed and verify.sh uses it: it needs a new
+    parser for the JSON file, and its set command is covered in
+    Done when, not just a changed path.
   - Rollback is discarding the two file changes; nothing else depends
     on the format.
 

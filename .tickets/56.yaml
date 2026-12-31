@@ -21,6 +21,9 @@ description: |
   - Plotting uses known lanes only; each leg is marked legal or
     unlicensed; a route with no known-lane path is refused with a named
     reason, not silently replotted.
+  - The map shows the plotted route's fuel cost (the multi-leg cost
+    SKY-116 left for route plotting) and marks a route the current
+    tank cannot cover, in text, not colour alone.
   - Open for the plan: Metal or SwiftUI drawing of the map itself;
     whether plotting happens on tap or needs an explicit confirm.
   - Manual checklist: open/close on iOS and macOS, VoiceOver reads

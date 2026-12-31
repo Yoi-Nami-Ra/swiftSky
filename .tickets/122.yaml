@@ -10,18 +10,20 @@ description: |
   Refine (2026-12-31):
   - Scope: Lisia Lapa as data loaded through SKY-99, replacing the
     placeholder numbers SKY-116/119/120/121 left in code; no new
-    mechanics in this ticket.
-  - The data names: cargo capacity and hidden compartment, one light
-    weapon, fuel tank and range, engine limits, generator output,
-    battery capacity, shield class, armour, cracked drive firmware
-    (SKY-118 state) and the temperamental jump drive as a named trait
-    with its failure mode stated, not hidden in code.
+    mechanics in this ticket. Only data a Phase1 mechanic reads:
+    cargo capacity, fuel tank and range, engine limits, generator
+    output, battery capacity, shield class, armour, and the light
+    weapon (SKY-60 added to blocked_by).
+  - Cracked drive firmware (SKY-118, Phase2), the hidden compartment
+    and the temperamental jump drive move to a Phase2 follow-up;
+    this Phase1 ticket does not wait for them.
   - Derived stats (range, endurance, total mass if modelled) are
     computed from the data in one place and covered by tests, so a
     balance change is a data edit plus a test update.
-  - Open for the plan: exact numbers, to be set with SKY-132's balance
-    table; until then the current placeholder values move into data
-    unchanged.
+  - Order against SKY-132: SKY-132 goes first with today's ship and
+    sets the numbers; this ticket then moves them into data, so
+    blocked_by gains 132. Until then the current placeholder values
+    are what SKY-132 balances.
 
   Done when: the starting ship loads from data through SKY-99 and tests cover
   its derived stats.
@@ -30,5 +32,5 @@ status: refine
 phase: Phase1
 priority: medium
 parent: 73
-blocked_by: [99, 116, 119, 120, 121]
+blocked_by: [60, 99, 116, 119, 120, 121, 132]
 designs: []
