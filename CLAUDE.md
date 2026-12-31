@@ -257,18 +257,20 @@ artifacts, keep them consistent with these templates.
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
-- `Sources/SwiftSkySimulation/CombatTarget.swift` (SKY-61) — `SimulationState.tapCombatTarget(at:)`:
-  a tap or click hit-tests the active ships (nearest within `combatTapRadius` 30, ties to the earlier
+- `Sources/SwiftSkySimulation/CombatTarget.swift` (SKY-61) — `SimulationState.tapCombatTarget(at:radius:)`:
+  a tap or click hit-tests the active ships (nearest within the radius, ties to the earlier
   slot, destroyed ships skipped) before any move or dock order, so a ship hit wins over both. Tap
   another ship to select it (firing stops), tap the target again to order fire or cease fire through
   `setFiring(_:)`, tap the player's own ship to clear; a tap on empty space is the caller's move or
-  dock order and keeps the target, so the ship can manoeuvre while firing. The gun fires along the
-  heading (SKY-60): turning to face the target is out of scope, noted in the ticket. The selection
-  (`combatTargetID`) is not saved and clears itself when the target is removed or destroyed, on a
-  player-ship switch, and on jump arrival. `Sources/SwiftSkyRendering/TargetOverlay.swift` draws the
-  red ring with shield, armour and hull bars under the target (an empty bar draws no fill), and the
-  SKY-40 arrow placement in target red while the target is off screen; other ships themselves are
-  drawn from SKY-63.
+  dock order and keeps the target, so the ship can manoeuvre while firing. The radius is the ship's
+  hit circle plus a 10 pt finger tolerance converted through the drawn frame's zoom
+  (`combatTapTolerance`, SKY-45), so the tolerance on screen is zoom-invariant. The gun fires along
+  the heading (SKY-60): turning to face the target is out of scope, noted in the ticket. The
+  selection (`combatTargetID`) is not saved and clears itself when the target is removed or
+  destroyed, on a player-ship switch, and on jump arrival. `Sources/SwiftSkyRendering/TargetOverlay.swift`
+  draws the red ring with shield, armour and hull bars under the target (an empty bar draws no fill;
+  sizes in world units, zooming with the ship), and the SKY-40 arrow placement in target red while
+  the target is off screen; other ships themselves are drawn from SKY-63.
 - `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
   flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
   a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
@@ -370,6 +372,12 @@ artifacts, keep them consistent with these templates.
   flies) and
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
+- Zoom (SKY-45): `Camera.zoom` is view points per world unit (default 1), and every world, view and clip
+  conversion and every world-sized drawing (ship, flames, bodies, order and target overlays, grid) uses it; the
+  background, HUD and text do not. `CameraZoom.swift` (rendering) holds the clamped target (0.5…2) and the
+  smoothed value, instant under Reduce Motion; `FrameLoop` owns one, not saved. It takes a factor
+  (`SurfaceEvent.zoomRequested`), so iOS pinch can post the same; only macOS scrolling does so far
+  (`ScrollZoom.swift`).
 - `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
   centre, rotation by heading − π/2, 40 pt square), `ShipImageBitmap.swift` (CPU decode to premultiplied
   sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
@@ -384,11 +392,12 @@ artifacts, keep them consistent with these templates.
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
-- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift` (034, SKY-40) — the
-  off-screen arrow's pure placement (the star's disc against the surface, then
-  the centre→star ray onto the safe-area-inset rectangle) and
-  `OffScreenArrow.swift` its one-triangle pipeline; `Renderer` aims it at the
-  frame's one `.star` body, so it follows jumps and uses that star's size.
+- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift`, `RadarPlacement.swift` and
+  `OffScreenArrow.swift` (034, SKY-40; SKY-44) — the radar layer: an edge indicator for every body of the
+  current system with nothing of it on screen (star: large triangle, planet: small triangle, station:
+  diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other and the pause
+  button. A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
+  circle per kind; re-measure it when a body sprite changes).
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
   `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
@@ -547,7 +556,7 @@ artifacts, keep them consistent with these templates.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn,
   `--no-background` draws plain black instead of the space image (SKY-35) and
-  `--no-bodies` stops the star system's bodies (024) and the off-screen arrow (034); together with
+  `--no-bodies` stops the star system's bodies (024) and the radar layer (034, SKY-44); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
   expect; on iOS add `--no-pause-hud` (033). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
