@@ -130,4 +130,19 @@ struct RadarPlacementTests {
             try checkLayout(radar, button: plate)
         }
     }
+
+    @Test("Indicators keep clear of the boost button, beside the widest fuel plate")
+    func boostButton() throws {
+        let boost = PauseHUDPlacement.boostButtonRect(surface: phone)
+        let plate = PauseHUDPlacement.jumpPlateRect(size: CGSize(width: 600, height: 60), surface: phone)
+        let pause = PauseHUDPlacement.buttonRect(surface: phone)
+        let target = Vector2(x: (boost.midX - 195) * 40, y: (422 - boost.midY) * 40)
+        var radar = RadarPlacement()
+        let item = try #require(indicator(at: target, size: 600, kind: .star))
+        #expect(boost.insetBy(dx: -item.radius, dy: -item.radius).contains(CGPoint(x: item.centre.x, y: item.centre.y)))
+        radar.add(item, distance: 1)
+        radar.add(try #require(indicator(at: target)), distance: 2)
+        radar.arrange(avoiding: pause, plate: plate, boost: boost)
+        for rect in [boost, plate, pause] { try checkLayout(radar, button: rect) }
+    }
 }

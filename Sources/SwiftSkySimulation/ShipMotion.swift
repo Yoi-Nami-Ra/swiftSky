@@ -30,6 +30,12 @@ extension Ship {
     ///   the tick, zero once the rate sits on its target.
     @discardableResult
     public mutating func step(_ input: ControlInput) -> EngineActivity {
+        step(input, thrustMultiplier: 1)
+    }
+
+    /// `step(_:)` with the thrust multiplied, for a boosted burn (SKY-126). A multiplier of 1 changes no bit.
+    @discardableResult
+    mutating func step(_ input: ControlInput, thrustMultiplier: Double) -> EngineActivity {
         let dt = FixedTimestep.tickDuration
         let previousAngularVelocity = angularVelocity
 
@@ -56,7 +62,7 @@ extension Ship {
         // `v + 0 × cos θ` that could turn a `+0` into a `−0` (SC-001) — and coasting ticks cost no
         // trigonometry (004 research R4).
         if input.thrust > 0 {
-            let acceleration = input.thrust * limits.maxThrustAcceleration
+            let acceleration = input.thrust * limits.maxThrustAcceleration * thrustMultiplier
             velocity += Vector2(x: cos(heading), y: sin(heading)) * (acceleration * dt)
         }
 

@@ -88,28 +88,37 @@ final class MetalSurfaceView: PlatformView {
         #endif
     }
 
-    /// The surface says "Paused" while it is, and offers the other state as an action (033 FR-008). It
-    /// also says what the jump fuel plate shows (SKY-116).
-    func updateGameAccessibility(paused: Bool, jumpText: String?) {
-        let parts = [paused ? UserFacingText.pausePaused : nil, jumpText].compactMap(\.self)
+    /// The surface says "Paused" and "Boost on" while they are, and offers the other states as actions
+    /// (033 FR-008, SKY-126); boost only while it can be started or stopped. It also says what the jump
+    /// fuel plate shows (SKY-116).
+    func updateGameAccessibility(paused: Bool, boost: BoostStatus, jumpText: String?) {
+        let parts = [paused ? UserFacingText.pausePaused : nil, UserFacingText.boostState(boost), jumpText]
+            .compactMap(\.self)
         let value = parts.isEmpty ? nil : parts.joined(separator: "\n")
-        let name = paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause
+        var actions: [(name: String, event: SurfaceEvent)] = [
+            (paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause, .pauseToggleRequested)
+        ]
+        if boost != .unavailable {
+            actions.append((
+                boost == .on ? UserFacingText.boostActionStop : UserFacingText.boostActionStart, .boostToggleRequested
+            ))
+        }
         #if os(macOS)
         setAccessibilityValue(value)
-        setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: name) { [weak self] in
-                self?.onSurfaceChange?(.pauseToggleRequested)
+        setAccessibilityCustomActions(actions.map { action in
+            NSAccessibilityCustomAction(name: action.name) { [weak self] in
+                self?.onSurfaceChange?(action.event)
                 return true
             }
-        ])
+        })
         #else
         accessibilityValue = value
-        accessibilityCustomActions = [
-            UIAccessibilityCustomAction(name: name) { [weak self] _ in
-                self?.onSurfaceChange?(.pauseToggleRequested)
+        accessibilityCustomActions = actions.map { action in
+            UIAccessibilityCustomAction(name: action.name) { [weak self] _ in
+                self?.onSurfaceChange?(action.event)
                 return true
             }
-        ]
+        }
         #endif
     }
 

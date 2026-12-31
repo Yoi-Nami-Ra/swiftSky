@@ -44,17 +44,24 @@ extension Autopilot {
     /// This tick's input for `ship`, recording the phase it implies (006 FR-004, FR-005,
     /// contracts/autopilot.md). Neutral, with no phase, when there is no order.
     public mutating func control(for ship: Ship) -> ControlInput {
-        guard order != nil else { return .neutral }
-        let (input, phase) = evaluate(ship)
+        command(for: ship).input
+    }
+
+    /// `control(for:)`, with the thrust a boosted burn could use (SKY-126): the acceleration the law asks
+    /// for as a multiple of the ship's limit, unclamped, and 0 in every phase but `.burning`.
+    mutating func command(for ship: Ship) -> (input: ControlInput, boostDemand: Double) {
+        guard order != nil else { return (.neutral, 0) }
+        let (input, phase, demand) = evaluate(ship)
         self.phase = phase
-        return input
+        return (input, phase == .burning ? demand : 0)
     }
 
     /// The per-tick law, steps 1–8 of contracts/autopilot.md. Pure: a function of the ship, the order,
     /// the tolerances and the previous phase only. Constant work and no allocation (006 FR-015); every
-    /// division is guarded, so a finite ship always gets a finite input (006 FR-013).
-    func evaluate(_ ship: Ship) -> (input: ControlInput, phase: AutopilotPhase) {
-        guard let order else { return (.neutral, .arrived) }
+    /// division is guarded, so a finite ship always gets a finite input (006 FR-013). `demand` is the
+    /// thrust before its clamp to 0...1; the ship's normal limit alone sets the braking profile.
+    func evaluate(_ ship: Ship) -> (input: ControlInput, phase: AutopilotPhase, demand: Double) {
+        guard let order else { return (.neutral, .arrived, 0) }
         let dt = FixedTimestep.tickDuration
         let limits = ship.limits
         let maxThrust = limits.maxThrustAcceleration
@@ -119,7 +126,7 @@ extension Autopilot {
         let atRest = speed <= Self.settleSpeed
         let namedAgainstMotion = facingAgainstMotion && !atRest
         if error <= Self.settleSpeed {
-            return (.neutral, arrived ? .arrived : (namedAgainstMotion ? .braking : .burning))
+            return (.neutral, arrived ? .arrived : (namedAgainstMotion ? .braking : .burning), 0)
         }
         let closingSpeed = vx * ux + vy * uy
         let feedforward = -closingSpeed * desiredSpeedSlope
@@ -156,25 +163,26 @@ extension Autopilot {
             )
             turn = (headingError < 0 ? -magnitude : magnitude) / maxAngularSpeed
         }
-        var thrust = 0.0
+        var demand = 0.0
         if !holding, abs(headingError) <= Self.thrustCone, maxThrust > 0 {
-            thrust = min(max((ax * hx + ay * hy) / maxThrust, 0), 1)
+            demand = (ax * hx + ay * hy) / maxThrust
         }
+        let thrust = min(max(demand, 0), 1)
         let input = ControlInput(thrust: thrust, turn: turn)
 
         // Step 8: the phase this tick implies (research R6).
-        if arrived { return (input, .arrived) }
-        if thrust > 0 { return (input, namedAgainstMotion ? .braking : .burning) }
+        if arrived { return (input, .arrived, demand) }
+        if thrust > 0 { return (input, namedAgainstMotion ? .braking : .burning, demand) }
         if abs(headingError) > Self.thrustCone {
             // Mid-burn or mid-brake, a turn is an attitude correction and keeps its phase; otherwise it is
             // a flip when it turns to face against the motion, and aligning when it does not. At rest the
             // velocity has no direction, so nothing is faced against: never a flip, and a brake ends.
             guard !atRest, targetX * vx + targetY * vy < 0 else {
-                return (input, phase == .burning ? .burning : .aligning)
+                return (input, phase == .burning ? .burning : .aligning, demand)
             }
-            return (input, phase == .braking ? .braking : .flipping)
+            return (input, phase == .braking ? .braking : .flipping, demand)
         }
-        return (input, namedAgainstMotion ? .braking : .burning)
+        return (input, namedAgainstMotion ? .braking : .burning, demand)
     }
 
     /// The shortest time to turn through `angle` radians (signed, positive counter-clockwise) and end

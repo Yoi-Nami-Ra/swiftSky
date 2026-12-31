@@ -16,6 +16,7 @@ func bits(_ state: SimulationState) -> [UInt64] {
         + armourBits(state.playerShip) + [state.random.seed, state.random.drawCount]
         + bits(state.playerShip.energy) + bits(state.playerShip.gun) + bits(state.projectiles)
         + bits(state.autopilot) + bits(state.plannedPath)
+        + [state.booster.isOn ? 1 : 0]
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]

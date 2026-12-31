@@ -246,7 +246,15 @@ artifacts, keep them consistent with these templates.
   recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
   served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
   destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. On-demand shields
-  (SKY-120) draw between ticks when asked, and the gun (SKY-60) draws once per shot, inside the tick.
+  (SKY-120) draw between ticks when asked; inside the tick the booster (SKY-126) draws first, on every tick it
+  fires, then the gun (SKY-60), once per shot.
+- `Sources/SwiftSkySimulation/Booster.swift` (SKY-126) — `SimulationState.booster`, switched by `toggleBoost()` (the
+  `b` key, the iOS boost button, the surface's accessibility action). Placeholders written there only: up to 2× thrust
+  for 60 energy per second, no cooldown. It fires only on `.burning` ticks whose law wants more than full thrust;
+  the braking profile always assumes normal thrust, so a boosted order arrives like any other. An empty battery
+  turns it off (`BoostStatus.depleted`) until the player starts it again. Every start and stop predicts
+  `plannedPath` again, and the prediction flies the battery too. Refused without an order in flight, docked, jumping
+  or destroyed; accepted while paused; kept by a new order; not saved. Explicit-input ticks never boost.
 - `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
   cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
@@ -284,14 +292,16 @@ artifacts, keep them consistent with these templates.
   feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
   publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
   `PausePublisher` does so on a loop's first frame and on every change.
-- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to: Space pauses, `j` jumps and `e` orders the emergency jump
-  (SKY-116), besides the debug keys.
+- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to: Space pauses, `b` boosts (SKY-126),
+  `j` jumps and `e` orders the emergency jump (SKY-116), besides the debug keys.
 - `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
   `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
   the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
   the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
-  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`).
-  `--no-pause-hud` (instrumented builds) draws neither, nor the jump fuel plate (SKY-116).
+  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`). The boost button (SKY-126,
+  bottom right) works the same way; macOS draws its picture only as an indicator, while on or stopped by an empty battery.
+  The fuel plate leaves its corner free and the radar's indicators keep clear of it.
+  `--no-pause-hud` (instrumented builds) draws none of them, nor the jump fuel plate (SKY-116).
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
@@ -322,7 +332,7 @@ artifacts, keep them consistent with these templates.
   not use that rule, so autopilot-flown inputs are unchanged, but after explicit-input ticks a phase named
   from rest can change a later input through the hold rule.
 - `Sources/SwiftSkySimulation/PlannedPath.swift` — the current order's planned path, held in
-  `SimulationState.plannedPath` and written only by `setOrder(to:)`: up to 256 positions in an
+  `SimulationState.plannedPath` and written by `setOrder(to:)` and when a boost starts or stops (SKY-126): up to 256 positions in an
   `InlineArray` (no heap, so the state is ~4.2 KB), the tick of every point (`startTick`, `spacing`,
   `endTick`), thinned by halving when full, capped at 3,600 ticks. The prediction flies copies of the ship
   and autopilot with `Simulation.tick`, the one tick `advance(_:ticks:)` also uses, and stops on the first
@@ -385,7 +395,7 @@ artifacts, keep them consistent with these templates.
   `OffScreenArrow.swift` (034, SKY-40; SKY-44) — the radar layer: an edge indicator for every body of the
   current system with nothing of it on screen (star: large triangle, planet: small triangle, station:
   diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other, the pause
-  button and the jump fuel plate (SKY-116). A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
+  button, the jump fuel plate (SKY-116) and the boost button (SKY-126). A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
   circle per kind; re-measure it when a body sprite changes).
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,

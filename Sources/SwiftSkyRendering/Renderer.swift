@@ -344,7 +344,8 @@ public final class Renderer {
         // The radar layer over the world, under the text (034 FR-001, SKY-44): an edge indicator for
         // each off-screen body. No distance label.
         encodeRadar(
-            bodies: bodies, camera: camera, surface: surface, docked: state.docked != nil, encoder: encoder
+            bodies: bodies, camera: camera, surface: surface, docked: state.docked != nil,
+            boost: state.boostStatus, encoder: encoder
         )
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
@@ -399,6 +400,12 @@ public final class Renderer {
         return hasPauseButton && pauseHUD != nil && !docked
     }
 
+    /// Whether the boost button takes taps (SKY-126): with an on-screen pause button, while boost can be
+    /// started or stopped.
+    public func showsBoostButton(_ status: BoostStatus, docked: Bool) -> Bool {
+        showsPauseButton(docked: docked) && status != .unavailable
+    }
+
     /// Draws the jump fuel plate, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodeJumpHUD(surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -426,6 +433,20 @@ public final class Renderer {
             paused: state.paused, showsButton: showsPauseButton(docked: state.docked != nil), surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder
         )
+        if drawsBoost(state.boostStatus) {
+            pauseHUD?.encodeBoost(
+                state.boostStatus, surface: surface, pipelineState: ship.pipelineState, encoder: encoder
+            )
+        }
+    }
+
+    /// Whether the boost picture is drawn (SKY-126). Without a button (macOS) it shows only that boost is on
+    /// or ran the battery empty.
+    private func drawsBoost(_ status: BoostStatus) -> Bool {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return false }
+        #endif
+        return pauseHUD != nil && status != .unavailable && (hasPauseButton || status != .ready)
     }
 
     /// Draws the frame's bodies, through the frame's `camera`, or nothing when there is no camera
@@ -447,7 +468,7 @@ public final class Renderer {
 
     /// Draws the radar layer: one edge indicator for each body of the current
     /// system with nothing of it on screen (034 FR-001, SKY-44), clear of the
-    /// pause button and the jump fuel plate (SKY-116) while they are drawn. Nothing without a camera or, in
+    /// pause button, the jump fuel plate (SKY-116) and the boost button (SKY-126) while they are drawn. Nothing without a camera or, in
     /// instrumented builds, under `--no-bodies` with the bodies it points to.
     /// Allocation-free: the placement is a stack value.
     private func encodeRadar(
@@ -455,6 +476,7 @@ public final class Renderer {
         camera: Camera?,
         surface: RenderSurface,
         docked: Bool,
+        boost: BoostStatus,
         encoder: any MTLRenderCommandEncoder
     ) {
         #if SWIFTSKY_INSTRUMENTATION
@@ -463,7 +485,8 @@ public final class Renderer {
         let radar = RadarPlacement(
             bodies: bodies, camera: camera, surface: surface,
             pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil,
-            jumpPlate: jumpPlateRect(surface: surface)
+            jumpPlate: jumpPlateRect(surface: surface),
+            boostButton: drawsBoost(boost) ? PauseHUDPlacement.boostButtonRect(surface: surface) : nil
         )
         var index = 0
         while index < radar.count {

@@ -9,7 +9,8 @@ public enum PauseHUDPlacement {
     public static let buttonSide = 44.0
     public static let margin = 16.0
 
-    /// The gap under the button when the label has to move below it, in points.
+    /// The gap under the button when the label has to move below it, and between the jump fuel plate and
+    /// the boost button, in points.
     private static let gap = 8.0
 
     /// The top-right corner, inside the safe-area insets plus the margin.
@@ -17,6 +18,21 @@ public enum PauseHUDPlacement {
         let x = Double(surface.widthPixels) / surface.backingScale
             - surface.safeAreaInsets.right - margin - buttonSide
         return snapped(x: x, y: surface.safeAreaInsets.top + margin, width: buttonSide, height: buttonSide, surface: surface)
+    }
+
+    /// The boost button (SKY-126): the bottom-right corner, by the pause button's rules. Away from the
+    /// pause button, so the label never has to make room for it.
+    public static func boostButtonRect(surface: RenderSurface) -> CGRect {
+        let y = Double(surface.heightPixels) / surface.backingScale
+            - surface.safeAreaInsets.bottom - margin - buttonSide
+        let x = Double(surface.widthPixels) / surface.backingScale
+            - surface.safeAreaInsets.right - margin - buttonSide
+        return snapped(x: x, y: y, width: buttonSide, height: buttonSide, surface: surface)
+    }
+
+    /// Whether a tap at `viewPoint` is the boost button's; never while it is not drawn.
+    public static func boostButtonContains(_ viewPoint: Vector2, surface: RenderSurface, showsButton: Bool) -> Bool {
+        showsButton && boostButtonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
     }
 
     /// Whether a tap at `viewPoint` is the button's; never while the button is not drawn.
@@ -37,12 +53,14 @@ public enum PauseHUDPlacement {
     }
 
     /// The jump fuel plate (SKY-116): the bottom-left corner of the safe area inside the margin, scaled
-    /// down when it is wider or taller than the room there.
+    /// down when it is wider or taller than the room there. The boost button's corner is always left free
+    /// (SKY-126), so the plate does not change size when the button comes and goes.
     public static func jumpPlateRect(size: CGSize, surface: RenderSurface) -> CGRect {
         let insets = surface.safeAreaInsets
         let bottom = Double(surface.heightPixels) / surface.backingScale - insets.bottom - margin
         let room = CGSize(
-            width: Double(surface.widthPixels) / surface.backingScale - insets.left - insets.right - 2 * margin,
+            width: Double(surface.widthPixels) / surface.backingScale - insets.left - insets.right - 2 * margin
+                - buttonSide - gap,
             height: bottom - insets.top - margin
         )
         let scale = max(0, min(1, room.width / size.width, room.height / size.height))

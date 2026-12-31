@@ -4,6 +4,8 @@ import SwiftUI
 struct KeyBindings {
     /// Pauses and resumes.
     var pause: KeyEquivalent = .space
+    /// Starts and stops boosting (SKY-126).
+    var boost: KeyEquivalent = "b"
 
     /// Orders a jump (029), and the emergency jump home (SKY-116).
     var jump: KeyEquivalent = "j"

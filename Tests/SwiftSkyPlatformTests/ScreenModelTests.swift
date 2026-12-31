@@ -80,6 +80,17 @@ struct ScreenModelTests {
         #expect(!model.paused)
     }
 
+    @Test("A stale boost sequence is dropped (SKY-126)")
+    func staleBoostSequenceDropped() {
+        let model = ScreenModel()
+        #expect(model.boost == .unavailable)
+        model.apply(boost: .on, sequence: 2)
+        model.apply(boost: .ready, sequence: 1)
+        #expect(model.boost == .on)
+        model.apply(boost: .depleted, sequence: 3)
+        #expect(model.boost == .depleted)
+    }
+
     @Test("A new loop replaces the pause flag the previous loop left in the model (033 R9)")
     func pauseAcrossLoopRestart() {
         let model = ScreenModel()

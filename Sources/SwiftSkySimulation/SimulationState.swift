@@ -78,8 +78,12 @@ public struct SimulationState: Sendable, Equatable {
     public var autopilot: Autopilot
 
     /// The current order's planned path; empty until an order is accepted (010 FR-001). Written only by
-    /// `setOrder(to:)`, so no advance can change it (FR-008).
+    /// `setOrder(to:)`, and since SKY-126 when a boost starts or stops, which an advance can do.
     public internal(set) var plannedPath: PlannedPath
+
+    /// The booster (SKY-126): turned on only by `toggleBoost()`, and off by it, by an empty battery and
+    /// whenever the order ends. Not saved, so a loaded game is not boosting.
+    public internal(set) var booster: Booster
 
     /// Whether a management screen is open — "docked or not" (025 FR-008). The screen state is a
     /// logic-layer fact: opened only as an initial condition (`init(tickCount:ship:screenOpen:)`,
@@ -185,6 +189,7 @@ public struct SimulationState: Sendable, Equatable {
         self.lastEngineActivity = .zero
         self.autopilot = Autopilot()
         self.plannedPath = .empty
+        self.booster = .off
         self.screenOpen = screenOpen
         self.paused = false
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
@@ -251,6 +256,7 @@ public struct SimulationState: Sendable, Equatable {
         guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
         autopilot.clearOrder()
         plannedPath = .empty
+        booster = .off
         lastEngineActivity = .zero
         setFiring(false)
         playerShipID = id
@@ -323,7 +329,7 @@ public struct SimulationState: Sendable, Equatable {
         undock()
         cancelAligningJump()
         autopilot.setOrder(order, for: playerShip)
-        plannedPath = PlannedPath(predictingFrom: playerShip, autopilot: autopilot, tickCount: tickCount)
+        predictPath(atTick: tickCount)
     }
 
     /// Undocks (026 FR-009, contracts/docking.md C8): the ship is placed on the ray from the
@@ -359,6 +365,7 @@ public struct SimulationState: Sendable, Equatable {
     mutating func dock(at target: DockTarget) {
         autopilot.clearOrder()
         plannedPath = .empty
+        booster = .off
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].angularVelocity = 0
         setFiring(false)

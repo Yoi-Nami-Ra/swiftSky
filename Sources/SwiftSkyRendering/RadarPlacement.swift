@@ -3,7 +3,7 @@ import SwiftSkySimulation
 
 /// One frame's radar layer (SKY-44): an indicator for each body with nothing of it on screen, at most
 /// `capacity` of them, the nearest to the camera's centre winning, slid along the screen edge so they
-/// do not overlap each other, the pause button or the jump fuel plate (SKY-116).
+/// do not overlap each other, the pause button, the jump fuel plate (SKY-116) or the boost button (SKY-126).
 ///
 /// Indicators are placed in the order they were added — the system's data order, the star first — so
 /// an earlier one keeps its place and a later one moves to the nearest free spot along its lane. A
@@ -24,7 +24,10 @@ struct RadarPlacement: Sendable {
 
     init() {}
 
-    init(bodies: DrawnBodies, camera: Camera?, surface: RenderSurface, pauseButton: CGRect?, jumpPlate: CGRect?) {
+    init(
+        bodies: DrawnBodies, camera: Camera?, surface: RenderSurface,
+        pauseButton: CGRect?, jumpPlate: CGRect?, boostButton: CGRect?
+    ) {
         guard let camera else { return }
         // `while`, not `for … in`: an unspecialised range iterator allocates in Debug (011 R12).
         var index = 0
@@ -39,7 +42,7 @@ struct RadarPlacement: Sendable {
             let dy = body.position.y - camera.centre.y
             add(indicator, distance: dx * dx + dy * dy)
         }
-        arrange(avoiding: pauseButton, plate: jumpPlate)
+        arrange(avoiding: pauseButton, plate: jumpPlate, boost: boostButton)
     }
 
     /// Adds an indicator; when full, it takes the farthest one's slot if it is nearer than that.
@@ -60,12 +63,12 @@ struct RadarPlacement: Sendable {
         distances[slot] = distance
     }
 
-    /// Moves each indicator that overlaps an earlier one, `button` or `plate` to the nearest free spot on
-    /// its lane, either way round. With no free spot it stays where it was.
-    mutating func arrange(avoiding button: CGRect?, plate: CGRect? = nil) {
+    /// Moves each indicator that overlaps an earlier one, `button`, `plate` or `boost` to the nearest free
+    /// spot on its lane, either way round. With no free spot it stays where it was.
+    mutating func arrange(avoiding button: CGRect?, plate: CGRect? = nil, boost: CGRect? = nil) {
         var index = 0
         while index < count {
-            if var indicator = indicators[index], !isClear(indicator, before: index, button: button, plate: plate) {
+            if var indicator = indicators[index], !isClear(indicator, before: index, button: button, plate: plate, boost: boost) {
                 let lane = indicator.lane
                 let perimeter = 2 * ((lane.highX - lane.lowX) + (lane.highY - lane.lowY))
                 let start = Self.distanceAlong(lane, to: indicator.centre)
@@ -75,14 +78,14 @@ struct RadarPlacement: Sendable {
                     while sign >= -1 {
                         var far = Double(step) * Self.stepPoints
                         indicator.centre = Self.point(on: lane, at: start + sign * far)
-                        if isClear(indicator, before: index, button: button, plate: plate) {
+                        if isClear(indicator, before: index, button: button, plate: plate, boost: boost) {
                             // Halve back towards the last taken spot, so it slides without stepping.
                             var near = far - Self.stepPoints
                             var halvings = 0
                             while halvings < 10 {
                                 let middle = (near + far) / 2
                                 indicator.centre = Self.point(on: lane, at: start + sign * middle)
-                                if isClear(indicator, before: index, button: button, plate: plate) {
+                                if isClear(indicator, before: index, button: button, plate: plate, boost: boost) {
                                     far = middle
                                 } else {
                                     near = middle
@@ -110,11 +113,12 @@ struct RadarPlacement: Sendable {
     }
 
     private func isClear(
-        _ indicator: OffScreenArrowPlacement, before limit: Int, button: CGRect?, plate: CGRect?
+        _ indicator: OffScreenArrowPlacement, before limit: Int, button: CGRect?, plate: CGRect?, boost: CGRect?
     ) -> Bool {
         let centre = indicator.centre
         if let button, !Self.isClear(indicator, of: button) { return false }
         if let plate, !Self.isClear(indicator, of: plate) { return false }
+        if let boost, !Self.isClear(indicator, of: boost) { return false }
         var index = 0
         while index < limit {
             if let other = indicators[index] {

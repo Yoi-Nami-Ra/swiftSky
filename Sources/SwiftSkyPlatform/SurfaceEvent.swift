@@ -116,6 +116,10 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
     case pauseToggleRequested
 
+    /// The player asked to start or stop boosting (SKY-126): the key or the accessibility action. The drain
+    /// applies `SimulationState.toggleBoost()`, which refuses without an order in flight.
+    case boostToggleRequested
+
     /// New pause HUD textures, built on the main thread for a new text size (033 FR-006). The drain
     /// swaps them in at the frame boundary.
     case pauseHUDChanged(PauseHUDTextures)

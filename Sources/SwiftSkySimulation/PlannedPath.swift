@@ -110,7 +110,11 @@ public struct PlannedPath: Sendable, Equatable {
     ///
     /// Touches only its copies (FR-009). At most `maxFlightTicks` ticks of the autopilot law and no
     /// allocation, whatever the order (FR-006, FR-011).
-    init(predictingFrom ship: Ship, autopilot: Autopilot, tickCount: UInt64) {
+    ///
+    /// With the booster on, the copy's battery is drawn and recharged as the real one's, so the path knows
+    /// where the battery runs out (SKY-126). Other consumers' later draws are not foreseen: the path is
+    /// predicted again when the boost stops.
+    init(predictingFrom ship: Ship, autopilot: Autopilot, booster: Booster = .off, tickCount: UInt64) {
         guard autopilot.order != nil else {
             self = .empty
             return
@@ -122,8 +126,10 @@ public struct PlannedPath: Sendable, Equatable {
         }
         var ship = ship
         var autopilot = autopilot
+        var booster = booster
         for _ in 0..<Self.maxFlightTicks {
-            Simulation.tick(&ship, &autopilot)
+            Simulation.tick(&ship, &autopilot, &booster)
+            if booster.isOn { ship.tickSystems() }
             append(ship.position)
             if autopilot.phase == .arrived {
                 finish(reachesArrival: true)

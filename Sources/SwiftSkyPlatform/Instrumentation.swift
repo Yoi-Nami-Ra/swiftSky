@@ -361,6 +361,14 @@ struct Instrumentation {
         }
     }
 
+    /// Logs a change of boost status, with the battery's charge (SKY-126).
+    func recordBoost(_ status: BoostStatus, charge: Double, tickCount: UInt64) {
+        let status = String(describing: status)
+        Self.log.notice(
+            "boost status=\(status, privacy: .public) battery=\(charge, privacy: .public) tick=\(tickCount, privacy: .public)"
+        )
+    }
+
     /// Logs one applied `--debug-shields` key (SKY-120): `debug shields regenerate rejected coolingDown
     /// tick=… hull=… shields=… armour=… internal=… cargo=… battery=…`. Called after the counted stretch, like `recordOrder`.
     func recordDebugShields(_ line: DebugShieldLogLine) {

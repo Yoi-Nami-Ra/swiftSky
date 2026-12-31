@@ -43,8 +43,40 @@ enum PauseHUDBitmaps {
                 context.addLine(to: CGPoint(x: side * 0.36, y: side * 0.73))
                 context.fillPath()
             },
+            boostReady: plate(buttonSize) { chevrons(in: $0, side: side) },
+            boostOn: plate(buttonSize) { context in
+                // Inverted: dark marks on a white plate.
+                context.addPath(CGPath(
+                    roundedRect: CGRect(origin: .zero, size: buttonSize).insetBy(dx: 3, dy: 3),
+                    cornerWidth: 8, cornerHeight: 8, transform: nil
+                ))
+                context.fillPath()
+                context.setFillColor(CGColor(gray: 0, alpha: 1))
+                chevrons(in: context, side: side)
+            },
+            boostDepleted: plate(buttonSize) { context in
+                // Struck through.
+                chevrons(in: context, side: side)
+                for (gray, width) in [(0.0, 7.0), (1.0, 3.0)] {
+                    context.setStrokeColor(CGColor(gray: gray, alpha: 1))
+                    context.setLineWidth(width)
+                    context.move(to: CGPoint(x: side * 0.2, y: side * 0.2))
+                    context.addLine(to: CGPoint(x: side * 0.8, y: side * 0.8))
+                    context.strokePath()
+                }
+            },
             wordSize: wordSize
         )
+    }
+
+    /// Two filled chevrons pointing up, for boost (SKY-126).
+    private static func chevrons(in context: CGContext, side: Double) {
+        for base in [0.24, 0.48] {
+            let points = [(0.28, 0.0), (0.5, 0.18), (0.72, 0.0), (0.72, 0.11), (0.5, 0.29), (0.28, 0.11)]
+            context.addLines(between: points.map { CGPoint(x: side * $0.0, y: side * (base + $0.1)) })
+            context.closePath()
+        }
+        context.fillPath()
     }
 
     /// The jump fuel plate (SKY-116): `lines`, top to bottom, on one plate.

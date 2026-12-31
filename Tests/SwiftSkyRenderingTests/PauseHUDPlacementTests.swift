@@ -58,6 +58,22 @@ struct PauseHUDPlacementTests {
         }
     }
 
+    @Test("The boost button is in the bottom-right corner, and its hit area is its rectangle", arguments: surfaces)
+    func boostButton(surface: RenderSurface) {
+        let rect = PauseHUDPlacement.boostButtonRect(surface: surface)
+        let width = Double(surface.widthPixels) / surface.backingScale
+        let height = Double(surface.heightPixels) / surface.backingScale
+        #expect(rect.width == 44 && rect.height == 44 && wholePixels(rect, surface))
+        #expect(Double(rect.maxX) == width - surface.safeAreaInsets.right - 16)
+        #expect(Double(rect.maxY) == height - surface.safeAreaInsets.bottom - 16)
+        #expect(!rect.intersects(PauseHUDPlacement.buttonRect(surface: surface)))
+        let centre = Vector2(x: rect.midX, y: rect.midY)
+        #expect(PauseHUDPlacement.boostButtonContains(centre, surface: surface, showsButton: true))
+        #expect(!PauseHUDPlacement.boostButtonContains(centre, surface: surface, showsButton: false))
+        let outside = Vector2(x: rect.minX - 0.01, y: rect.midY)
+        #expect(!PauseHUDPlacement.boostButtonContains(outside, surface: surface, showsButton: true))
+    }
+
     @Test("The label is centred in the safe width and never under the button", arguments: surfaces, labelSizes)
     func label(surface: RenderSurface, size: CGSize) {
         let insets = surface.safeAreaInsets
@@ -90,15 +106,16 @@ struct PauseHUDPlacementTests {
         let insets = surface.safeAreaInsets
         let width = Double(surface.widthPixels) / surface.backingScale
         let bottom = Double(surface.heightPixels) / surface.backingScale - insets.bottom - 16
-        let small = PauseHUDPlacement.jumpPlateRect(size: CGSize(width: 90, height: 40), surface: surface)
-        #expect(small.size == CGSize(width: 90, height: 40))
+        let small = PauseHUDPlacement.jumpPlateRect(size: CGSize(width: 80, height: 40), surface: surface)
+        #expect(small.size == CGSize(width: 80, height: 40))
         #expect(wholePixels(small, surface))
-        for size in [CGSize(width: 90, height: 40), CGSize(width: 5_000, height: 100), CGSize(width: 100, height: 5_000)] {
+        for size in [CGSize(width: 80, height: 40), CGSize(width: 5_000, height: 100), CGSize(width: 100, height: 5_000)] {
             let rect = PauseHUDPlacement.jumpPlateRect(size: size, surface: surface)
             #expect(abs(Double(rect.minX) - insets.left - 16) <= 0.5 / surface.backingScale + 1e-9)
             #expect(abs(Double(rect.maxY) - bottom) <= 0.5 / surface.backingScale + 1e-9)
             #expect(Double(rect.maxX) <= width - insets.right - 16 + 0.5 / surface.backingScale + 1e-9)
             #expect(Double(rect.minY) >= insets.top + 16 - 0.5 / surface.backingScale - 1e-9)
+            #expect(!rect.intersects(PauseHUDPlacement.boostButtonRect(surface: surface)))
         }
     }
 

@@ -1,5 +1,6 @@
 import Metal
 import QuartzCore
+import SwiftSkySimulation
 import SwiftUI
 
 #if os(macOS)
@@ -41,6 +42,9 @@ struct MetalSurface {
     /// Resume action.
     let paused: Bool
 
+    /// The boost status (SKY-126): the rest of the accessibility value, and the boost action.
+    let boost: BoostStatus
+
     /// What the jump fuel plate says (SKY-116), as part of the surface's accessibility value.
     let jumpText: String?
 
@@ -79,7 +83,7 @@ extension MetalSurface: NSViewRepresentable {
         // VoiceOver treats the same way (verified in quickstart check 12). The view's own geometry
         // tracking is untouched — SwiftUI state still never drives what is drawn (FR-001, FR-012b).
         view.setAccessibilityHidden(surfaceHidden(screenOpen: screenOpen))
-        view.updateGameAccessibility(paused: paused, jumpText: jumpText)
+        view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }
 
@@ -91,7 +95,7 @@ extension MetalSurface: UIViewRepresentable {
     func updateUIView(_ view: MetalSurfaceView, context: Context) {
         // See the macOS note above.
         view.accessibilityElementsHidden = surfaceHidden(screenOpen: screenOpen)
-        view.updateGameAccessibility(paused: paused, jumpText: jumpText)
+        view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }
 
