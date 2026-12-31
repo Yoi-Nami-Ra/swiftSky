@@ -7,7 +7,8 @@ public enum EnergyRejection: Sendable, Equatable {
 }
 
 /// A ship's generator and battery (SKY-119): the generator makes energy every tick, consumers draw it from
-/// the battery, and what the battery cannot hold is lost. On-demand shields (SKY-120) draw from it.
+/// the battery, and what the battery cannot hold is lost. On-demand shields (SKY-120) and the booster
+/// (SKY-126) draw from it.
 public struct ShipEnergy: Sendable, Equatable {
     /// The launch ship's battery capacity and generator output, in energy points. Placeholders until
     /// SKY-122 defines the starting ship.

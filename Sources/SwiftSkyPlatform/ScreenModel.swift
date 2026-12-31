@@ -78,6 +78,10 @@ final class ScreenModel {
     /// ordered apart from them too (033 research R4).
     private var lastAppliedPauseSequence: UInt64 = 0
 
+    /// Whether boost is on, can be started or ran the battery empty (SKY-126), ordered like the pause flag.
+    private(set) var boost = BoostStatus.unavailable
+    private var lastAppliedBoostSequence: UInt64 = 0
+
     /// The loaded commodity list, held once for row names (C12): immutable and main-thread, read
     /// by the market screen to resolve each row's name by index — the snapshot carries no
     /// strings. `nil` when the launch list failed to load.
@@ -142,5 +146,12 @@ final class ScreenModel {
         guard sequence > lastAppliedPauseSequence else { return }
         lastAppliedPauseSequence = sequence
         if self.paused != paused { self.paused = paused }
+    }
+
+    /// Applies a published boost status, dropping a sequence not greater than the last applied.
+    func apply(boost: BoostStatus, sequence: UInt64) {
+        guard sequence > lastAppliedBoostSequence else { return }
+        lastAppliedBoostSequence = sequence
+        if self.boost != boost { self.boost = boost }
     }
 }

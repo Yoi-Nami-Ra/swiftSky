@@ -14,6 +14,7 @@
 func bits(_ state: SimulationState) -> [UInt64] {
     [state.tickCount, state.paused ? 1 : 0] + bits(state.playerShip) + bits(state.playerShip.health)
         + bits(state.playerShip.energy) + bits(state.autopilot) + bits(state.plannedPath)
+        + [state.booster.isOn ? 1 : 0]
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]

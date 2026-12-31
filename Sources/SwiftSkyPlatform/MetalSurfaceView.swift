@@ -88,26 +88,35 @@ final class MetalSurfaceView: PlatformView {
         #endif
     }
 
-    /// The surface says "Paused" while it is, and offers the other state as an action (033 FR-008).
-    func updatePauseAccessibility(paused: Bool) {
-        let value = paused ? UserFacingText.pausePaused : nil
-        let name = paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause
+    /// The surface says "Paused" and "Boost on" while they are, and offers the other states as actions
+    /// (033 FR-008, SKY-126); boost only while it can be started or stopped.
+    func updateStateAccessibility(paused: Bool, boost: BoostStatus) {
+        let states = [paused ? UserFacingText.pausePaused : nil, UserFacingText.boostState(boost)].compactMap(\.self)
+        let value = states.isEmpty ? nil : states.joined(separator: ", ")
+        var actions: [(name: String, event: SurfaceEvent)] = [
+            (paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause, .pauseToggleRequested)
+        ]
+        if boost != .unavailable {
+            actions.append((
+                boost == .on ? UserFacingText.boostActionStop : UserFacingText.boostActionStart, .boostToggleRequested
+            ))
+        }
         #if os(macOS)
         setAccessibilityValue(value)
-        setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: name) { [weak self] in
-                self?.onSurfaceChange?(.pauseToggleRequested)
+        setAccessibilityCustomActions(actions.map { action in
+            NSAccessibilityCustomAction(name: action.name) { [weak self] in
+                self?.onSurfaceChange?(action.event)
                 return true
             }
-        ])
+        })
         #else
         accessibilityValue = value
-        accessibilityCustomActions = [
-            UIAccessibilityCustomAction(name: name) { [weak self] _ in
-                self?.onSurfaceChange?(.pauseToggleRequested)
+        accessibilityCustomActions = actions.map { action in
+            UIAccessibilityCustomAction(name: action.name) { [weak self] _ in
+                self?.onSurfaceChange?(action.event)
                 return true
             }
-        ]
+        }
         #endif
     }
 

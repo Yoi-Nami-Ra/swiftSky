@@ -1,5 +1,6 @@
 import CoreGraphics
 import Metal
+import SwiftSkySimulation
 
 /// The pause HUD's pictures, made by the platform layer (033 FR-006, FR-009): the rendering layer
 /// holds no wording, so the word arrives already drawn.
@@ -9,13 +10,25 @@ public struct PauseHUDImages: Sendable {
     public let pause: CGImage
     public let resume: CGImage
 
+    /// The boost button's faces (SKY-126), told apart by shape: ready, on, and stopped by an empty battery.
+    public let boostReady: CGImage
+    public let boostOn: CGImage
+    public let boostDepleted: CGImage
+
     /// The size the word is drawn at, in points.
     public let wordSize: CGSize
 
-    public init(word: CGImage, pause: CGImage, resume: CGImage, wordSize: CGSize) {
+    public init(
+        word: CGImage, pause: CGImage, resume: CGImage,
+        boostReady: CGImage, boostOn: CGImage, boostDepleted: CGImage,
+        wordSize: CGSize
+    ) {
         self.word = word
         self.pause = pause
         self.resume = resume
+        self.boostReady = boostReady
+        self.boostOn = boostOn
+        self.boostDepleted = boostDepleted
         self.wordSize = wordSize
     }
 }
@@ -26,12 +39,22 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
     private let word: any MTLTexture
     private let pause: any MTLTexture
     private let resume: any MTLTexture
+    private let boostReady: any MTLTexture
+    private let boostOn: any MTLTexture
+    private let boostDepleted: any MTLTexture
     private let wordSize: CGSize
 
-    fileprivate init(word: any MTLTexture, pause: any MTLTexture, resume: any MTLTexture, wordSize: CGSize) {
+    fileprivate init(
+        word: any MTLTexture, pause: any MTLTexture, resume: any MTLTexture,
+        boostReady: any MTLTexture, boostOn: any MTLTexture, boostDepleted: any MTLTexture,
+        wordSize: CGSize
+    ) {
         self.word = word
         self.pause = pause
         self.resume = resume
+        self.boostReady = boostReady
+        self.boostOn = boostOn
+        self.boostDepleted = boostDepleted
         self.wordSize = wordSize
     }
 
@@ -58,6 +81,26 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
                 surface: surface, pipelineState: pipelineState, encoder: encoder
             )
         }
+    }
+
+    /// Draws the boost button's face, through the same pipeline (SKY-126); nothing when unavailable.
+    func encodeBoost(
+        _ status: BoostStatus,
+        surface: RenderSurface,
+        pipelineState: any MTLRenderPipelineState,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        let face: any MTLTexture
+        switch status {
+        case .unavailable: return
+        case .ready: face = boostReady
+        case .on: face = boostOn
+        case .depleted: face = boostDepleted
+        }
+        Self.draw(
+            face, in: PauseHUDPlacement.boostButtonRect(surface: surface),
+            surface: surface, pipelineState: pipelineState, encoder: encoder
+        )
     }
 
     private static func draw(
@@ -93,6 +136,9 @@ public struct PauseHUDBuilder: Sendable {
             word: try texture(images.word, name: "word"),
             pause: try texture(images.pause, name: "pause"),
             resume: try texture(images.resume, name: "resume"),
+            boostReady: try texture(images.boostReady, name: "boostReady"),
+            boostOn: try texture(images.boostOn, name: "boostOn"),
+            boostDepleted: try texture(images.boostDepleted, name: "boostDepleted"),
             wordSize: images.wordSize
         )
     }

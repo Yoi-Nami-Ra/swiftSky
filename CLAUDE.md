@@ -236,8 +236,15 @@ artifacts, keep them consistent with these templates.
   `ships[playerShipSlot].energy` once per tick it runs, before `Ship.tickSystems()` at the end of the tick, which
   recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
   served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
-  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. Only on-demand shields
-  (SKY-120) draw energy, between ticks when asked.
+  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. On-demand shields
+  (SKY-120) draw energy between ticks when asked, and the booster (SKY-126) on every tick it fires.
+- `Sources/SwiftSkySimulation/Booster.swift` (SKY-126) — `SimulationState.booster`, switched by `toggleBoost()` (the
+  `b` key, the iOS boost button, the surface's accessibility action). Placeholders written there only: up to 2× thrust
+  for 30 energy per second, no cooldown. It fires only on `.burning` ticks whose law wants more than full thrust;
+  the braking profile always assumes normal thrust, so a boosted order arrives like any other. An empty battery
+  turns it off (`BoostStatus.depleted`) until the player starts it again. Every start and stop predicts
+  `plannedPath` again, and the prediction flies the battery too. Refused without an order in flight, docked, jumping
+  or destroyed; accepted while paused; kept by a new order; not saved. Explicit-input ticks never boost.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -255,13 +262,15 @@ artifacts, keep them consistent with these templates.
   feed the `TimeAccumulator`, so the drawn pose holds exactly and no paused time is caught up. The loop
   publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
   `PausePublisher` does so on a loop's first frame and on every change.
-- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to; only `pause` so far.
+- `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to: `pause` and `boost`
+  (and the debug keys).
 - `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
   `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
   the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
   the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
-  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`).
-  `--no-pause-hud` (instrumented builds) draws neither.
+  tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`). The boost button (SKY-126,
+  bottom right) works the same way; macOS draws its picture only as an indicator, while on or stopped by an empty battery.
+  `--no-pause-hud` (instrumented builds) draws none of them.
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
@@ -292,7 +301,7 @@ artifacts, keep them consistent with these templates.
   not use that rule, so autopilot-flown inputs are unchanged, but after explicit-input ticks a phase named
   from rest can change a later input through the hold rule.
 - `Sources/SwiftSkySimulation/PlannedPath.swift` — the current order's planned path, held in
-  `SimulationState.plannedPath` and written only by `setOrder(to:)`: up to 256 positions in an
+  `SimulationState.plannedPath` and written by `setOrder(to:)` and when a boost starts or stops (SKY-126): up to 256 positions in an
   `InlineArray` (no heap, so the state is ~4.2 KB), the tick of every point (`startTick`, `spacing`,
   `endTick`), thinned by halving when full, capped at 3,600 ticks. The prediction flies copies of the ship
   and autopilot with `Simulation.tick`, the one tick `advance(_:ticks:)` also uses, and stops on the first

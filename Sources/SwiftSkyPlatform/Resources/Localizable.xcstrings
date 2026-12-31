@@ -1,6 +1,66 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "boost.action.start" : {
+      "comment" : "Accessibility action of the game surface that starts boosting the ship's engine.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start boost"
+          }
+        }
+      }
+    },
+    "boost.action.stop" : {
+      "comment" : "Accessibility action of the game surface that stops boosting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop boost"
+          }
+        }
+      }
+    },
+    "boost.depleted" : {
+      "comment" : "Boost stopped because the battery is empty: announced, and part of the game surface's accessibility value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boost stopped, battery empty"
+          }
+        }
+      }
+    },
+    "boost.off" : {
+      "comment" : "Announced when boosting ends.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boost off"
+          }
+        }
+      }
+    },
+    "boost.on" : {
+      "comment" : "Boosting: announced, and part of the game surface's accessibility value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boost on"
+          }
+        }
+      }
+    },
     "docked.leave" : {
       "comment" : "Button that leaves the docked screen by posting the leave intent.",
       "extractionState" : "manual",

@@ -115,7 +115,7 @@ public struct Ship: Sendable, Equatable {
     /// `SimulationState.damage(_:)`.
     public internal(set) var health: ShipHealth
 
-    /// Generator and battery (SKY-119). Motion and autopilot never read it.
+    /// Generator and battery (SKY-119). Only a boosted burn draws from it (SKY-126); the autopilot never reads it.
     public internal(set) var energy: ShipEnergy
 
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).

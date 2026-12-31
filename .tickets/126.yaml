@@ -34,7 +34,7 @@ description: |
   Done when: headless tests cover booster energy drain, insufficient-energy
   behaviour and the effect on ship motion.
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: medium
 parent: 73

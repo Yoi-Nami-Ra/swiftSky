@@ -64,6 +64,8 @@ public enum Simulation {
         // Paused: no tick runs and the tick count holds (033 FR-002).
         guard ticks > 0, !state.paused else { return }
         var docked = false
+        let boosting = state.booster.isOn
+        var boostStopped = false
         for index in 0..<ticks {
             if index == ticks - 1 { previousPose = ShipPose(state.playerShip) }
             if !docked,
@@ -81,7 +83,9 @@ public enum Simulation {
                 // jump order cleared the move order it reads.
                 state.lastEngineActivity = state.advanceJump()
             } else if !docked {
-                state.lastEngineActivity = tick(&state.ships[state.playerShipSlot], &state.autopilot)
+                state.lastEngineActivity = tick(
+                    &state.ships[state.playerShipSlot], &state.autopilot, &state.booster
+                )
             } else {
                 // Docked mid-advance: the remaining ticks fire nothing (031 C3).
                 state.lastEngineActivity = .zero
@@ -89,6 +93,11 @@ public enum Simulation {
             if state.jumpFadeTicksRemaining > 0 { state.jumpFadeTicksRemaining -= 1 }
             // Shields and battery recharge every tick, docked or not (SKY-59, SKY-95, SKY-119).
             state.ships[state.playerShipSlot].tickSystems()
+            // The battery ran out this tick: the rest of the flight is unboosted (SKY-126).
+            if boosting, !boostStopped, !state.booster.isOn {
+                boostStopped = true
+                state.predictPath(atTick: state.tickCount + UInt64(index + 1))
+            }
         }
         state.tickCount += UInt64(ticks)
     }
@@ -104,9 +113,14 @@ public enum Simulation {
     ///   prediction ignores the return — it flies copies, never the real state.
     @inline(__always)
     @discardableResult
-    static func tick(_ ship: inout Ship, _ autopilot: inout Autopilot) -> EngineActivity {
-        let input = autopilot.control(for: ship)
-        let activity = ship.step(input)
+    static func tick(
+        _ ship: inout Ship, _ autopilot: inout Autopilot, _ booster: inout Booster
+    ) -> EngineActivity {
+        let (input, boostDemand) = autopilot.command(for: ship)
+        // An order that has arrived has no burn left: the booster goes off with it (SKY-126).
+        if autopilot.phase == .arrived { booster = .off }
+        let multiplier = booster.fire(demand: boostDemand, energy: &ship.energy)
+        let activity = ship.step(input, thrustMultiplier: multiplier)
         return autopilot.order == nil ? .zero : activity
     }
 
@@ -115,7 +129,8 @@ public enum Simulation {
     /// Every tick of one call gets the same input, so advancing n ticks at once is bit-identical to
     /// advancing one tick n times (004 FR-011). The autopilot is bypassed and left untouched: its order
     /// and phase survive, and it resumes from the resulting ship on the next autopilot-driven advance
-    /// (006 FR-011, clarifications).
+    /// (006 FR-011, clarifications). The booster is the autopilot's, so these ticks never boost and never
+    /// draw for it (SKY-126).
     ///
     /// While `state.docked` is non-`nil` the ship is not stepped at all — the frozen-ship rule: no
     /// input of any kind moves a moored ship (026 FR-007, contracts/docking.md C10, research R9). The

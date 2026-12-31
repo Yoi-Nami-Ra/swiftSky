@@ -4,6 +4,8 @@ import SwiftUI
 struct KeyBindings {
     /// Pauses and resumes.
     var pause: KeyEquivalent = .space
+    /// Starts and stops boosting (SKY-126).
+    var boost: KeyEquivalent = "b"
 
     #if SWIFTSKY_INSTRUMENTATION
     /// Under `--debug-shields` only: damages the ship, and asks for an on-demand regeneration.

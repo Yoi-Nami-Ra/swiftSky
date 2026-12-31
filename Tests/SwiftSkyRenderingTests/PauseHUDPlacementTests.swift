@@ -58,6 +58,22 @@ struct PauseHUDPlacementTests {
         }
     }
 
+    @Test("The boost button is in the bottom-right corner, and its hit area is its rectangle", arguments: surfaces)
+    func boostButton(surface: RenderSurface) {
+        let rect = PauseHUDPlacement.boostButtonRect(surface: surface)
+        let width = Double(surface.widthPixels) / surface.backingScale
+        let height = Double(surface.heightPixels) / surface.backingScale
+        #expect(rect.width == 44 && rect.height == 44 && wholePixels(rect, surface))
+        #expect(Double(rect.maxX) == width - surface.safeAreaInsets.right - 16)
+        #expect(Double(rect.maxY) == height - surface.safeAreaInsets.bottom - 16)
+        #expect(!rect.intersects(PauseHUDPlacement.buttonRect(surface: surface)))
+        let centre = Vector2(x: rect.midX, y: rect.midY)
+        #expect(PauseHUDPlacement.boostButtonContains(centre, surface: surface, showsButton: true))
+        #expect(!PauseHUDPlacement.boostButtonContains(centre, surface: surface, showsButton: false))
+        let outside = Vector2(x: rect.minX - 0.01, y: rect.midY)
+        #expect(!PauseHUDPlacement.boostButtonContains(outside, surface: surface, showsButton: true))
+    }
+
     @Test("The label is centred in the safe width and never under the button", arguments: surfaces, labelSizes)
     func label(surface: RenderSurface, size: CGSize) {
         let insets = surface.safeAreaInsets

@@ -65,7 +65,8 @@ public struct GameSurfaceView: View {
             MetalSurface(
                 device: ready.device,
                 screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
-                paused: ready.screenModel.paused
+                paused: ready.screenModel.paused,
+                boost: ready.screenModel.boost
             ) { layer in
                 // The loop is created HERE, with the layer that is actually on screen. Creating it
                 // earlier against a placeholder layer would leave the display link driving an
@@ -101,6 +102,15 @@ public struct GameSurfaceView: View {
                 AccessibilityNotification.Announcement(
                     paused ? UserFacingText.pausePaused : UserFacingText.pauseResumed
                 ).post()
+            }
+            // Boost (SKY-126): `.down` only, and announced from the published status, as the pause is.
+            .onKeyPress(keys.boost, phases: .down) { _ in
+                host.post(.boostToggleRequested)
+                return .handled
+            }
+            .onChange(of: ready.screenModel.boost) { old, new in
+                guard let text = UserFacingText.boostAnnouncement(from: old, to: new) else { return }
+                AccessibilityNotification.Announcement(text).post()
             }
             // A new text size needs new pause HUD textures, built here and swapped in by the loop
             // (033 FR-006). A failed rebuild keeps the old ones.

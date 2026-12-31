@@ -363,6 +363,13 @@ struct Instrumentation {
 
     /// Logs one applied `--debug-shields` key (SKY-120): `debug shields regenerate rejected coolingDown
     /// tick=… hull=… shields=… battery=…`. Called after the counted stretch, like `recordOrder`.
+    func recordBoost(_ status: BoostStatus, charge: Double, tickCount: UInt64) {
+        let status = String(describing: status)
+        Self.log.notice(
+            "boost status=\(status, privacy: .public) battery=\(charge, privacy: .public) tick=\(tickCount, privacy: .public)"
+        )
+    }
+
     func recordDebugShields(_ line: DebugShieldLogLine) {
         let action = String(describing: line.action)
         let outcome = line.rejection.map { "rejected \($0)" } ?? "applied"

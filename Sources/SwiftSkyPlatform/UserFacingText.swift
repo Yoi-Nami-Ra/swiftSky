@@ -1,5 +1,6 @@
 import Foundation
 import SwiftSkyRendering
+import SwiftSkySimulation
 
 /// Every user-facing string, looked up in this package's `Resources/Localizable.xcstrings` (SKY-15).
 ///
@@ -189,6 +190,26 @@ public enum UserFacingText {
     static var pauseActionPause: String { String(localized: "pause.action.pause", bundle: .module) }
 
     static var pauseActionResume: String { String(localized: "pause.action.resume", bundle: .module) }
+
+    /// The surface's boost action (SKY-126).
+    static var boostActionStart: String { String(localized: "boost.action.start", bundle: .module) }
+
+    static var boostActionStop: String { String(localized: "boost.action.stop", bundle: .module) }
+
+    /// The boost part of the surface's accessibility value, or `nil` while there is nothing to say.
+    static func boostState(_ status: BoostStatus) -> String? {
+        switch status {
+        case .unavailable, .ready: nil
+        case .on: String(localized: "boost.on", bundle: .module)
+        case .depleted: String(localized: "boost.depleted", bundle: .module)
+        }
+    }
+
+    /// What a change of boost status announces, or `nil` for one the player need not hear.
+    static func boostAnnouncement(from old: BoostStatus, to new: BoostStatus) -> String? {
+        if let state = boostState(new) { return state }
+        return old == .on ? String(localized: "boost.off", bundle: .module) : nil
+    }
 
     /// What failed, for the renderer-failure notice and the FR-026 log line.
     static func explanation(for error: RendererError) -> String {

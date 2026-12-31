@@ -122,6 +122,7 @@ extension SimulationState {
         )
         autopilot.clearOrder()
         plannedPath = .empty
+        booster = .off
         jump = JumpOrder(
             originIndex: currentSystemIndex,
             destinationIndex: destinationIndex,

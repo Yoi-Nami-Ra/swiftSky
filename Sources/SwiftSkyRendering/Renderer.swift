@@ -373,6 +373,12 @@ public final class Renderer {
         return hasPauseButton && pauseHUD != nil && !docked
     }
 
+    /// Whether the boost button takes taps (SKY-126): with an on-screen pause button, while boost can be
+    /// started or stopped.
+    public func showsBoostButton(_ status: BoostStatus, docked: Bool) -> Bool {
+        showsPauseButton(docked: docked) && status != .unavailable
+    }
+
     /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -383,6 +389,11 @@ public final class Renderer {
             paused: state.paused, showsButton: showsPauseButton(docked: state.docked != nil), surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder
         )
+        // Without a button (macOS) the same picture shows only that boost is on or ran the battery empty.
+        let boost = state.boostStatus
+        if hasPauseButton || boost != .ready {
+            pauseHUD?.encodeBoost(boost, surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
+        }
     }
 
     /// Draws the frame's bodies, through the frame's `camera`, or nothing when there is no camera

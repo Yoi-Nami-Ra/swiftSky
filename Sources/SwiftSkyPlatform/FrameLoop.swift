@@ -110,6 +110,9 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// publishes only around docking. Loop thread only.
     private var pausePublisher = PausePublisher()
 
+    /// The boost status last published (SKY-126); `nil` before this loop's first frame. Loop thread only.
+    private var publishedBoost: BoostStatus?
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -576,6 +579,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 state.togglePause()
                 return
             }
+            // The drawn boost button likewise (SKY-126).
+            if PauseHUDPlacement.boostButtonContains(
+                request.viewPoint, surface: surface,
+                showsButton: renderer.showsBoostButton(state.boostStatus, docked: state.docked != nil)
+            ) {
+                state.toggleBoost()
+                return
+            }
             #if SWIFTSKY_INSTRUMENTATION
             let outcome = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
             // The order's planned path rides along for the Debug log line (010 FR-014), noted now and
@@ -649,6 +660,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             }
         case .pauseToggleRequested:
             state.togglePause()
+        case .boostToggleRequested:
+            state.toggleBoost()
         case .pauseHUDChanged(let textures):
             renderer.pauseHUD = textures
         case .reduceMotionChanged(let reduceMotion):
@@ -769,6 +782,22 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Publishes the boost status as `publishPaused()` does the pause flag (SKY-126), so an empty battery's
+    /// stop is announced too.
+    private func publishBoost() {
+        let boost = state.boostStatus
+        guard boost != publishedBoost else { return }
+        publishedBoost = boost
+        #if SWIFTSKY_INSTRUMENTATION
+        instrumentation.recordBoost(boost, charge: state.playerShip.energy.charge, tickCount: state.tickCount)
+        #endif
+        let sequence = DispatchTime.now().uptimeNanoseconds
+        let model = screenModel
+        Task { @MainActor in
+            model.apply(boost: boost, sequence: sequence)
+        }
+    }
+
     /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
     /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
     /// the main thread it stalled live resize. The frame that applies the event still draws into the
@@ -825,6 +854,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         // sits here precisely so the counter never sees it (FR-006, SC-003).
         publishScreenSnapshot()
         publishPaused()
+        publishBoost()
         // Saves noted this frame, outside the counted stretch for the same reason (032 FR-013).
         handOffSaves()
 

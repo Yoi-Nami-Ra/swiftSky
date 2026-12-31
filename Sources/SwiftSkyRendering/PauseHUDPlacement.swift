@@ -19,6 +19,21 @@ public enum PauseHUDPlacement {
         return snapped(x: x, y: surface.safeAreaInsets.top + margin, width: buttonSide, height: buttonSide, surface: surface)
     }
 
+    /// The boost button (SKY-126): the bottom-right corner, by the pause button's rules. Away from the
+    /// pause button, so the label never has to make room for it.
+    public static func boostButtonRect(surface: RenderSurface) -> CGRect {
+        let y = Double(surface.heightPixels) / surface.backingScale
+            - surface.safeAreaInsets.bottom - margin - buttonSide
+        let x = Double(surface.widthPixels) / surface.backingScale
+            - surface.safeAreaInsets.right - margin - buttonSide
+        return snapped(x: x, y: y, width: buttonSide, height: buttonSide, surface: surface)
+    }
+
+    /// Whether a tap at `viewPoint` is the boost button's; never while it is not drawn.
+    public static func boostButtonContains(_ viewPoint: Vector2, surface: RenderSurface, showsButton: Bool) -> Bool {
+        showsButton && boostButtonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
+    }
+
     /// Whether a tap at `viewPoint` is the button's; never while the button is not drawn.
     public static func buttonContains(_ viewPoint: Vector2, surface: RenderSurface, showsButton: Bool) -> Bool {
         showsButton && buttonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
