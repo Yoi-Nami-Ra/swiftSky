@@ -74,6 +74,12 @@ final class ScreenModel {
     /// announcement, follow it.
     private(set) var paused = false
 
+    /// The jump fuel, cost and last refusal (SKY-116): the plate over the game, the docked screen's fuel
+    /// line and the announcement follow it. `nil` until the loop's first frame.
+    private(set) var jumpStatus: JumpStatus?
+
+    private var lastAppliedJumpSequence: UInt64 = 0
+
     /// The highest pause sequence applied: pause is published apart from the snapshots, so it is
     /// ordered apart from them too (033 research R4).
     private var lastAppliedPauseSequence: UInt64 = 0
@@ -142,5 +148,12 @@ final class ScreenModel {
         guard sequence > lastAppliedPauseSequence else { return }
         lastAppliedPauseSequence = sequence
         if self.paused != paused { self.paused = paused }
+    }
+
+    /// Applies a published jump status, dropping a sequence not greater than the last applied.
+    func apply(jumpStatus: JumpStatus, sequence: UInt64) {
+        guard sequence > lastAppliedJumpSequence else { return }
+        lastAppliedJumpSequence = sequence
+        if self.jumpStatus != jumpStatus { self.jumpStatus = jumpStatus }
     }
 }

@@ -118,6 +118,9 @@ public struct Ship: Sendable, Equatable {
     /// Generator and battery (SKY-119). Motion and autopilot never read it.
     public internal(set) var energy: ShipEnergy
 
+    /// Jump fuel (SKY-116). Motion and autopilot never read it; used only by jumps.
+    public internal(set) var fuel: JumpFuel
+
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
     public init(
         limits: ShipLimits = .default,
@@ -146,6 +149,7 @@ public struct Ship: Sendable, Equatable {
         self.hold = hold
         self.health = .launch
         self.energy = .launch
+        self.fuel = .launch
     }
 
     /// One tick of what the ship restores by itself, flying or docked: shields, then energy. A destroyed

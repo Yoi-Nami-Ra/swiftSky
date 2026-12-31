@@ -24,7 +24,8 @@
     "shieldOfflineTicks": 0,
     "shieldResetTicks": 0,
     "shieldCooldownTicks": 0,
-    "batteryCharge": 100
+    "batteryCharge": 100,
+    "jumpFuel": 120
   },
   "docked": "station"
 }
@@ -32,7 +33,7 @@
 
 At most one of `docked`, `order`, `jump`:
 `"order": { "destination": { "x": 0, "y": 0 } }` or `"order": { "dockBody": "station" }`;
-`"jump": { "destination": "vesper", "phase": "aligning", "reduceMotion": false }`.
+`"jump": { "destination": "vesper", "phase": "aligning", "reduceMotion": false, "emergency": false }`.
 
 ## Keys
 
@@ -58,12 +59,14 @@ At most one of `docked`, `order`, `jump`:
 | `ship.shieldResetTicks` | int | 0 | `≥ 0` (SKY-120) |
 | `ship.shieldCooldownTicks` | int | 0 | `≥ 0` (SKY-120) |
 | `ship.batteryCharge` | double | 100 (full) | finite, `≥ 0`; above the battery's capacity it loads as full (SKY-119) |
+| `ship.jumpFuel` | int | 120 (full) | `≥ 0`; above the tank's capacity it loads as full (SKY-116) |
 | `docked` | body id | absent | a dockable body of `system`, else `unknownID` |
 | `order.destination` | `{x, y}` | absent | finite |
 | `order.dockBody` | body id | absent | as `docked` |
 | `jump.destination` | system id | required in `jump` | known system, else `unknownID` |
 | `jump.phase` | `"aligning"` / `"transitioning"` | required in `jump` | one of the two |
 | `jump.reduceMotion` | bool | false | |
+| `jump.emergency` | bool | false | the emergency jump home (SKY-116) |
 
 `order` holds exactly one of its two keys. Two of `docked`, `order`, `jump` together → `invalidValue`.
 Wrong JSON type, unreadable JSON or a missing essential key → `malformed`. Numbers JSON cannot hold

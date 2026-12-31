@@ -118,6 +118,18 @@ struct DockedScreen: View {
                     .accessibilityLabel(UserFacingText.dockedTradeAccessibilityLabel)
                 }
 
+                // The jump fuel and its refill (SKY-116), at any docked body: refuelling is free, so
+                // the button only has to say when there is nothing to fill.
+                if let status = model.jumpStatus {
+                    Text(UserFacingText.jumpFuel(status.fuel, capacity: status.capacity))
+                        .monospacedDigit()
+                    Button(UserFacingText.dockedRefuel) {
+                        poster(.refuelRequested)
+                    }
+                    .accessibilityLabel(UserFacingText.dockedRefuelAccessibilityLabel)
+                    .disabled(status.fuel >= status.capacity)
+                }
+
                 // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
                 // the poster, the host's main-thread event path, and does **nothing else**: no
                 // optimistic hide, no local state (C7) — the screen closes only when a published

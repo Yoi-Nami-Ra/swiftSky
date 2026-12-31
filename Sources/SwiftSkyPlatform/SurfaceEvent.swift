@@ -97,6 +97,16 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
     case jumpRequested(reduceMotion: Bool)
 
+    /// The player asked for the emergency jump home (SKY-116). The drain applies
+    /// `SimulationState.setEmergencyJumpOrder`, which refuses while the fuel covers the way home.
+    case emergencyJumpRequested(reduceMotion: Bool)
+
+    /// The docked screen's Refuel (SKY-116). The drain applies `SimulationState.refuel()`.
+    case refuelRequested
+
+    /// A new jump fuel plate, built on the main thread for a new status or text size (SKY-116).
+    case jumpHUDChanged(JumpHUDTexture)
+
     /// The player asked to pause or resume (033 FR-005, FR-008): the key or the accessibility action.
     /// The drain applies `SimulationState.togglePause()`, which refuses while docked.
     case pauseToggleRequested

@@ -45,6 +45,7 @@ public struct SavedGame: Codable, Equatable, Sendable {
         var shieldResetTicks: Int
         var shieldCooldownTicks: Int
         var batteryCharge: Double
+        var jumpFuel: Int
     }
 
     /// Exactly one of the two keys.
@@ -57,6 +58,7 @@ public struct SavedGame: Codable, Equatable, Sendable {
         var destination: String
         var phase: String
         var reduceMotion: Bool
+        var emergency: Bool
     }
 
     var version: Int
@@ -120,7 +122,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
             shieldOfflineTicks: player.health.shieldsOfflineRemaining,
             shieldResetTicks: player.health.resetWaitRemaining,
             shieldCooldownTicks: player.health.cooldownRemaining,
-            batteryCharge: player.energy.charge
+            batteryCharge: player.energy.charge,
+            jumpFuel: player.fuel.amount
         )
         if let target = state.docked {
             docked = try bodyID(target.bodyIndex)
@@ -138,7 +141,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
             jump = Jump(
                 destination: try systemID(current.destinationIndex),
                 phase: state.isJumpTransitioning ? Self.transitioning : Self.aligning,
-                reduceMotion: current.reduceMotion
+                reduceMotion: current.reduceMotion,
+                emergency: current.isEmergency
             )
         }
     }
@@ -216,6 +220,7 @@ public struct SavedGame: Codable, Equatable, Sendable {
             cooldownRemaining: ship.shieldCooldownTicks
         )
         player.energy = ShipEnergy(charge: ship.batteryCharge)
+        player.fuel = JumpFuel(amount: ship.jumpFuel)
 
         var state = SimulationState()
         // Before any order: the planned path records the tick.
@@ -250,8 +255,13 @@ public struct SavedGame: Codable, Equatable, Sendable {
             let destination = try systemIndex(jump.destination)
             if jump.phase == Self.aligning {
                 // A refusal (lane gone, inside the radius) loads without a jump.
-                state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: jump.reduceMotion)
+                if jump.emergency {
+                    state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: jump.reduceMotion)
+                } else {
+                    state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: jump.reduceMotion)
+                }
             } else {
+                // Already charged: a jump is saved past alignment only after it committed (SKY-116).
                 state.arrive(
                     in: destination,
                     heading: SwiftSkySimulation.Jump.travelHeading(
@@ -295,6 +305,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         try require(ship.shieldCooldownTicks >= 0, "ship.shieldCooldownTicks")
         // No upper rule: the battery may have shrunk since the save (SKY-119).
         try require(ship.batteryCharge.isFinite && ship.batteryCharge >= 0, "ship.batteryCharge")
+        // No upper rule, for the same reason (SKY-116).
+        try require(ship.jumpFuel >= 0, "ship.jumpFuel")
         if let order {
             try require((order.destination == nil) != (order.dockBody == nil), "order")
             try require(order.destination?.isFinite ?? true, "order.destination")
@@ -355,6 +367,7 @@ extension SavedGame.SavedShip {
         shieldCooldownTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldCooldownTicks)
             ?? new.health.cooldownRemaining
         batteryCharge = try keys.decodeIfPresent(Double.self, forKey: .batteryCharge) ?? new.energy.charge
+        jumpFuel = try keys.decodeIfPresent(Int.self, forKey: .jumpFuel) ?? new.fuel.amount
     }
 }
 
@@ -364,5 +377,6 @@ extension SavedGame.Jump {
         destination = try keys.decode(String.self, forKey: .destination)
         phase = try keys.decode(String.self, forKey: .phase)
         reduceMotion = try keys.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? false
+        emergency = try keys.decodeIfPresent(Bool.self, forKey: .emergency) ?? false
     }
 }

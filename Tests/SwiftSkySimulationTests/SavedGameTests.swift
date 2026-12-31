@@ -302,6 +302,48 @@ struct SavedGameTests {
         #expect(health.resetWaitRemaining == 0 && health.cooldownRemaining == 0)
     }
 
+    @Test func jumpFuelIsSavedAndDefaultsToFull() throws {
+        var state = flying()
+        state.playerShip.fuel.amount = 37
+        #expect(try reload(state).playerShip.fuel == state.playerShip.fuel)
+
+        func fuel(_ ship: String) throws -> Int {
+            try SavedGame.decode(Data(file(ship: ship).utf8))
+                .state(galaxy: galaxy, commodities: commodities).playerShip.fuel.amount
+        }
+        #expect(try fuel("") == JumpFuel.defaultCapacity)
+        #expect(try fuel(#","jumpFuel":0"#) == 0)
+        // Above the tank: it may have shrunk since the save.
+        #expect(try fuel(#","jumpFuel":9999"#) == JumpFuel.defaultCapacity)
+        #expect(rejection(file(ship: #","jumpFuel":-1"#)) == .invalidValue(key: "ship.jumpFuel"))
+    }
+
+    /// A save made before the jump commits charges on its own flight, one made after never again.
+    @Test(arguments: [false, true])
+    func reloadingNeverChargesAJumpTwice(emergency: Bool) throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        state.currentSystemIndex = 1
+        if emergency {
+            state.playerShip.fuel.amount = 5
+            #expect(state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: false) == nil)
+        } else {
+            #expect(state.setJumpOrder(to: 0, galaxy: galaxy, reduceMotion: false) == nil)
+        }
+        let arrived = Simulation.advance(state, ticks: 1_200)
+        #expect(arrived.currentSystemIndex == 0)
+        #expect((arrived.playerShip.fuel != state.playerShip.fuel) == !emergency)
+        #expect((arrived.credits != state.credits) == emergency)
+
+        let aligning = try reload(state)
+        #expect(aligning.jump == state.jump)
+        while !state.isJumpTransitioning { state = Simulation.advance(state, ticks: 1) }
+        for loaded in [Simulation.advance(aligning, ticks: 1_200), try reload(state)] {
+            #expect(loaded.currentSystemIndex == 0)
+            #expect(loaded.playerShip.fuel == arrived.playerShip.fuel)
+            #expect(loaded.credits == arrived.credits)
+        }
+    }
+
     @Test func extraKeysAreIgnored() {
         #expect(rejection(file(#", "fuel": 3"#, ship: #", "armour": 1"#)) == nil)
     }

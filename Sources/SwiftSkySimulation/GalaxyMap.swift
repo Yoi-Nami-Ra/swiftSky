@@ -12,6 +12,10 @@ public struct GalaxySystem: Sendable, Equatable {
 /// The galaxy: its systems in file order, joined by two-way jump lanes. A system is named by its
 /// index into `systems`.
 public struct GalaxyMap: Sendable, Equatable {
+    /// The home system, Haven: the first in the file, where a new game starts and an emergency jump
+    /// leads (SKY-116).
+    public static let homeIndex = 0
+
     public let systems: [GalaxySystem]
 
     /// Per system, the indices one lane away, ascending. Symmetric by construction.

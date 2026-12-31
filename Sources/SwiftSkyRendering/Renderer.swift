@@ -49,6 +49,9 @@ public final class Renderer {
     /// draws none.
     public var pauseHUD: PauseHUDTextures?
 
+    /// The jump fuel plate (SKY-116), set by the frame loop; `nil` draws none.
+    public var jumpHUD: JumpHUDTexture?
+
     /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
     /// layer, which also takes its taps, while `showsPauseButton(docked:)` says it is drawn.
     public var hasPauseButton = false
@@ -131,7 +134,7 @@ public final class Renderer {
     /// black quad instead, for the checks that expect a uniformly black surface. Instrumented builds only.
     public var drawsBackground = true
 
-    /// Whether to draw the pause HUD (033). `false` for `--no-pause-hud`, for the checks that expect
+    /// Whether to draw the pause HUD (033) and the jump fuel plate (SKY-116). `false` for `--no-pause-hud`, for the checks that expect
     /// no draw beyond their own or a uniformly black surface. Instrumented builds only.
     public var drawsPauseHUD = true
     #endif
@@ -373,12 +376,13 @@ public final class Renderer {
         return hasPauseButton && pauseHUD != nil && !docked
     }
 
-    /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
+    /// Draws the jump fuel plate and the pause HUD, or nothing before they are set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsPauseHUD else { return }
         #endif
+        jumpHUD?.encode(surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
         pauseHUD?.encode(
             paused: state.paused, showsButton: showsPauseButton(docked: state.docked != nil), surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder
