@@ -17,10 +17,10 @@ description: |
     not rebuild the map.
   - Chart state lives per lane and per system: unknown,
     known-unlicensed, licensed, story-hidden. State is saved.
-    Per 032 FR-003 the older-save default equals the new game's
-    value, so spec defines the new-game chart state first and the
-    default follows it; existing routes in old saves are covered
-    by that choice explicitly, not by a separate default.
+    Decided (2026-12-31): a new game starts with every lane shipped
+    today licensed, so nothing that works now stops working. Per
+    032 FR-003 the older-save default equals the new game's value,
+    so older saves get the same licensed lanes.
   - Route finding uses known lanes only and reports legality per
     leg; an unlicensed leg is reported, not silently dropped or
     silently allowed.
