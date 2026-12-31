@@ -54,6 +54,11 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// cases the same way.
     case screenLeaveRequested
 
+    /// The player asked to zoom the view (SKY-45): the factor to multiply the view's scale by, above
+    /// 1 to zoom in. A factor rather than a scroll delta, so a pinch can post it too. Applied at the
+    /// frame boundary to the loop's `CameraZoom`, which clamps it.
+    case zoomRequested(factor: Double)
+
     /// The player asked to open the market while docked at a station (027 FR-006, contracts T1–T4,
     /// research R4): the docked screen's Trade entry, the seam specs/028's market screen answers.
     /// A bare case, no payload — the docked state already names the station, and an intent case

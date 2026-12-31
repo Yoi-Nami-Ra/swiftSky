@@ -148,7 +148,7 @@ public struct GameSurfaceView: View {
                 return .handled
             }
             .onKeyPress(keys.debugFire, phases: .down) { _ in
-                guard ready.debugGun else { return .ignored }
+                guard ready.debugGun.isOn else { return .ignored }
                 host.post(.debugGunToggled)
                 return .handled
             }
@@ -297,7 +297,7 @@ public struct GameSurfaceView: View {
         var debugJumpFuel: Int?
 
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
-        var debugGun = false
+        var debugGun = DebugGunOption(arguments: [])
 
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
@@ -357,7 +357,7 @@ public struct GameSurfaceView: View {
             // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
             var debugState = Self.debugInitialState(setup) ?? initialState
-            if setup.debugGun { DebugGunOption.addTarget(to: &debugState) }
+            if setup.debugGun.isOn { DebugGunOption.addTarget(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
@@ -410,12 +410,13 @@ public struct GameSurfaceView: View {
         }
 
         #if SWIFTSKY_INSTRUMENTATION
-        /// The new game `--debug-shields` or `--debug-jump-fuel` asks for, `nil` without either.
+        /// The new game `--debug-shields`, `--debug-gun` or `--debug-jump-fuel` asks for, `nil` without any.
         private static func debugInitialState(_ setup: Setup) -> SimulationState? {
-            guard setup.debugShieldClass != nil || setup.debugJumpFuel != nil else { return nil }
-            var state = SimulationState(
-                tickCount: 0, ship: Ship(shieldClass: setup.debugShieldClass ?? .continuous)
-            )
+            guard setup.debugShieldClass != nil || setup.debugGun.isOn || setup.debugJumpFuel != nil
+            else { return nil }
+            var state = SimulationState(tickCount: 0, ship: Ship(
+                shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
+            ))
             if let amount = setup.debugJumpFuel { state.setDebugJumpFuel(amount) }
             return state
         }
@@ -425,16 +426,21 @@ public struct GameSurfaceView: View {
             loop?.post(event)
         }
 
+        /// A new game with a random seed (SKY-121).
+        private static func newGame() -> SimulationState {
+            SimulationState(seed: .random(in: .min ... .max))
+        }
+
         /// The state to start from, and the writer unless nothing may be saved (032 FR-014, FR-015).
         private static func restore(_ setup: Setup) -> (SimulationState, SaveWriter?) {
             guard let store = setup.saveStore, let galaxy = setup.galaxy, let commodities = setup.commodities
-            else { return (SimulationState(), nil) }
+            else { return (newGame(), nil) }
             let writer = SaveWriter(store: store, galaxy: galaxy, commodities: commodities)
             switch store.load(galaxy: galaxy, commodities: commodities) {
             case .loaded(let state):
                 return (state, writer)
             case .newGame(let savingEnabled):
-                return (SimulationState(), savingEnabled ? writer : nil)
+                return (newGame(), savingEnabled ? writer : nil)
             }
         }
 
@@ -591,7 +597,7 @@ public struct GameSurfaceView: View {
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
-            setup.debugGun = DebugGunOption(arguments: arguments).isOn
+            setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {

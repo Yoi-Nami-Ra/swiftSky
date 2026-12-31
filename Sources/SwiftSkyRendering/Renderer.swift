@@ -62,6 +62,9 @@ public final class Renderer {
     /// The off-screen arrow's pipeline, built once (034 FR-004, SKY-40).
     private let offScreenArrow: OffScreenArrow
 
+    /// The shots and hit flashes (SKY-62).
+    private let projectileSprites: ProjectileSprites
+
     /// Whether Reduce Motion is on (031 FR-006): flames hold steady instead of
     /// flickering. Set by the platform layer through a surface event, from the
     /// setting read on the main thread; the renderer never reads it itself.
@@ -195,6 +198,9 @@ public final class Renderer {
         self.jumpFade = try JumpFade(device: device, library: library, pixelFormat: pixelFormat)
         self.engineFlames = try EngineFlames(device: device, library: library, pixelFormat: pixelFormat)
         self.offScreenArrow = try OffScreenArrow(device: device, library: library, pixelFormat: pixelFormat)
+        self.projectileSprites = try ProjectileSprites(
+            device: device, library: library, pixelFormat: pixelFormat, commandQueue: queue
+        )
 
         #if SWIFTSKY_INSTRUMENTATION
         self.worldGrid = try DebugWorldGrid(device: device, library: library, pixelFormat: pixelFormat)
@@ -241,6 +247,8 @@ public final class Renderer {
     /// - Parameter poseTick: the latest tick at or behind `shipPose`: the tick before the latest when the
     ///   pose is blended, the latest under `--no-interpolation` (014 contract C4). The order overlay draws
     ///   only the planned-path points after it, so the line never runs behind the ship (014 FR-007).
+    /// - Parameter tickFraction: how far `shipPose` is from the tick before the latest to the latest, 1
+    ///   under `--no-interpolation`: the shots are drawn at that moment too (SKY-62).
     /// - Parameter camera: the frame's camera, built once per frame by the loop from the blended ship
     ///   position (023 FR-006, FR-007, contract C15). Handed down to everything drawn in the world;
     ///   `nil` draws no world content — the background quad and text still present, and the frame
@@ -255,6 +263,7 @@ public final class Renderer {
         state: SimulationState,
         shipPose: ShipPose,
         poseTick: UInt64,
+        tickFraction: Double,
         camera: Camera?,
         bodies: DrawnBodies,
         surface: RenderSurface,
@@ -318,14 +327,25 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
-        // The jump fuel plate over the world (SKY-116), under the arrow, which may point from its corner.
+        // The shots and hit flashes over the ships, so a hit shows on its ship (SKY-62).
+        if let camera {
+            projectileSprites.encode(
+                ProjectilePlacement(
+                    projectiles: state.projectiles, tickCount: state.tickCount, tickFraction: tickFraction,
+                    camera: camera, surface: surface, reduceMotion: reduceMotion
+                ),
+                surface: surface, encoder: encoder
+            )
+        }
+
+        // The jump fuel plate over the world (SKY-116); the radar layer keeps clear of it.
         encodeJumpHUD(surface: surface, encoder: encoder)
 
-        // The off-screen arrow over the world, under the text (034 FR-001): shown
-        // only while the current system's star — the landmark at the origin
-        // (024 FR-015) — has its disc entirely off screen, pointing back to it
-        // from the screen edge. No distance label.
-        encodeOffScreenArrow(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
+        // The radar layer over the world, under the text (034 FR-001, SKY-44): an edge indicator for
+        // each off-screen body. No distance label.
+        encodeRadar(
+            bodies: bodies, camera: camera, surface: surface, docked: state.docked != nil, encoder: encoder
+        )
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -388,6 +408,14 @@ public final class Renderer {
         jumpHUD?.encode(surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
     }
 
+    /// Where the jump fuel plate is drawn, or `nil` when `encodeJumpHUD` draws none.
+    private func jumpPlateRect(surface: RenderSurface) -> CGRect? {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return nil }
+        #endif
+        return jumpHUD?.rect(surface: surface)
+    }
+
     /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
@@ -417,33 +445,32 @@ public final class Renderer {
         bodyTextures.encode(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
     }
 
-    /// Draws the off-screen arrow to the current system's star (034 FR-001),
-    /// or nothing while any part of the star's disc is on screen, when there
-    /// is no camera or no star in the frame's bodies, or, in instrumented
-    /// builds, under `--no-bodies` with the star it points to. The star is
-    /// the frame's one `.star` body (024: exactly one per system), so the
-    /// arrow follows jumps to other systems and uses that star's own size.
+    /// Draws the radar layer: one edge indicator for each body of the current
+    /// system with nothing of it on screen (034 FR-001, SKY-44), clear of the
+    /// pause button and the jump fuel plate (SKY-116) while they are drawn. Nothing without a camera or, in
+    /// instrumented builds, under `--no-bodies` with the bodies it points to.
     /// Allocation-free: the placement is a stack value.
-    private func encodeOffScreenArrow(
+    private func encodeRadar(
         bodies: DrawnBodies,
         camera: Camera?,
         surface: RenderSurface,
+        docked: Bool,
         encoder: any MTLRenderCommandEncoder
     ) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsBodies else { return }
         #endif
+        let radar = RadarPlacement(
+            bodies: bodies, camera: camera, surface: surface,
+            pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil,
+            jumpPlate: jumpPlateRect(surface: surface)
+        )
         var index = 0
-        while index < bodies.count {
-            let body = bodies.storage[index]
+        while index < radar.count {
+            if let indicator = radar.indicators[index] {
+                offScreenArrow.encode(indicator, encoder: encoder)
+            }
             index += 1
-            guard body.kind == .star else { continue }
-            guard let placement = OffScreenArrowPlacement(
-                targetPosition: body.position, size: body.size,
-                camera: camera, surface: surface
-            ) else { return }
-            offScreenArrow.encode(placement, encoder: encoder)
-            return
         }
     }
 

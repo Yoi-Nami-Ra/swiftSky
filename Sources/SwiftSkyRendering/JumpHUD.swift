@@ -29,12 +29,16 @@ public final class JumpHUDTexture: @unchecked Sendable, Equatable {
         lhs === rhs
     }
 
+    func rect(surface: RenderSurface) -> CGRect {
+        PauseHUDPlacement.jumpPlateRect(size: size, surface: surface)
+    }
+
     /// One quad through the ship's pipeline; allocates nothing.
     func encode(
         surface: RenderSurface, pipelineState: any MTLRenderPipelineState, encoder: any MTLRenderCommandEncoder
     ) {
         PauseHUDTextures.draw(
-            texture, in: PauseHUDPlacement.jumpPlateRect(size: size, surface: surface),
+            texture, in: rect(surface: surface),
             surface: surface, pipelineState: pipelineState, encoder: encoder
         )
     }

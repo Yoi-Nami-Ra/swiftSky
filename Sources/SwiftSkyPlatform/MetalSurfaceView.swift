@@ -292,6 +292,18 @@ final class MetalSurfaceView: PlatformView {
         false
     }
 
+    // MARK: - Scrolling (SKY-45)
+
+    /// Scrolling up zooms in and down zooms out, by the mouse wheel or two fingers on the trackpad,
+    /// following the system's scroll direction setting.
+    override func scrollWheel(with event: NSEvent) {
+        let factor = ScrollZoom.factor(
+            deltaY: Double(event.scrollingDeltaY), isPrecise: event.hasPreciseScrollingDeltas
+        )
+        guard factor != 1 else { return }
+        onSurfaceChange?(.zoomRequested(factor: factor))
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         configureWindowBackground()

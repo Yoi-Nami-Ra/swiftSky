@@ -219,10 +219,19 @@ artifacts, keep them consistent with these templates.
   `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
-  shields absorb first, the overflow goes into the hull, and shields come back by the rule of their class
+  shields absorb first, the overflow goes to the armour (`ShipArmour.swift`) and the hull, and shields come back by the rule of their class
   (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)` or, for a hit on
   any ship, `damage(_:slot:)`; both do nothing to a docked player. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Projectile hits deal damage (SKY-60).
+- `Sources/SwiftSkySimulation/ShipArmour.swift` and `SimulationRandom.swift` (SKY-121) — what happens behind the
+  shields, in one place: `Ship.takeHit(_:random:)`. A hit penetrates with the chance (full − current) / full of
+  `Ship.armour` (100 points); if not, the armour wears by it and only what is more than its points reaches the
+  hull. A penetration goes into the hull whole, has a 70% chance to damage one `ShipComponent` (a fixed table of
+  sizes and resistance until SKY-74; `Ship.internalDamage`, recorded only, with no effect yet) and, by how full the
+  hold is, destroys one item of cargo. `DamageOutcome` tells where a hit went and is in `ProjectileHit.outcome`.
+  Nothing repairs armour or components, and the overlay does not show them. Chance comes only from
+  `SimulationState.random`, a seed and a draw count: saved, random for a new game (`SimulationState(seed:)`), 0 in
+  tests and debug launches. Draw no number in a prediction or a renderer: it would change what follows.
 - `Sources/SwiftSkySimulation/ShieldClass.swift` (SKY-120) — the shield generator's class, fixed for the
   generator's life, and its placeholder values: `continuous` (SKY-59's 10 points per second 3 s after the last
   damage; the starting ship), `reset` (full again 5 s after full depletion, never from partly drained; a hit
@@ -241,13 +250,21 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
   cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
-  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61) and nothing draws
-  shots (SKY-62). `finishTick()` ends every tick of both `Simulation.advance` loops, after the
+  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61).
+  `finishTick()` ends every tick of both `Simulation.advance` loops, after the
   motion: shots move and hit (a swept test against `Ship.hitRadius`), then the player's gun fires, then `tickSystems()`; SKY-63
   adds the other ships' guns, and their motion in `firstHit`. A shot hits any ship except its shooter, a docked
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
+- `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
+  flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
+  a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
+  whole (blue ring) from one the armour stopped (white half burst off a plate, facing the shooter) and a penetration
+  (whole amber burst); each is drawn in `swiftsky_projectile_fragment`. Shots sit at the ship pose's moment through `render`'s `tickFraction`. A full
+  pool's instances are exactly the 4 KB `setVertexBytes` takes, so a larger pool or instance needs a buffer. Reduce
+  Motion keeps flashes one size and dimmer. The images are byte-identical copies of
+  `design/sprites/{projectile,hit}.png`, which `verify.sh` checks.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -342,6 +359,12 @@ artifacts, keep them consistent with these templates.
   flies) and
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
+- Zoom (SKY-45): `Camera.zoom` is view points per world unit (default 1), and every world, view and clip
+  conversion and every world-sized drawing (ship, flames, bodies, order overlay, grid) uses it; the
+  background, HUD and text do not. `CameraZoom.swift` (rendering) holds the clamped target (0.5…2) and the
+  smoothed value, instant under Reduce Motion; `FrameLoop` owns one, not saved. It takes a factor
+  (`SurfaceEvent.zoomRequested`), so iOS pinch can post the same; only macOS scrolling does so far
+  (`ScrollZoom.swift`).
 - `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
   centre, rotation by heading − π/2, 40 pt square), `ShipImageBitmap.swift` (CPU decode to premultiplied
   sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
@@ -356,11 +379,12 @@ artifacts, keep them consistent with these templates.
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
-- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift` (034, SKY-40) — the
-  off-screen arrow's pure placement (the star's disc against the surface, then
-  the centre→star ray onto the safe-area-inset rectangle) and
-  `OffScreenArrow.swift` its one-triangle pipeline; `Renderer` aims it at the
-  frame's one `.star` body, so it follows jumps and uses that star's size.
+- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift`, `RadarPlacement.swift` and
+  `OffScreenArrow.swift` (034, SKY-40; SKY-44) — the radar layer: an edge indicator for every body of the
+  current system with nothing of it on screen (star: large triangle, planet: small triangle, station:
+  diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other, the pause
+  button and the jump fuel plate (SKY-116). A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
+  circle per kind; re-measure it when a body sprite changes).
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
   `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
@@ -538,7 +562,7 @@ artifacts, keep them consistent with these templates.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn,
   `--no-background` draws plain black instead of the space image (SKY-35) and
-  `--no-bodies` stops the star system's bodies (024) and the off-screen arrow (034); together with
+  `--no-bodies` stops the star system's bodies (024) and the radar layer (034, SKY-44); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
   expect; add `--no-pause-hud` (033, SKY-116). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
@@ -548,8 +572,8 @@ artifacts, keep them consistent with these templates.
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
-  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 600 units ahead; its
-  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60).
+  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 190 units ahead; its
+  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62).
   `--debug-jump-fuel=N` starts a new game with N units of jump fuel, just outside the jump radius or, with `--debug-docked`,
   docked (SKY-116).
   `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
