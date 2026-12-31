@@ -49,7 +49,11 @@ struct OffScreenArrow {
 
     /// Draws one indicator: three or six vertices and the uniforms, all
     /// stack values through `setVertexBytes`/`setFragmentBytes`.
-    func encode(_ placement: OffScreenArrowPlacement, encoder: any MTLRenderCommandEncoder) {
+    func encode(
+        _ placement: OffScreenArrowPlacement,
+        colour: SIMD4<Float> = OffScreenArrow.colour,
+        encoder: any MTLRenderCommandEncoder
+    ) {
         func point(_ pixel: Vector2) -> SIMD2<Float> { SIMD2(Float(pixel.x), Float(pixel.y)) }
         let tip = point(placement.tipPixels)
         let left = point(placement.baseLeftPixels)
@@ -60,7 +64,7 @@ struct OffScreenArrow {
             surfacePixels: SIMD2(
                 Float(placement.surfaceWidthPixels), Float(placement.surfaceHeightPixels)
             ),
-            colour: Self.colour
+            colour: colour
         )
         encoder.setRenderPipelineState(pipelineState)
         withUnsafeBytes(of: &vertices) { bytes in

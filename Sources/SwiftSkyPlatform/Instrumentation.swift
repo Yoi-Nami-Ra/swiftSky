@@ -264,6 +264,20 @@ struct Instrumentation {
                     """
                 )
             }
+        case .combatTarget(let combat):
+            let what: String
+            switch combat {
+            case .selected(let id): what = "selected ship=\(id.rawValue)"
+            case .firingStarted(let id): what = "firing ship=\(id.rawValue)"
+            case .firingStopped(let id): what = "cease-fire ship=\(id.rawValue)"
+            case .cleared(let id): what = "cleared ship=\(id.rawValue)"
+            }
+            Self.log.notice(
+                """
+                target \(what, privacy: .public) \
+                view=(\(viewPoint.x, privacy: .public), \(viewPoint.y, privacy: .public))
+                """
+            )
         case .noCamera:
             Self.log.notice(
                 """
