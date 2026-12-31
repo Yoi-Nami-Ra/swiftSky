@@ -13,7 +13,7 @@ description: |
   Hit effects distinguish shield hits, armour hits and penetrations into the
   ship interior, while respecting Reduce Motion.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58

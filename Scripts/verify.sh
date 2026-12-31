@@ -160,6 +160,18 @@ jump_sprite_matches() {
 run_stage "Sources/SwiftSkyRendering/Resources/jump.png is byte-identical to design/sprites/jump.png" \
     jump_sprite_matches
 
+projectile_sprite_matches() {
+    cmp -s design/sprites/projectile.png Sources/SwiftSkyRendering/Resources/projectile.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/projectile.png is byte-identical to design/sprites/projectile.png" \
+    projectile_sprite_matches
+
+hit_sprite_matches() {
+    cmp -s design/sprites/hit.png Sources/SwiftSkyRendering/Resources/hit.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/hit.png is byte-identical to design/sprites/hit.png" \
+    hit_sprite_matches
+
 # ---------------------------------------------------------------------------
 # The space background (SKY-35). design/backgrounds/space.jpg is the source of truth. To fix a copy
 # that drifted:

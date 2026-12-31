@@ -135,7 +135,7 @@ public struct GameSurfaceView: View {
                 return .handled
             }
             .onKeyPress(keys.debugFire, phases: .down) { _ in
-                guard ready.debugGun else { return .ignored }
+                guard ready.debugGun.isOn else { return .ignored }
                 host.post(.debugGunToggled)
                 return .handled
             }
@@ -255,7 +255,7 @@ public struct GameSurfaceView: View {
         var debugShieldClass: ShieldClass?
 
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
-        var debugGun = false
+        var debugGun = DebugGunOption(arguments: [])
 
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
@@ -314,10 +314,13 @@ public struct GameSurfaceView: View {
             // debug arguments (FR-012). The market data rides in both, beside the launch system
             // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
-            var debugState = setup.debugShieldClass.map {
-                SimulationState(tickCount: 0, ship: Ship(shieldClass: $0))
-            } ?? initialState
-            if setup.debugGun { DebugGunOption.addTarget(to: &debugState) }
+            var debugState = initialState
+            if setup.debugShieldClass != nil || setup.debugGun.isOn {
+                debugState = SimulationState(tickCount: 0, ship: Ship(
+                    shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
+                ))
+            }
+            if setup.debugGun.isOn { DebugGunOption.addTarget(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
@@ -543,7 +546,7 @@ public struct GameSurfaceView: View {
             setup.debugStartDocked = dockedOption.docked || dockedOption.quiet
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
-            setup.debugGun = DebugGunOption(arguments: arguments).isOn
+            setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
