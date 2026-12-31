@@ -42,16 +42,10 @@ public struct Weapon: Sendable, Equatable {
         self.energyCost = sanitised(energyCost)
     }
 
-    /// The launch ship's gun: 4 shots per second, 600 units per second, 1.5 s of flight (900 units), 10
-    /// kinetic damage and 1 energy per shot. Placeholders until SKY-122 defines the starting ship.
-    public static let lightCannon = Weapon(
-        fireIntervalTicks: FixedTimestep.tickRate / 4,
-        projectileSpeed: 600,
-        lifetimeTicks: 3 * FixedTimestep.tickRate / 2,
-        damage: 10,
-        damageType: .kinetic,
-        energyCost: 1
-    )
+    /// The starting ship's gun, from her data (SKY-122): 4 shots per second, 600
+    /// units per second, 1.5 s of flight (900 units), 10 kinetic damage and 1
+    /// energy per shot.
+    public static let lightCannon = StartingShip.lisiaLapa.weapon
 }
 
 /// A ship's forward-firing gun (SKY-60): its weapon, and whether and when it fires next.

@@ -3,8 +3,8 @@
 
 /// A ship's armour: it stops a hit or lets it through whole, and wears by what it stops. Never recovers.
 public struct ShipArmour: Sendable, Equatable {
-    /// The launch ship's full armour, in points.
-    public static let defaultFull: Double = 100
+    /// The starting ship's full armour, in points, from her data (SKY-122).
+    public static let defaultFull: Double = StartingShip.lisiaLapa.armourPoints
 
     public let full: Double
     public private(set) var current: Double
