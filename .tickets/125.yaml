@@ -33,14 +33,21 @@ description: |
   - Headless tests: due-date boundaries, payment, insufficient funds,
     missed-payment ladder, save/load mid-schedule.
   Dependencies/blockers: SKY-65 contracts. SKY-57 done.
-  Open decisions: amounts, instalment count and period; consequence
-  ladder contents; whether interest accrues on missed payments; how
-  collectors behave if attacked (interacts with SKY-63/SKY-96).
+  Decided by the owner (2026-12-31):
+  - Schedule: 10 instalments of 500 credits, one per 60 minutes of game
+    time, counted in simulation ticks, so a pause stops it. Starting
+    values, to be tuned in play.
+  - No interest: a missed instalment stays owed, at the same amount.
+  - Ladder for missed payments: a warning, then a visit from a collector
+    who demands payment, then an attack. No step ends the game by itself.
+  - An attacked collector defends itself like any hostile ship (SKY-63),
+    and the debt does not get smaller.
+  - Moved to Phase1, to follow SKY-65.
   Done when: criteria pass headlessly and an instalment cycle with a
   missed payment plays out on macOS and iOS (manual-test checklist).
 platform: macos
-status: refine
-phase: Phase2
+status: ready
+phase: Phase1
 priority: medium
 parent: null
 blocked_by: [57, 65]
