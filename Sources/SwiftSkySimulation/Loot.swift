@@ -105,6 +105,13 @@ public struct LootField: Sendable, Equatable {
 /// One ship that exploded: what drawing the explosion (SKY-87's image) needs
 /// to know, recorded as a hit is, since the ship itself leaves the table.
 public struct ShipExplosion: Sendable, Equatable {
+    /// How long an explosion shows: 0.6 s, in ticks. The renderer draws it
+    /// for this long, and the platform layer waits it out before restoring
+    /// the checkpoint after the player's own destruction, so the player
+    /// sees their ship explode instead of the state swapping in the same
+    /// frame.
+    public static let durationTicks = 3 * FixedTimestep.tickRate / 5
+
     /// The state's tick count after the tick of the destruction.
     public let tick: UInt64
     /// Where the ship was when it was destroyed.

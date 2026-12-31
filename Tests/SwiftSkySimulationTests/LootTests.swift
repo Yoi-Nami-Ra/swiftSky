@@ -54,6 +54,9 @@ struct LootTests {
         #expect(state.explosions.count == 1)
         #expect(state.explosions.explosion(0)?.position == Vector2(x: 500, y: 0))
         #expect(state.explosions.explosion(0)?.tick == state.tickCount)
+        // 0.6 s at the tick rate: how long the explosion shows, and how long
+        // the platform layer waits before restoring after the player's death.
+        #expect(ShipExplosion.durationTicks == 36)
         #expect(state.loot.count == 3)
         #expect(state.loot[0].isCredits)
         #expect(state.loot[0].amount == LootField.shipCredits)

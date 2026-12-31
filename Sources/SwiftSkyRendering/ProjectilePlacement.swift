@@ -42,9 +42,9 @@ struct ProjectilePlacement {
     /// How long a flash shows: 0.2 s, less than `Weapon.lightCannon`'s time between shots.
     static let flashTicks: Double = 12
 
-    /// How long an explosion shows: 0.6 s, long enough to read as the ship going, short enough that
-    /// the canisters it dropped are what the eye follows next.
-    static let explosionTicks: Double = 36
+    /// How long an explosion shows (`ShipExplosion.durationTicks`, 0.6 s): long enough to read as
+    /// the ship going, short enough that the canisters it dropped are what the eye follows next.
+    static let explosionTicks = Double(ShipExplosion.durationTicks)
 
     /// Reduce Motion: a flash keeps one smaller size and starts at less than half strength.
     static let reducedFlashScale: Double = 0.6

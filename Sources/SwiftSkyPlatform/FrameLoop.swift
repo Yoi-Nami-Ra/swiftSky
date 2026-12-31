@@ -156,6 +156,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// An arrival found in step 4a, written in step 6. Writing a log line allocates (the `Logger` argument
     /// buffer, and the system's encoding of the message), so the line waits until the counted stretch has
     /// closed, like the summary (011 FR-006). A plain optional value: holding it allocates nothing.
+    /// The tick at which the player's destruction was first seen (SKY-64), so
+    /// the checkpoint restore can wait until the explosion has shown. `nil`
+    /// while the player lives.
+    private var destroyedAtTick: UInt64?
+
     private var pendingArrival: (position: Vector2, tickCount: UInt64)?
 
     /// Whether the current docking has been logged (026 FR-013, contract C16). `true` at launch: there is
@@ -532,9 +537,29 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// state is written to the resume slot, so a relaunch loads it too. With
     /// no checkpoint to return to, a new game starts. A no-op while the
     /// player lives. Loop thread only, outside the counted stretch.
+    /// The frame path's restore (SKY-64): waits until the player's explosion
+    /// has shown for its full duration, so the destruction is seen instead of
+    /// the state swapping to the checkpoint in the same frame. A pause holds
+    /// the tick count, so it holds the explosion and the wait with it. The
+    /// save paths call `restoreDestroyedPlayerIfNeeded()` directly: quitting
+    /// or saving mid-explosion restores at once, never saving the wreck.
+    @inline(never)
+    private func restoreDestroyedPlayerAfterExplosion() {
+        guard state.playerDestroyed else {
+            destroyedAtTick = nil
+            return
+        }
+        if destroyedAtTick == nil { destroyedAtTick = state.tickCount }
+        guard let destroyedAtTick,
+              state.tickCount - destroyedAtTick >= UInt64(ShipExplosion.durationTicks)
+        else { return }
+        restoreDestroyedPlayerIfNeeded()
+    }
+
     @inline(never)
     private func restoreDestroyedPlayerIfNeeded() {
         guard state.playerDestroyed else { return }
+        destroyedAtTick = nil
         if let writer {
             // Reads the checkpoint with the writer queue drained first and
             // writes the restored state to the resume slot (SKY-64).
@@ -954,8 +979,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         handOffSaves()
         // The player's destruction (SKY-64) restores the docked checkpoint
         // here, outside the counted stretch: reading the checkpoint file
-        // allocates, and one frame may draw the wreck before it.
-        restoreDestroyedPlayerIfNeeded()
+        // allocates. The restore waits until the explosion has shown, so the
+        // player sees their ship go before the state swaps.
+        restoreDestroyedPlayerAfterExplosion()
 
         // 6. Instrumentation. Debug/profiling only, log only, allocation-free (FR-021d–f).
         switch outcome {
