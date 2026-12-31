@@ -90,14 +90,16 @@ extension SimulationState {
   `destination(for:galaxy:)` goes.
 - `Screens/GalaxyMapLayout.swift` (pure): map positions to points in a size, +y up, aspect kept, inset.
 - `Screens/GalaxyMapScreen.swift`: title (takes focus), `Canvas` of lanes and route with a button per system
-  (hidden from assistive technology), then legs, total, fuel warning or refusal, Fly route (says it
-  undocks when docked), Close, and the system list last; all in a `ScrollView`, symbols as R11, wording in static functions.
+  (hidden from assistive technology), then a panel (fuel, legs, total,
+  fuel warning or refusal, Fly route, which says it undocks when docked, and Close) beside the drawing, or under it when narrow or
+  with accessibility text sizes, and the system list last; all in a `ScrollView`, symbols as R11, wording in static functions.
   Close takes Escape and `m`; Fly route takes the jump key.
 - `GameSurfaceView`: third overlay; `m` opens. The surface's jump key is ignored while docked, so it never undocks
   from behind a screen. While `mapOpen` the surface gives up focus and its key handlers
   return `.ignored`; `screenOpen` includes it; the docked and market layers are disabled and hidden.
 - `MetalSurfaceView`: an "Open galaxy map" accessibility action on both platforms.
-- `DockedScreen`: a Galaxy map button (`m` on macOS); its Escape shortcut is inactive while the map is open.
+- `DockedScreen`: a Galaxy map button (`m` on macOS); its Escape shortcut is inactive while the map is open. The screen
+  scrolls when large text makes it taller than the display: the added button pushed Leave out of reach.
 - `DebugChart.swift`: `DebugChartOption` parses `--debug-chart=<id>:<state>,…`, ignores bad entries, applies to
   the new game and implies `--no-save`.
 - `UserFacingText` and the catalog: map wording, `noRoutePlotted`, the hint, the docked button, the action.

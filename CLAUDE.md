@@ -563,7 +563,7 @@ artifacts, keep them consistent with these templates.
   Leave on macOS, assistive focus moves to the title on appearance, and the layer's own hit-testing is
   the whole input isolation — the surface's recognizers receive nothing while it exists.
   `GalaxyMapScreen.swift` (035) — the galaxy map, on top while `mapOpen` is published: a drawing hidden from
-  VoiceOver, then the same systems as a list, the route's legs, Fly route and Close. Chart states differ in symbol and
+  VoiceOver, a panel with the route's legs, Fly route and Close, and the same systems as a list. Chart states differ in symbol and
   words; unknown and story-hidden systems are not named. `GalaxyMapLayout.swift` places the drawing. While it is open the
   surface's key handlers ignore every key.
   `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the

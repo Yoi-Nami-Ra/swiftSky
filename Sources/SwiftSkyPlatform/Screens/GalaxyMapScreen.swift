@@ -18,6 +18,8 @@ struct GalaxyMapScreen: View {
     /// Carried by the fly intent, as the surface's jump key carries it.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private let keys = KeyBindings()
 
     var body: some View {
@@ -26,53 +28,37 @@ struct GalaxyMapScreen: View {
             Color(white: 0.12)
                 .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(UserFacingText.mapTitle)
-                        .font(.title2)
-                        .accessibilityFocused($titleFocused)
+            GeometryReader { proxy in
+                // Side by side where there is room, so a selection's result shows without scrolling.
+                let isWide = proxy.size.width >= 640 && !dynamicTypeSize.isAccessibilitySize
+                let layout = isWide
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text(UserFacingText.mapTitle)
+                            .font(.title2)
+                            .accessibilityFocused($titleFocused)
 
-                    if let status = model.jumpStatus {
-                        Text(UserFacingText.jumpFuel(status.fuel, capacity: status.capacity))
-                            .monospacedDigit()
-                    }
-
-                    if let galaxy = model.galaxy {
-                        GalaxyDrawing(
-                            galaxy: galaxy,
-                            chart: model.chart,
-                            currentSystemIndex: model.currentSystemIndex,
-                            plot: model.mapPlot,
-                            poster: poster
-                        )
-                        selection(galaxy)
-                    }
-
-                    // The logic's last refusal: the map covers the fuel plate. The host announces it.
-                    if let rejection = model.jumpStatus?.rejection {
-                        Text(UserFacingText.jumpRejection(rejection))
-                    }
-
-                    // A tank short of the first leg is refused by the logic, with its reason above.
-                    if case .route = model.mapPlot?.result {
-                        Button(model.isDocked ? UserFacingText.mapUndockAndFly : UserFacingText.mapFly) {
-                            poster(.jumpRequested(reduceMotion: reduceMotion))
+                        if let galaxy = model.galaxy {
+                            layout {
+                                GalaxyDrawing(
+                                    galaxy: galaxy,
+                                    chart: model.chart,
+                                    currentSystemIndex: model.currentSystemIndex,
+                                    plot: model.mapPlot,
+                                    poster: poster
+                                )
+                                panel(galaxy)
+                                    .frame(width: isWide ? 280 : nil, alignment: .leading)
+                            }
+                            systemList(galaxy)
                         }
-                        .keyboardShortcut(keys.jump, modifiers: [])
                     }
-
-                    Button(UserFacingText.closeMenuItem) {
-                        poster(.mapCloseRequested)
-                    }
-                    .keyboardShortcut(.escape, modifiers: [])
-
-                    if let galaxy = model.galaxy {
-                        systemList(galaxy)
-                    }
+                    .padding(24)
+                    .frame(maxWidth: 960, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(24)
-                .frame(maxWidth: 640, alignment: .leading)
-                .frame(maxWidth: .infinity)
             }
         }
         // A button has one shortcut; the map key closes the map too, through this unseen one.
@@ -95,6 +81,36 @@ struct GalaxyMapScreen: View {
         }
     }
 
+    /// Beside or under the drawing: the tank, the selection's result and the two actions.
+    private func panel(_ galaxy: GalaxyMap) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let status = model.jumpStatus {
+                Text(UserFacingText.jumpFuel(status.fuel, capacity: status.capacity))
+                    .monospacedDigit()
+            }
+
+            selection(galaxy)
+
+            // The logic's last refusal: the map covers the fuel plate. The host announces it.
+            if let rejection = model.jumpStatus?.rejection {
+                Text(UserFacingText.jumpRejection(rejection))
+            }
+
+            // A tank short of the first leg is refused by the logic, with its reason above.
+            if case .route = model.mapPlot?.result {
+                Button(model.isDocked ? UserFacingText.mapUndockAndFly : UserFacingText.mapFly) {
+                    poster(.jumpRequested(reduceMotion: reduceMotion))
+                }
+                .keyboardShortcut(keys.jump, modifiers: [])
+            }
+
+            Button(UserFacingText.closeMenuItem) {
+                poster(.mapCloseRequested)
+            }
+            .keyboardShortcut(.escape, modifiers: [])
+        }
+    }
+
     private func systemList(_ galaxy: GalaxyMap) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(0..<galaxy.systems.count, id: \.self) { index in
@@ -108,7 +124,9 @@ struct GalaxyMapScreen: View {
                     poster(.routePlotRequested(systemIndex: index))
                 } label: {
                     HStack(spacing: 12) {
+                        // A check mark symbol brings the "selected" trait with it.
                         SystemMark(state: state, isCurrent: isCurrent, isSelected: isSelected)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading) {
                             Text(name)
                                 .font(.headline)
@@ -122,8 +140,7 @@ struct GalaxyMapScreen: View {
         }
     }
 
-    /// The selection's result, under the drawing so that it shows without scrolling: the route leg by leg, or
-    /// why there is none.
+    /// The selection's result: the route leg by leg, or why there is none.
     @ViewBuilder
     private func selection(_ galaxy: GalaxyMap) -> some View {
         if let plot = model.mapPlot {
@@ -259,6 +276,8 @@ private struct GalaxyDrawing: View {
         Color.clear
             .aspectRatio(1.6, contentMode: .fit)
             .frame(maxWidth: .infinity, maxHeight: 280)
+            // Its height follows its width only, so a longer panel beside it does not move the systems.
+            .fixedSize(horizontal: false, vertical: true)
             .overlay {
                 GeometryReader { proxy in
                     let points = GalaxyMapLayout.points(

@@ -68,3 +68,23 @@ Note `worst=` and `dropped=` against `main` for a flight of the same length.
 
 ## Results
 
+2026-12-31, instrumented Release build, always with `--no-save`. macOS on an Apple silicon Mac (120 Hz), driven by synthetic
+clicks and keys; iOS 27.3 simulator, iPhone 17 (landscape) and iPad mini (portrait).
+
+**macOS**: rows 1 to 9 and 11 to 15 pass, with two parts not done: in row 7, confirming the other route, and in row 13,
+the check for `--debug-chart=vesper|anvil:unknown` was made with two more states set. Row 10 (quit and relaunch) was not run,
+since it writes the real save; the unit tests cover its states.
+
+**iOS**: rows 1 and 2 pass, except the 10-fuel refusal of row 2, not run. In row 3 the docked button was used. Row 5 passes: at the largest text size the map and the docked
+screen scroll and nothing is clipped. Row 4: landscape iPhone and portrait iPad only, no rotation and no split view. Row 6 was not run.
+
+**Accessibility**: read from the accessibility tree, not heard. Systems, legs, total, warning and actions read as in the list above and
+the drawing is absent. Three defects were found and fixed: the surface stayed in the tree under any open screen, on both platforms; every
+licensed system had the "selected" trait from its check mark symbol; Leave was out of reach at the largest text size on the docked
+screen. Focus on the title, the announcements and grayscale were not checked.
+
+**Performance**: Haven to Anvil flown on both platforms, both arrivals included: `allocs=0 allocframes=0` in every summary of the flight,
+`dropped=0`; `worst=` 2.3 ms on macOS (budget 8.3 ms) and 2.8 ms on iOS (budget 16.7 ms). Not compared with `main`. Outside a flight, one frame
+allocated on macOS when the window was first captured by the test tool (none in a run without a capture), and four in the first
+seconds after launch on iOS.
+
