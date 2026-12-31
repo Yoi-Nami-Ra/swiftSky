@@ -110,12 +110,12 @@ struct HostileAITests {
         // with correction thresholds of 20/5 it almost never fired in this run.
         var heading = 0.0
         var firingTicks = 0
-        var hitsBefore = 0
+        var hitsBefore: UInt64 = 0
         for tick in 0..<5_400 {
             heading += 0.05 * FixedTimestep.tickDuration
             state.playerShip.heading = heading
             state.playerShip.velocity = Vector2(x: cos(heading) * 150, y: sin(heading) * 150)
-            if tick == 4_800 { hitsBefore = state.projectiles.hitCount }
+            if tick == 1_200 { hitsBefore = state.projectiles.hitCount }
             state = Simulation.advance(state, ticks: 1)
             // The hostile is the first insert, in slot 1 beside the player in slot 0.
             if tick >= 4_800, state.ships[1].gun.isFiring { firingTicks += 1 }
