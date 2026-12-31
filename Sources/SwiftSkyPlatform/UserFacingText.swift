@@ -89,6 +89,61 @@ public enum UserFacingText {
     /// The galaxy map's title, which the fuel plate names when no route is plotted (SKY-56).
     static var mapTitle: String { String(localized: "map.title", bundle: .module) }
 
+    /// The galaxy map's wording (SKY-56), beside its title.
+    static var mapActionOpen: String { String(localized: "map.action.open", bundle: .module) }
+
+    static var mapFly: String { String(localized: "map.fly", bundle: .module) }
+
+    static var mapUndockAndFly: String { String(localized: "map.undockAndFly", bundle: .module) }
+
+    static var mapFuelShort: String { String(localized: "map.fuelShort", bundle: .module) }
+
+    static var mapUnderway: String { String(localized: "map.underway", bundle: .module) }
+
+    static var mapSelectPrompt: String { String(localized: "map.selectPrompt", bundle: .module) }
+
+    static func mapLeg(from: String, to: String, fuel: Int, isLegal: Bool) -> String {
+        let legality = isLegal ? String(localized: "map.leg.legal", bundle: .module) : mapState(.knownUnlicensed)
+        return String(format: String(localized: "map.leg", bundle: .module), from, to, fuel, legality)
+    }
+
+    static func mapTotal(_ fuel: Int) -> String {
+        String(format: String(localized: "map.total", bundle: .module), fuel)
+    }
+
+    static func mapResultRoute(_ system: String) -> String {
+        String(format: String(localized: "map.result.route", bundle: .module), system)
+    }
+
+    static func mapResultHere(_ system: String) -> String {
+        String(format: String(localized: "map.result.here", bundle: .module), system)
+    }
+
+    static func mapResultNoLanes(_ system: String) -> String {
+        String(format: String(localized: "map.result.noLanes", bundle: .module), system)
+    }
+
+    static func mapResultNotCharted(_ system: String) -> String {
+        String(format: String(localized: "map.result.notCharted", bundle: .module), system)
+    }
+
+    static func mapState(_ state: ChartState) -> String {
+        switch state {
+        case .licensed: String(localized: "map.state.licensed", bundle: .module)
+        case .knownUnlicensed: String(localized: "map.state.unlicensed", bundle: .module)
+        case .unknown: String(localized: "map.state.unknown", bundle: .module)
+        case .storyHidden: String(localized: "map.state.withheld", bundle: .module)
+        }
+    }
+
+    static var mapSystemHere: String { String(localized: "map.system.here", bundle: .module) }
+
+    static var mapSystemSelected: String { String(localized: "map.system.selected", bundle: .module) }
+
+    static var mapSystemUnknown: String { String(localized: "map.system.unknown", bundle: .module) }
+
+    static var mapSystemWithheld: String { String(localized: "map.system.withheld", bundle: .module) }
+
     /// Why a jump order was refused.
     static func jumpRejection(_ rejection: JumpRejection) -> String {
         switch rejection {

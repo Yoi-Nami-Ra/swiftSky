@@ -77,6 +77,9 @@ final class ScreenModel {
     private(set) var chart = GalaxyChart.newGame
     private(set) var currentSystemIndex = 0
 
+    /// Whether a screen is over the surface, which hides it from assistive technology (025 FR-014).
+    var isScreenOpen: Bool { isDocked || marketOpen || mapOpen }
+
     /// Whether the game is paused (033 FR-008): the surface's accessibility value and action, and the
     /// announcement, follow it.
     private(set) var paused = false

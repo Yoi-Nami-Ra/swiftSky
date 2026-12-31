@@ -130,6 +130,14 @@ struct DockedScreen: View {
                     .disabled(status.fuel >= status.capacity)
                 }
 
+                // The galaxy map (SKY-56), which opens over this screen.
+                Button(UserFacingText.mapTitle) {
+                    poster(.mapOpenRequested)
+                }
+                #if os(macOS)
+                    .keyboardShortcut(KeyBindings().map, modifiers: [])
+                #endif
+
                 // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
                 // the poster, the host's main-thread event path, and does **nothing else**: no
                 // optimistic hide, no local state (C7) — the screen closes only when a published
@@ -154,7 +162,7 @@ struct DockedScreen: View {
                     // market. The published market flag drives the shortcut's presence, so
                     // the open state the model carries (M1's rule) is its only source — no
                     // local copy of the market's state exists here.
-                    .modifier(EscapeShortcut(active: !model.marketOpen))
+                    .modifier(EscapeShortcut(active: !model.marketOpen && !model.mapOpen))
                 #endif
             }
             .padding(24)

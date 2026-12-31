@@ -64,7 +64,7 @@ public struct GameSurfaceView: View {
         case .success(let ready):
             MetalSurface(
                 device: ready.device,
-                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
+                screenOpen: ready.screenModel.isScreenOpen,
                 paused: ready.screenModel.paused,
                 boost: ready.screenModel.boost,
                 jumpText: jumpLines(ready).map { $0.joined(separator: "\n") }
@@ -91,9 +91,20 @@ public struct GameSurfaceView: View {
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
             }
+            // The map takes the keys while it is open (SKY-56): the surface gives up focus, and its key
+            // handlers ignore what still reaches them.
+            .onChange(of: ready.screenModel.mapOpen) { _, mapOpen in
+                surfaceFocused = !mapOpen
+            }
+            .onKeyPress(keys.map, phases: .down) { _ in
+                guard !ready.screenModel.mapOpen else { return .ignored }
+                host.post(.mapOpenRequested)
+                return .handled
+            }
             // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
             // layer refuses it while docked.
             .onKeyPress(keys.pause, phases: .down) { _ in
+                guard !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.pauseToggleRequested)
                 return .handled
             }
@@ -105,6 +116,7 @@ public struct GameSurfaceView: View {
             }
             // Boost (SKY-126): `.down` only, and announced from the published status, as the pause is.
             .onKeyPress(keys.boost, phases: .down) { _ in
+                guard !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.boostToggleRequested)
                 return .handled
             }
@@ -134,28 +146,31 @@ public struct GameSurfaceView: View {
                 }
             }
             .onKeyPress(keys.emergencyJump, phases: .down) { _ in
+                guard !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.emergencyJumpRequested(reduceMotion: reduceMotion))
                 return .handled
             }
-            // `j` flies the plotted route (SKY-56); the logic refuses it without one.
+            // `j` flies the plotted route (SKY-56); the logic refuses it without one. Ignored while docked, so
+            // a key never undocks from behind a screen.
             .onKeyPress(keys.jump) {
+                guard !ready.screenModel.mapOpen, !ready.screenModel.isDocked else { return .ignored }
                 host.post(.jumpRequested(reduceMotion: reduceMotion))
                 return .handled
             }
 
             #if SWIFTSKY_INSTRUMENTATION
             .onKeyPress(keys.debugHit, phases: .down) { _ in
-                guard ready.debugShieldClass != nil else { return .ignored }
+                guard ready.debugShieldClass != nil, !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.debugShields(.hit))
                 return .handled
             }
             .onKeyPress(keys.debugRegenerate, phases: .down) { _ in
-                guard ready.debugShieldClass != nil else { return .ignored }
+                guard ready.debugShieldClass != nil, !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.debugShields(.regenerate))
                 return .handled
             }
             .onKeyPress(keys.debugFire, phases: .down) { _ in
-                guard ready.debugGun.isOn else { return .ignored }
+                guard ready.debugGun.isOn, !ready.screenModel.mapOpen else { return .ignored }
                 host.post(.debugGunToggled)
                 return .handled
             }
@@ -180,8 +195,8 @@ public struct GameSurfaceView: View {
                     // Covered by the market, it stays in the hierarchy but out of reach: neither
                     // assistive technology nor the keyboard can press Leave from behind the market
                     // (028 contracts/market-screen.md C10).
-                    .disabled(ready.screenModel.marketOpen)
-                    .accessibilityHidden(ready.screenModel.marketOpen)
+                    .disabled(ready.screenModel.marketOpen || ready.screenModel.mapOpen)
+                    .accessibilityHidden(ready.screenModel.marketOpen || ready.screenModel.mapOpen)
                 }
             }
             // The market screen over the docked screen (028 FR-012, contracts/market-screen.md
@@ -199,6 +214,18 @@ public struct GameSurfaceView: View {
             .overlay {
                 if ready.screenModel.marketOpen {
                     MarketScreen(
+                        model: ready.screenModel,
+                        poster: { [host] event in host.post(event) }
+                    )
+                    .disabled(ready.screenModel.mapOpen)
+                    .accessibilityHidden(ready.screenModel.mapOpen)
+                }
+            }
+            // The galaxy map over everything (SKY-56), shown exactly while the published `mapOpen` says so.
+            // Its opaque cover takes all taps and clicks.
+            .overlay {
+                if ready.screenModel.mapOpen {
+                    GalaxyMapScreen(
                         model: ready.screenModel,
                         poster: { [host] event in host.post(event) }
                     )

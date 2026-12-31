@@ -8,8 +8,9 @@ struct JumpStatus: Sendable, Equatable {
     /// The system the plotted route's next jump leads to, and its cost in fuel; `nil` without a route (SKY-56).
     var destinationIndex: Int?
     var cost: Int?
-    /// Whether the ship is flying the route.
-    var isUnderway = false
+    /// The route the ship is flying, which the map compares its selection with.
+    var underwayRoute: JumpRoute?
+    var isUnderway: Bool { underwayRoute != nil }
     /// Credits the emergency jump costs; `nil` when it is not on offer.
     var emergencyFee: Int?
     var rejection: JumpRejection?
@@ -111,7 +112,7 @@ struct JumpStatusPublisher {
             capacity: fuel.capacity,
             destinationIndex: next?.leg.to,
             cost: next?.fuelCost,
-            isUnderway: state.route?.isUnderway == true,
+            underwayRoute: state.route?.isUnderway == true ? state.route : nil,
             emergencyFee: state.emergencyJumpUnavailable(galaxy: galaxy) == nil
                 ? EmergencyJump.fee(credits: state.credits) : nil,
             rejection: rejection,

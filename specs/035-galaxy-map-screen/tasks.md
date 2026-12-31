@@ -46,16 +46,16 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 4: The screen (US1, US3)
 
-- [ ] T013 Pure `Screens/GalaxyMapLayout.swift` (+y up, aspect kept, inset) with tests (FR-003, research R10)
-- [ ] T014 `Screens/GalaxyMapScreen.swift`: title with focus, hidden `Canvas` drawing with a button per system, system
+- [x] T013 Pure `Screens/GalaxyMapLayout.swift` (+y up, aspect kept, inset) with tests (FR-003, research R10)
+- [x] T014 `Screens/GalaxyMapScreen.swift`: title with focus, hidden `Canvas` drawing with a button per system, system
       list, legs, total, fuel warning or refusal, Fly route (says it undocks when docked; jump key), Close (Escape, `m`),
       `ScrollView`, symbols of R11; wording in static functions, `UserFacingText` and the catalogue
       (FR-003 to FR-007, FR-014, FR-015)
-- [ ] T015 `GameSurfaceView`: third overlay, `m` opens, surface jump key ignored while docked, focus given up and keys
+- [x] T015 `GameSurfaceView`: third overlay, `m` opens, surface jump key ignored while docked, focus given up and keys
       `.ignored` while open, docked and market layers disabled and hidden; `screenOpen` includes `mapOpen`
       (`MetalSurfaceRepresentable`); "Open galaxy map" action in `MetalSurfaceView` (FR-014)
-- [ ] T016 `DockedScreen.swift`: Galaxy map button (`m` on macOS), its Escape inactive while the map is open (FR-014)
-- [ ] T017 Tests: wording of every chart state, leg and reason; surface hidden while the map is open; the action
+- [x] T016 `DockedScreen.swift`: Galaxy map button (`m` on macOS), its Escape inactive while the map is open (FR-014)
+- [x] T017 Tests: wording of every chart state, leg and reason; surface hidden while the map is open; the action
       (SC-003)
 
 ## Phase 5: The iOS map button

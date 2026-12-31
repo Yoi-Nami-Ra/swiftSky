@@ -11,6 +11,21 @@ import UIKit
 typealias PlatformView = UIView
 #endif
 
+/// The surface's accessibility actions: pause or resume, boost while it can be started or stopped, and the
+/// galaxy map (SKY-56).
+func surfaceActions(paused: Bool, boost: BoostStatus) -> [(name: String, event: SurfaceEvent)] {
+    var actions: [(name: String, event: SurfaceEvent)] = [
+        (paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause, .pauseToggleRequested)
+    ]
+    if boost != .unavailable {
+        actions.append((
+            boost == .on ? UserFacingText.boostActionStop : UserFacingText.boostActionStart, .boostToggleRequested
+        ))
+    }
+    actions.append((UserFacingText.mapActionOpen, .mapOpenRequested))
+    return actions
+}
+
 /// Hosts the `CAMetalLayer` the renderer presents into.
 ///
 /// Draws nothing of its own: no background colour, no `draw(_:)` override, no subviews. Every visible
@@ -95,14 +110,7 @@ final class MetalSurfaceView: PlatformView {
         let parts = [paused ? UserFacingText.pausePaused : nil, UserFacingText.boostState(boost), jumpText]
             .compactMap(\.self)
         let value = parts.isEmpty ? nil : parts.joined(separator: "\n")
-        var actions: [(name: String, event: SurfaceEvent)] = [
-            (paused ? UserFacingText.pauseActionResume : UserFacingText.pauseActionPause, .pauseToggleRequested)
-        ]
-        if boost != .unavailable {
-            actions.append((
-                boost == .on ? UserFacingText.boostActionStop : UserFacingText.boostActionStart, .boostToggleRequested
-            ))
-        }
+        let actions = surfaceActions(paused: paused, boost: boost)
         #if os(macOS)
         setAccessibilityValue(value)
         setAccessibilityCustomActions(actions.map { action in
