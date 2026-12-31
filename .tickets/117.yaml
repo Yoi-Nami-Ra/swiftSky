@@ -42,7 +42,7 @@ description: |
   - Existing GalaxyMap route tests still pass unchanged for the
     all-licensed default.
 platform: macos
-status: refine
+status: ready
 phase: Phase1
 priority: high
 parent: 48
