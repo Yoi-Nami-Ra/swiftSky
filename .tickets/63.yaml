@@ -68,8 +68,9 @@ description: |
     systems; jump arrival leaves other ships in the old system.
   - No encounter spawns a hostile in normal play yet (that is SKY-65's
     bounty target); `--debug-hostile` spawns one for manual testing.
-  - Drawing uses SKY-87's npc-ship.png once its copy lands in the
-    rendering resources; until then a hostile draws with the ship sprite.
+  - Drawing uses SKY-87's npc-ship.png from the rendering resources, a
+    byte-identical copy verify.sh checks; a missing copy is a
+    RendererError, never a fallback to the ship sprite.
 platform: macos
 status: ready
 phase: Phase1

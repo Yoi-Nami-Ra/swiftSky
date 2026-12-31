@@ -139,12 +139,14 @@ struct ShipEnergyTests {
         #expect(charge(Simulation.advance(destroyed, ticks: 100)) == 5)
     }
 
-    @Test("Only the player's ship generates")
+    @Test("Every ship generates, the player's and the others (SKY-63)")
     func otherShips() throws {
         var state = SimulationState()
         var other = Ship()
         other.energy = ShipEnergy(charge: 5)
         let id = try state.insertShip(other).get()
-        #expect(Simulation.advance(state, ticks: 100).ship(withID: id)?.energy.charge == 5)
+        // 100 ticks at 10 units per second, on top of the stored 5.
+        let charge = Simulation.advance(state, ticks: 100).ship(withID: id)?.energy.charge ?? 0
+        #expect(abs(charge - (5 + 100 * 10.0 / 60)) < 1e-9)
     }
 }

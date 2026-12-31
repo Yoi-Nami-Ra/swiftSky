@@ -29,13 +29,6 @@ enum TargetOverlayStyle {
     static let trackColour = OrderOverlayStyle.srgbColour(red: 0.35, green: 0.35, blue: 0.35, strength: 0.55)
 }
 
-/// What one frame draws of the selected combat target (SKY-61), in surface pixels from the
-/// top-left corner, +y down — the `OrderOverlay` shape: built every frame from the state,
-/// kept by nothing, allocating nothing.
-///
-/// On screen it is the ring centre and the three bars' geometry; off screen the ring and bars
-/// fall outside the surface and `arrow` — the SKY-40 placement aimed at the target instead of
-/// the star — points back to it. `nil` with no target or no camera.
 /// Where a ship is drawn between ticks (SKY-63): backed along its velocity by the
 /// unticked fraction, the same moment for the ship's sprite and for anything drawn
 /// on it — the target ring, bars and arrow included — so they never drift apart.
@@ -50,6 +43,13 @@ enum BetweenTicks {
     }
 }
 
+/// What one frame draws of the selected combat target (SKY-61), in surface pixels from the
+/// top-left corner, +y down — the `OrderOverlay` shape: built every frame from the state,
+/// kept by nothing, allocating nothing.
+///
+/// On screen it is the ring centre and the three bars' geometry; off screen the ring and bars
+/// fall outside the surface and `arrow` — the SKY-40 placement aimed at the target instead of
+/// the star — points back to it. `nil` with no target or no camera.
 struct TargetOverlay: Sendable, Equatable {
     /// The target's centre, in surface pixels.
     let centrePixels: Vector2

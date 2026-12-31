@@ -188,7 +188,8 @@ struct HostileAITests {
     @Test("Selecting the hostile's ship stands its pilot down")
     func selectHostileShip() {
         var (state, id) = stateWithHostile()
-        #expect(state.selectPlayerShip(id))
+        let selected = state.selectPlayerShip(id)
+        #expect(selected)
         #expect(state.playerShip.hostile == nil)
         #expect(state.hostileState(of: id) == nil)
     }

@@ -169,7 +169,7 @@ struct ShipTableTests {
         #expect(stored?.position == Vector2(x: 10, y: 20))
     }
 
-    @Test("An extra stored ship changes no player bit and is not itself simulated")
+    @Test("An extra stored ship changes no player bit and drifts itself (SKY-63)")
     func extraShipLeavesPlayerAlone() {
         var plain = SimulationState()
         var withExtra = SimulationState()
@@ -182,7 +182,11 @@ struct ShipTableTests {
         let b = Simulation.advance(withExtra, ticks: 240)
         #expect(bits(a) == bits(b))
         #expect(a.playerShip == b.playerShip)
-        #expect(b.ship(withID: extra)?.position == Vector2(x: -300, y: 90))
+        // Stepped like every ship since SKY-63: 240 ticks at (5, 5) units per second
+        // is four seconds of drift, (20, 20) from where it was stored.
+        let drifted = b.ship(withID: extra)?.position
+        #expect(abs((drifted?.x ?? 0) - -280) < 1e-9)
+        #expect(abs((drifted?.y ?? 0) - 110) < 1e-9)
         #expect(b.ship(withID: extra)?.health == .launch)
     }
 
