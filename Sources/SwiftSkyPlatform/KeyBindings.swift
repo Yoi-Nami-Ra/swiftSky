@@ -4,4 +4,10 @@ import SwiftUI
 struct KeyBindings {
     /// Pauses and resumes.
     var pause: KeyEquivalent = .space
+
+    #if SWIFTSKY_INSTRUMENTATION
+    /// Under `--debug-shields` only: damages the ship, and asks for an on-demand regeneration.
+    var debugHit: KeyEquivalent = "h"
+    var debugRegenerate: KeyEquivalent = "g"
+    #endif
 }

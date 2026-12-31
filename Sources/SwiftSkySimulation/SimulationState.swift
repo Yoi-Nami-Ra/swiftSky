@@ -295,7 +295,7 @@ public struct SimulationState: Sendable, Equatable {
     /// docked body's centre through its docked position, at `dockingRadius + undockMargin` from
     /// the centre (`Docking.undockPlacement` — the ship's heading gives the ray when the positions
     /// coincide), with velocity and rate of turn exactly zero, the heading unchanged, the docked
-    /// state cleared and **no order created**. A no-op when not docked. Called by both order
+    /// state cleared and **no order created**. The shields go offline for a moment (SKY-120). A no-op when not docked. Called by both order
     /// entries (FR-004 holds by construction) and by 027's Leave intent: the frame loop's
     /// `screenLeaveRequested` drain applies it as the composed transition (027 FR-005, contracts
     /// intents-and-verification.md L2, C19).
@@ -305,6 +305,7 @@ public struct SimulationState: Sendable, Equatable {
         ships[playerShipSlot].position = placement
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].angularVelocity = 0
+        ships[playerShipSlot].health.undocked()
         docked = nil
         // The market closes with the docking it belongs to (028 spec FR-012, contracts/trade.md
         // C12): the undock transition also clears the market-open flag, so no screen outlives its

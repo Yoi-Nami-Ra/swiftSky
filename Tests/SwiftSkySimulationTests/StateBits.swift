@@ -110,7 +110,10 @@ func bits(_ ship: Ship) -> [UInt64] {
 /// hash `bits(ship)`, which is motion only.
 func bits(_ health: ShipHealth) -> [UInt64] {
     [health.maxHull, health.maxShields, health.hull, health.shields].map(\.bitPattern)
-        + [UInt64(health.rechargeDelayRemaining)]
+        + [
+            health.rechargeDelayRemaining, health.shieldsOfflineRemaining, health.resetWaitRemaining,
+            health.cooldownRemaining, ShieldClass.allCases.firstIndex(of: health.shieldClass) ?? -1,
+        ].map { UInt64(bitPattern: Int64($0)) }
 }
 
 /// Generator and battery's exact bits (SKY-119), apart from the ship's for the same reason.

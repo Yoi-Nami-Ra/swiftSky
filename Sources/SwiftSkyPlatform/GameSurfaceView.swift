@@ -123,6 +123,19 @@ public struct GameSurfaceView: View {
                 return .handled
             }
 
+            #if SWIFTSKY_INSTRUMENTATION
+            .onKeyPress(keys.debugHit, phases: .down) { _ in
+                guard ready.debugShieldClass != nil else { return .ignored }
+                host.post(.debugShields(.hit))
+                return .handled
+            }
+            .onKeyPress(keys.debugRegenerate, phases: .down) { _ in
+                guard ready.debugShieldClass != nil else { return .ignored }
+                host.post(.debugShields(.regenerate))
+                return .handled
+            }
+            #endif
+
             // The docked screen over the surface (027 FR-001, FR-002, contracts C1, C2, C9,
             // research R1): a plain conditional opaque layer — never a modal presentation, no
             // presentation state of its own. The view exists exactly while the model's `isDocked`
@@ -232,6 +245,10 @@ public struct GameSurfaceView: View {
         /// D2).
         var debugScreenChannelSuppressed = false
 
+        /// `--debug-shields`: the shield class a new game starts with, and whether the debug keys work
+        /// (SKY-120).
+        var debugShieldClass: ShieldClass?
+
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
 
@@ -295,7 +312,9 @@ public struct GameSurfaceView: View {
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
-                initialState: initialState,
+                initialState: setup.debugShieldClass.map {
+                    SimulationState(tickCount: 0, ship: Ship(shieldClass: $0))
+                } ?? initialState,
                 writer: writer,
                 commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
@@ -508,6 +527,7 @@ public struct GameSurfaceView: View {
             // docked-model creation above (025 C31, research R10; 027 D2).
             setup.debugStartDocked = dockedOption.docked || dockedOption.quiet
             setup.debugScreenChannelSuppressed = dockedOption.quiet
+            setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -634,6 +654,7 @@ struct DebugSaveOption: Equatable {
             || docked.docked
             || docked.quiet
             || DebugShipOptions(arguments: arguments).spins
+            || DebugShieldsOption(arguments: arguments).shieldClass != nil
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }
 }

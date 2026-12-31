@@ -34,7 +34,7 @@ description: |
     and on-demand regeneration via the debug trigger; shield readout
     matches simulation (manual-test checklist).
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: high
 parent: 58

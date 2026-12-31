@@ -14,6 +14,7 @@ struct DebugSaveOptionTests {
         (["--debug-docked"], true, false),
         (["--debug-docked-quiet", "--reset-save"], true, false),
         (["--debug-ship-spin", "--reset-save"], true, false),
+        (["--debug-shields=reset", "--reset-save"], true, false),
         (["--no-ship", "--debug-world-grid"], false, false),
     ])
     func launchArguments(arguments: [String], disables: Bool, resets: Bool) {

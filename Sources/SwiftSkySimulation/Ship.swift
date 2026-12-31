@@ -119,8 +119,13 @@ public struct Ship: Sendable, Equatable {
     public internal(set) var energy: ShipEnergy
 
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
-    public init(limits: ShipLimits = .default, hold: CargoHold = .launch) {
+    public init(
+        limits: ShipLimits = .default,
+        hold: CargoHold = .launch,
+        shieldClass: ShieldClass = .continuous
+    ) {
         self.init(position: .zero, velocity: .zero, heading: 0, angularVelocity: 0, limits: limits, hold: hold)
+        health = ShipHealth(shieldClass: shieldClass)
     }
 
     /// A ship mid-flight, for tests. The heading is wrapped into (−π, π]; the angular velocity is taken

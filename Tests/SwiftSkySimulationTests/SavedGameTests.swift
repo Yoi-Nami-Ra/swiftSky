@@ -210,6 +210,10 @@ struct SavedGameTests {
             (#", "hull": 101"#, "ship.hull"),
             (#", "shields": -1"#, "ship.shields"),
             (#", "shieldDelayTicks": -1"#, "ship.shieldDelayTicks"),
+            (#", "shieldClass": "other""#, "ship.shieldClass"),
+            (#", "shieldOfflineTicks": -1"#, "ship.shieldOfflineTicks"),
+            (#", "shieldResetTicks": -1"#, "ship.shieldResetTicks"),
+            (#", "shieldCooldownTicks": -1"#, "ship.shieldCooldownTicks"),
             (#", "batteryCharge": -1"#, "ship.batteryCharge"),
         ]
         for (ship, key) in ships {
@@ -270,6 +274,32 @@ struct SavedGameTests {
         #expect(try charge("") == ShipEnergy.defaultCapacity)
         // A save from when the battery was larger: full, not rejected.
         #expect(try charge(#", "batteryCharge": 250"#) == ShipEnergy.defaultCapacity)
+    }
+
+    @Test(arguments: ShieldClass.allCases)
+    func shieldClassAndItsTimersAreSaved(shieldClass: ShieldClass) throws {
+        // Depleted; on-demand also cooling down.
+        var state = SimulationState(tickCount: 60, ship: Ship(shieldClass: shieldClass))
+        state.damage(100)
+        if shieldClass == .onDemand { #expect(state.regenerateShields() == nil) }
+        state = Simulation.advance(state, ticks: 20)
+        expectSaved(try reload(state), equals: state)
+        // The same, docked, and then just undocked, with the shields offline.
+        state.dock(at: try #require(Docking.nearestDockTarget(to: .zero, in: haven)))
+        expectSaved(try reload(state), equals: state)
+        state.undock()
+        state = Simulation.advance(state, ticks: 20)
+        #expect(state.playerShip.health.shieldsOfflineRemaining > 0)
+        expectSaved(try reload(state), equals: state)
+    }
+
+    /// A save from before SKY-120 keeps its shields and delay; only the new fields get defaults.
+    @Test func olderSavesLoadWithContinuousShieldsOnline() throws {
+        let health = try SavedGame.decode(Data(file(ship: #", "shields": 40, "shieldDelayTicks": 90"#).utf8))
+            .state(galaxy: galaxy, commodities: commodities).playerShip.health
+        #expect(health.shields == 40 && health.rechargeDelayRemaining == 90)
+        #expect(health.shieldClass == .continuous && health.shieldsOfflineRemaining == 0)
+        #expect(health.resetWaitRemaining == 0 && health.cooldownRemaining == 0)
     }
 
     @Test func extraKeysAreIgnored() {

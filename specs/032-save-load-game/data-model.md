@@ -20,6 +20,10 @@
     "hull": 100,
     "shields": 100,
     "shieldDelayTicks": 0,
+    "shieldClass": "continuous",
+    "shieldOfflineTicks": 0,
+    "shieldResetTicks": 0,
+    "shieldCooldownTicks": 0,
     "batteryCharge": 100
   },
   "docked": "station"
@@ -49,6 +53,10 @@ At most one of `docked`, `order`, `jump`:
 | `ship.hull` | double | 100 | finite, `0...100` |
 | `ship.shields` | double | 100 | finite, `0...100` |
 | `ship.shieldDelayTicks` | int | 0 | `≥ 0` |
+| `ship.shieldClass` | `"continuous"` / `"reset"` / `"on-demand"` | `"continuous"` | one of the three (SKY-120) |
+| `ship.shieldOfflineTicks` | int | 0 (online) | `≥ 0` (SKY-120) |
+| `ship.shieldResetTicks` | int | 0 | `≥ 0` (SKY-120) |
+| `ship.shieldCooldownTicks` | int | 0 | `≥ 0` (SKY-120) |
 | `ship.batteryCharge` | double | 100 (full) | finite, `≥ 0`; above the battery's capacity it loads as full (SKY-119) |
 | `docked` | body id | absent | a dockable body of `system`, else `unknownID` |
 | `order.destination` | `{x, y}` | absent | finite |
