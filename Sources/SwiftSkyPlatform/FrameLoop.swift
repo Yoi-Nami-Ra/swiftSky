@@ -784,10 +784,6 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
-    /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
-    /// the main thread it stalled live resize. The frame that applies the event still draws into the
-    /// drawable the display link handed it at the old size; the next one gets the new size.
     /// Publishes the jump status on this loop's first frame and on every change (SKY-116).
     private func publishJumpStatus() {
         guard let status = jumpStatusPublisher.next(state: state, galaxy: galaxy, timestamp: frameTimestamp)
@@ -799,6 +795,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Sizes the layer's drawables to the surface, on the loop thread (012 T016). Releasing the old
+    /// drawables is synchronous GPU-resource teardown; done here it costs the loop an event frame, where on
+    /// the main thread it stalled live resize. The frame that applies the event still draws into the
+    /// drawable the display link handed it at the old size; the next one gets the new size.
     private func resizeDrawables(to new: RenderSurface) {
         guard new.isRenderable else { return }
         layer.drawableSize = CGSize(width: Double(new.widthPixels), height: Double(new.heightPixels))
