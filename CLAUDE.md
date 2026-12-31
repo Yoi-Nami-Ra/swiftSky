@@ -219,16 +219,25 @@ artifacts, keep them consistent with these templates.
   `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
-  shields absorb first, the overflow goes into the hull, and shields recharge at 10 points per second 3 s
-  after the last damage, on every tick, docked too. All damage goes through `SimulationState.damage(_:)`,
+  shields absorb first, the overflow goes into the hull, and shields come back by the rule of their class
+  (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)`,
   which does nothing while docked. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
-  `hull` and `shields` lines after the order. Nothing deals damage yet.
+  `hull` and `shields` lines after the order. Nothing deals damage yet, except the `--debug-shields` key.
+- `Sources/SwiftSkySimulation/ShieldClass.swift` (SKY-120) — the shield generator's class, fixed for the
+  generator's life, and its placeholder values: `continuous` (SKY-59's 10 points per second 3 s after the last
+  damage; the starting ship), `reset` (full again 5 s after full depletion, never from partly drained; a hit
+  during the wait does not restart it) and `on-demand` (`SimulationState.regenerateShields()`: 50 points for 50
+  energy, then a 10 s cooldown, refused with a `ShieldRegenerationRejection`; no player control yet). `undock()`
+  takes the shields of every class offline for 2 s: they keep their points but absorb nothing, and no other
+  shield timer runs. The class and its timers are saved; the shields line shows `offline`, `wait` or `cooldown`
+  with the seconds left.
 - `Sources/SwiftSkySimulation/ShipEnergy.swift` (SKY-119) — `Ship.energy`: a battery (100 points, full at launch)
   and a generator (10 per second), both placeholders written there only. A consumer calls `draw(_:)` on
   `ships[playerShipSlot].energy` once per tick it runs, before `Ship.tickSystems()` at the end of the tick, which
   recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
   served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
-  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. Nothing draws energy yet.
+  destroyed, and only for the player's ship. The save holds `ship.batteryCharge` only. Only on-demand shields
+  (SKY-120) draw energy, between ticks when asked.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -507,8 +516,10 @@ artifacts, keep them consistent with these templates.
   stalls the main thread once (012). `--debug-docked` starts the simulation docked at the dockable
   body nearest the ship, opening the docked screen at launch, and `--debug-docked-quiet` the same
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
-  docked screen). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
-  loading (032); `--debug-docked`, `--debug-docked-quiet` and `--debug-ship-spin` imply `--no-save`, which wins.
+  docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
+  on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
+  `debug shields …` line (SKY-120). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin` and `--debug-shields` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

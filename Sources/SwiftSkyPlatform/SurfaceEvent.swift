@@ -110,6 +110,12 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// frame boundary so the flames steady or flicker accordingly.
     case reduceMotionChanged(Bool)
 
+    #if SWIFTSKY_INSTRUMENTATION
+    /// The `--debug-shields` keys (SKY-120): one hit on the ship, or one on-demand regeneration. Nothing
+    /// in the game deals damage or asks for a regeneration yet.
+    case debugShields(DebugShieldAction)
+    #endif
+
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the
     /// loop to drain rather than for a frame to be presented (FR-032).
     case willTerminate

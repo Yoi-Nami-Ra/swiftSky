@@ -92,6 +92,7 @@ struct ShipHealthTests {
         state.damage(500)
         #expect(state.playerShip.health == .launch)
         state.undock()
+        state = Simulation.advance(state, ticks: ShieldClass.onlineDelayTicks)
         state.damage(10)
         #expect(state.playerShip.health.shields == 90)
     }

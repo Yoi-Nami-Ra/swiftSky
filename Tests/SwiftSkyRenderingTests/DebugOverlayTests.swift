@@ -334,6 +334,27 @@ struct DebugOverlayTests {
         #expect(Array(text[12...13]) == ["hull    1 / 100", "shields 0 / 100"])
     }
 
+    @Test("The shields line names the timer the shields wait for, in seconds rounded up (SKY-120)")
+    func shieldTimers() {
+        func line(_ state: SimulationState) -> String {
+            lines(in: written(example, ship: DebugOverlayShip(state)))[13]
+        }
+        var reset = SimulationState(tickCount: 0, ship: Ship(shieldClass: .reset))
+        reset.damage(100)
+        #expect(line(reset) == "shields 0 / 100 wait 5")
+        #expect(line(Simulation.advance(reset, ticks: 299)) == "shields 0 / 100 wait 1")
+        #expect(line(Simulation.advance(reset, ticks: 301)) == "shields 100 / 100")
+
+        var onDemand = SimulationState(tickCount: 0, ship: Ship(shieldClass: .onDemand))
+        onDemand.damage(80)
+        #expect(onDemand.regenerateShields() == nil)
+        #expect(line(onDemand) == "shields 70 / 100 cooldown 10")
+
+        onDemand.docked = DockTarget(bodyIndex: 1, centre: .zero, dockingRadius: 100)
+        onDemand.undock()
+        #expect(line(onDemand) == "shields 70 / 100 offline 2")
+    }
+
     // MARK: Dock lines (026, FR-012, contract C17)
 
     /// The launch system's shape: the star at the origin and one dockable station, Cradle — body

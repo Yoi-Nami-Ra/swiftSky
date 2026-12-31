@@ -40,6 +40,10 @@ public struct SavedGame: Codable, Equatable, Sendable {
         var hull: Double
         var shields: Double
         var shieldDelayTicks: Int
+        var shieldClass: String
+        var shieldOfflineTicks: Int
+        var shieldResetTicks: Int
+        var shieldCooldownTicks: Int
         var batteryCharge: Double
     }
 
@@ -108,6 +112,10 @@ public struct SavedGame: Codable, Equatable, Sendable {
             hull: player.health.hull,
             shields: player.health.shields,
             shieldDelayTicks: player.health.rechargeDelayRemaining,
+            shieldClass: player.health.shieldClass.rawValue,
+            shieldOfflineTicks: player.health.shieldsOfflineRemaining,
+            shieldResetTicks: player.health.resetWaitRemaining,
+            shieldCooldownTicks: player.health.cooldownRemaining,
             batteryCharge: player.energy.charge
         )
         if let target = state.docked {
@@ -190,10 +198,16 @@ public struct SavedGame: Codable, Equatable, Sendable {
             angularVelocity: ship.turnRate,
             hold: hold
         )
+        guard let shieldClass = ShieldClass(rawValue: ship.shieldClass)
+        else { throw .invalidValue(key: "ship.shieldClass") }
         player.health = ShipHealth(
             hull: ship.hull,
             shields: ship.shields,
-            rechargeDelayRemaining: ship.shieldDelayTicks
+            shieldClass: shieldClass,
+            rechargeDelayRemaining: ship.shieldDelayTicks,
+            shieldsOfflineRemaining: ship.shieldOfflineTicks,
+            resetWaitRemaining: ship.shieldResetTicks,
+            cooldownRemaining: ship.shieldCooldownTicks
         )
         player.energy = ShipEnergy(charge: ship.batteryCharge)
 
@@ -258,6 +272,10 @@ public struct SavedGame: Codable, Equatable, Sendable {
         try require((0...ShipHealth.defaultHull).contains(ship.hull), "ship.hull")
         try require((0...ShipHealth.defaultShields).contains(ship.shields), "ship.shields")
         try require(ship.shieldDelayTicks >= 0, "ship.shieldDelayTicks")
+        try require(ShieldClass(rawValue: ship.shieldClass) != nil, "ship.shieldClass")
+        try require(ship.shieldOfflineTicks >= 0, "ship.shieldOfflineTicks")
+        try require(ship.shieldResetTicks >= 0, "ship.shieldResetTicks")
+        try require(ship.shieldCooldownTicks >= 0, "ship.shieldCooldownTicks")
         // No upper rule: the battery may have shrunk since the save (SKY-119).
         try require(ship.batteryCharge.isFinite && ship.batteryCharge >= 0, "ship.batteryCharge")
         if let order {
@@ -307,6 +325,14 @@ extension SavedGame.SavedShip {
         shields = try keys.decodeIfPresent(Double.self, forKey: .shields) ?? new.health.shields
         shieldDelayTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldDelayTicks)
             ?? new.health.rechargeDelayRemaining
+        shieldClass = try keys.decodeIfPresent(String.self, forKey: .shieldClass)
+            ?? new.health.shieldClass.rawValue
+        shieldOfflineTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldOfflineTicks)
+            ?? new.health.shieldsOfflineRemaining
+        shieldResetTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldResetTicks)
+            ?? new.health.resetWaitRemaining
+        shieldCooldownTicks = try keys.decodeIfPresent(Int.self, forKey: .shieldCooldownTicks)
+            ?? new.health.cooldownRemaining
         batteryCharge = try keys.decodeIfPresent(Double.self, forKey: .batteryCharge) ?? new.energy.charge
     }
 }

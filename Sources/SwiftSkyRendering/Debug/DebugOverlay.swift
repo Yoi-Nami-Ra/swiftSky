@@ -372,6 +372,7 @@ public final class DebugOverlay {
         if let health = ship.health {
             writePoints(Self.hullLabel, health.hull, of: health.maxHull, into: buffer)
             writePoints(Self.shieldsLabel, health.shields, of: health.maxShields, into: buffer)
+            writeShieldTimer(health, into: buffer)
         }
         if showsCargo, let cargo = ship.cargo {
             writeCargo(cargo, into: buffer)
@@ -389,6 +390,28 @@ public final class DebugOverlay {
         buffer.write(UInt64(min(max(points, 0), 1e15).rounded(.up)), limit: buffer.remainingCapacity)
         buffer.write(Self.holdSeparator, limit: buffer.remainingCapacity)
         buffer.write(UInt64(min(max(maximum, 0), 1e15).rounded(.up)), limit: buffer.remainingCapacity)
+    }
+
+    static let shieldsOffline: StaticString = " offline "
+    static let shieldsWait: StaticString = " wait "
+    static let shieldsCooldown: StaticString = " cooldown "
+
+    /// What the shields wait for after undocking or by their class, in whole seconds rounded up (SKY-120):
+    /// `shields 70 / 100 offline 2`. Nothing when no such timer runs. Allocates nothing.
+    private func writeShieldTimer(_ health: ShipHealth, into buffer: TextBuffer) {
+        let label: StaticString
+        let ticks: Int
+        if health.shieldsOfflineRemaining > 0 {
+            (label, ticks) = (Self.shieldsOffline, health.shieldsOfflineRemaining)
+        } else if health.resetWaitRemaining > 0 {
+            (label, ticks) = (Self.shieldsWait, health.resetWaitRemaining)
+        } else if health.cooldownRemaining > 0 {
+            (label, ticks) = (Self.shieldsCooldown, health.cooldownRemaining)
+        } else {
+            return
+        }
+        buffer.write(label, limit: buffer.remainingCapacity)
+        buffer.write(UInt64((ticks - 1) / FixedTimestep.tickRate + 1), limit: buffer.remainingCapacity)
     }
 
     static let holdLabel: StaticString = "hold    "

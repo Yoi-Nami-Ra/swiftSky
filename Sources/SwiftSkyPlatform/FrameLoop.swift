@@ -181,6 +181,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         return lines
     }()
 
+    /// The `--debug-shields` keys applied in step 1 (SKY-120), written in step 6 like the order lines.
+    private var pendingShieldLines: [DebugShieldLogLine] = {
+        var lines: [DebugShieldLogLine] = []
+        lines.reserveCapacity(8)
+        return lines
+    }()
+
     /// The commodity ids in list order (028 trade.md C16, research R8): the trade log line's
     /// commodity field, resolved by index at write time the way the docked line resolves its
     /// body's name through the loaded system — the launch path loads them with the commodity
@@ -646,6 +653,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             renderer.pauseHUD = textures
         case .reduceMotionChanged(let reduceMotion):
             renderer.reduceMotion = reduceMotion
+        #if SWIFTSKY_INSTRUMENTATION
+        case .debugShields(let action):
+            pendingShieldLines.append(action.apply(to: &state))
+        #endif
         case .willTerminate:
             // Handled on the main thread by `post`, which routes it to `stopAndDrain`.
             break
@@ -692,6 +703,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 }
             }
             pendingTradeLines.removeAll(keepingCapacity: true)
+        }
+        if !pendingShieldLines.isEmpty {
+            for line in pendingShieldLines {
+                instrumentation.recordDebugShields(line)
+            }
+            pendingShieldLines.removeAll(keepingCapacity: true)
         }
         if let arrival = pendingArrival {
             pendingArrival = nil

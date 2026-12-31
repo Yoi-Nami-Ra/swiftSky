@@ -361,6 +361,16 @@ struct Instrumentation {
         }
     }
 
+    /// Logs one applied `--debug-shields` key (SKY-120): `debug shields regenerate rejected coolingDown
+    /// tick=… hull=… shields=… battery=…`. Called after the counted stretch, like `recordOrder`.
+    func recordDebugShields(_ line: DebugShieldLogLine) {
+        let action = String(describing: line.action)
+        let outcome = line.rejection.map { "rejected \($0)" } ?? "applied"
+        Self.log.notice(
+            "debug shields \(action, privacy: .public) \(outcome, privacy: .public) tick=\(line.tickCount, privacy: .public) hull=\(line.hull, privacy: .public) shields=\(line.shields, privacy: .public) battery=\(line.charge, privacy: .public)"
+        )
+    }
+
     #else
 
     // Release: every member is an empty inlinable no-op, so the optimiser leaves nothing behind for

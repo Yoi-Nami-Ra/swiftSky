@@ -100,7 +100,8 @@ to after the ship is destroyed.
 
 - **FR-001**: A save MUST carry a format version (1) and: tick count, current system, credits, the
   player's ship (position, velocity, heading, turn rate, cargo capacity, hold, hull, shields, shield
-  recharge delay and, since SKY-119, battery charge), the player's ship ID, the next ship ID, the
+  recharge delay and, since SKY-119, battery charge and, since SKY-120, shield class with its offline,
+  reset-wait and cooldown timers), the player's ship ID, the next ship ID, the
   docked body, the move or dock order, and the jump in progress. It MUST be JSON.
 - **FR-002**: Systems, bodies and commodities MUST be stored by id, never by position in a list.
 - **FR-003**: Every key except the essential ones (version, current system, ship position) MUST be
@@ -146,7 +147,8 @@ to after the ship is destroyed.
 
 - **FR-017**: Instrumented builds only: `--no-save` neither loads, writes, renames nor removes;
   `--reset-save` removes both slots at launch and then saves as usual; `--no-save` wins.
-  `--debug-docked`, `--debug-docked-quiet` and `--debug-ship-spin` imply `--no-save`. The capture
+  `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin` and, since SKY-120, `--debug-shields`
+  imply `--no-save`. The capture
   probe scripts pass `--no-save`. Plain Release has none of these arguments.
 
 ## Success Criteria
