@@ -21,10 +21,10 @@ struct ShipHealthTests {
         #expect(state.playerShip.health.hull == 100)
     }
 
-    @Test("Damage past the shields goes into the hull, which stops at zero")
+    @Test("Damage past the shields and the armour goes into the hull, which stops at zero")
     func overflow() {
         var state = SimulationState()
-        state.damage(130)
+        state.damage(230)
         #expect(state.playerShip.health.shields == 0)
         #expect(state.playerShip.health.hull == 70)
         #expect(!state.playerShip.health.isDestroyed)
@@ -65,7 +65,7 @@ struct ShipHealthTests {
     @Test("The hull does not recharge, and a destroyed ship's shields do not either")
     func noHullRecovery() {
         var damaged = SimulationState()
-        damaged.damage(130)
+        damaged.damage(230)
         #expect(Simulation.advance(damaged, ticks: 1000).playerShip.health.hull == 70)
         var destroyed = SimulationState()
         destroyed.damage(500)

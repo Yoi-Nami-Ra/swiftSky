@@ -23,10 +23,12 @@ struct DebugShieldsTests {
     func actions() {
         var state = SimulationState(tickCount: 7, ship: Ship(shieldClass: .onDemand))
         #expect(DebugShieldAction.hit.apply(to: &state) == DebugShieldLogLine(
-            action: .hit, rejection: nil, tickCount: 7, hull: 100, shields: 60, charge: 100
+            action: .hit, rejection: nil, tickCount: 7, hull: 100, shields: 60, armour: 100, internalDamage: 0, cargo: 0,
+            charge: 100
         ))
         #expect(DebugShieldAction.regenerate.apply(to: &state) == DebugShieldLogLine(
-            action: .regenerate, rejection: nil, tickCount: 7, hull: 100, shields: 100, charge: 50
+            action: .regenerate, rejection: nil, tickCount: 7, hull: 100, shields: 100, armour: 100, internalDamage: 0, cargo: 0,
+            charge: 50
         ))
         #expect(DebugShieldAction.regenerate.apply(to: &state).rejection == .coolingDown)
     }

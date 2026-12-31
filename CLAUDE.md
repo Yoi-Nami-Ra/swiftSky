@@ -219,10 +219,19 @@ artifacts, keep them consistent with these templates.
   `Darwin` for `cos`/`sin`; `Commodity.swift`, `StationMarketData.swift`, `StarSystemList.swift` and `SavedGame.swift` import `Foundation`. Angles are radians in code; tests compare states bit for bit with
   `Tests/SwiftSkySimulationTests/StateBits.swift`.
 - `Sources/SwiftSkySimulation/ShipHealth.swift` (SKY-59) — `Ship.health`: hull and shields, 100 each;
-  shields absorb first, the overflow goes into the hull, and shields come back by the rule of their class
+  shields absorb first, the overflow goes to the armour (`ShipArmour.swift`) and the hull, and shields come back by the rule of their class
   (`ShieldClass.swift`), on every tick, docked too. All damage goes through `SimulationState.damage(_:)` or, for a hit on
   any ship, `damage(_:slot:)`; both do nothing to a docked player. Hull zero is `isDestroyed` (handled by SKY-64). The overlay writes
   `hull` and `shields` lines after the order. Projectile hits deal damage (SKY-60).
+- `Sources/SwiftSkySimulation/ShipArmour.swift` and `SimulationRandom.swift` (SKY-121) — what happens behind the
+  shields, in one place: `Ship.takeHit(_:random:)`. A hit penetrates with the chance (full − current) / full of
+  `Ship.armour` (100 points); if not, the armour wears by it and only what is more than its points reaches the
+  hull. A penetration goes into the hull whole, has a 70% chance to damage one `ShipComponent` (a fixed table of
+  sizes and resistance until SKY-74; `Ship.internalDamage`, recorded only, with no effect yet) and, by how full the
+  hold is, destroys one item of cargo. `DamageOutcome` tells where a hit went and is in `ProjectileHit.outcome`.
+  Nothing repairs armour or components, and the overlay does not show them. Chance comes only from
+  `SimulationState.random`, a seed and a draw count: saved, random for a new game (`SimulationState(seed:)`), 0 in
+  tests and debug launches. Draw no number in a prediction or a renderer: it would change what follows.
 - `Sources/SwiftSkySimulation/ShieldClass.swift` (SKY-120) — the shield generator's class, fixed for the
   generator's life, and its placeholder values: `continuous` (SKY-59's 10 points per second 3 s after the last
   damage; the starting ship), `reset` (full again 5 s after full depletion, never from partly drained; a hit
