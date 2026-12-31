@@ -208,6 +208,13 @@ artifacts, keep them consistent with these templates.
   `SimulationState`: `ships`, `playerShipID`, `nextShipID`, the cached player slot, `playerShip`
   (computed get/set), `insertShip`/`removeShip`/`selectPlayerShip` with named rejections. Only
   the player's ship is flown, traded with or drawn; other active ships are stored, and shots hit them (SKY-60).
+- `Sources/SwiftSkySimulation/StartingShip.swift` (SKY-122) — the starting ship as data:
+  `StartingShip.lisiaLapa` is the one place her numbers are written (name, hold 40, tank 120 at
+  0.2 per map unit, limits, generator 10/s, battery 100, continuous shields 100, hull 100, armour
+  100, the light cannon), the old per-mechanic defaults read from it, and `SimulationState` builds
+  the player's ship with `makeShip()` into the ship table. Derived stats (jump range, battery
+  recharge, weapon range/rate/damage/energy per second) are computed there and pinned by
+  `StartingShipTests`; a balance change is a data edit plus a test update.
 - Save and load (032, SKY-57): `Sources/SwiftSkySimulation/SavedGame.swift` (the version-1 JSON shape and its
   rejections; a new state field that must survive a restart goes here) and, in `Sources/SwiftSkyPlatform/`,
   `SaveStore.swift` (`resume.json` and `checkpoint.json` in Application Support/bundle id; a rejected file is
@@ -241,7 +248,7 @@ artifacts, keep them consistent with these templates.
   shield timer runs. The class and its timers are saved; the shields line shows `offline`, `wait` or `cooldown`
   with the seconds left.
 - `Sources/SwiftSkySimulation/ShipEnergy.swift` (SKY-119) — `Ship.energy`: a battery (100 points, full at launch)
-  and a generator (10 per second), both placeholders written there only. A consumer calls `draw(_:)` on
+  and a generator (10 per second), both from the starting ship's data (SKY-122). A consumer calls `draw(_:)` on
   `ships[playerShipSlot].energy` once per tick it runs, before `Ship.tickSystems()` at the end of the tick, which
   recharges shields and battery: the draw is taken whole or refused with an `EnergyRejection`, first come first
   served, and overflow at capacity is lost. It charges while docked and during a jump, not while paused or
@@ -256,7 +263,7 @@ artifacts, keep them consistent with these templates.
   `plannedPath` again, and the prediction flies the battery too. Refused without an order in flight, docked, jumping
   or destroyed; accepted while paused; kept by a new order; not saved. Explicit-input ticks never boost.
 - `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
-  cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
+  cost and `DamageType`; the starting ship's `lightCannon` is her data's weapon, SKY-122), `Ship.gun` and
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
   too. `SimulationState.setFiring(_:)` is the trigger; the player's tap control is SKY-61 (below).
   `finishTick()` ends every tick of both `Simulation.advance` loops, after the
