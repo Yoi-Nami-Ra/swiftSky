@@ -49,8 +49,8 @@ struct BoosterTests {
         let boosted = Simulation.advance(Self.boosted(), ticks: 30)
         #expect(plain.autopilot.phase == .burning && boosted.autopilot.phase == .burning)
         #expect(abs(boosted.playerShip.velocity.x - 2 * plain.playerShip.velocity.x) < 1e-9)
-        // Half a second at 30 drawn and 10 generated per second.
-        #expect(abs(boosted.playerShip.energy.charge - 90) < 1e-9)
+        // Half a second at 60 drawn and 10 generated per second.
+        #expect(abs(boosted.playerShip.energy.charge - 75) < 1e-9)
         #expect(plain.playerShip.energy.charge == 100)
     }
 
@@ -67,7 +67,7 @@ struct BoosterTests {
         arguments: [
             Vector2(x: 60, y: 0), Vector2(x: 300, y: 0), Vector2(x: 1_500, y: 0), Vector2(x: 6_000, y: 0),
             Vector2(x: -900, y: 700), Vector2(x: 0, y: -4_000),
-        ], [100.0, 12.0, 0.5]
+        ], [100.0, 12.0, 1.5]
     )
     func arrival(destination: Vector2, charge: Double) {
         let start = Self.boosted(to: destination, charge: charge)
@@ -104,8 +104,8 @@ struct BoosterTests {
 
     @Test("An empty battery stops the boost by name, once, and it stays off")
     func emptyBattery() {
-        // 10 points at a net 20 a second: half a second of boost.
-        var state = Self.boosted(charge: 10)
+        // 25 points at a net 50 a second: half a second of boost.
+        var state = Self.boosted(charge: 25)
         let predictedEnd = state.plannedPath.endTick
         var stops = 0
         var stopTick: UInt64 = 0
@@ -131,7 +131,7 @@ struct BoosterTests {
     func otherConsumer() {
         var state = Self.boosted()
         state = Simulation.advance(state, ticks: 10)
-        #expect(state.ships[state.playerShipSlot].energy.draw(90) == nil)
+        #expect(state.ships[state.playerShipSlot].energy.draw(80) == nil)
         while state.booster.isOn { state = Simulation.advance(state, ticks: 1) }
         let (end, overshoot) = Self.fly(state)
         #expect(overshoot <= 1 && state.plannedPath.endTick == end.tickCount)

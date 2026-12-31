@@ -240,7 +240,7 @@ artifacts, keep them consistent with these templates.
   (SKY-120) draw energy between ticks when asked, and the booster (SKY-126) on every tick it fires.
 - `Sources/SwiftSkySimulation/Booster.swift` (SKY-126) — `SimulationState.booster`, switched by `toggleBoost()` (the
   `b` key, the iOS boost button, the surface's accessibility action). Placeholders written there only: up to 2× thrust
-  for 30 energy per second, no cooldown. It fires only on `.burning` ticks whose law wants more than full thrust;
+  for 60 energy per second, no cooldown. It fires only on `.burning` ticks whose law wants more than full thrust;
   the braking profile always assumes normal thrust, so a boosted order arrives like any other. An empty battery
   turns it off (`BoostStatus.depleted`) until the player starts it again. Every start and stop predicts
   `plannedPath` again, and the prediction flies the battery too. Refused without an order in flight, docked, jumping

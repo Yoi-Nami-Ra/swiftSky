@@ -33,7 +33,7 @@ public struct Booster: Sendable, Equatable {
     public static let thrustMultiplier = 2.0
 
     /// Battery energy drawn per second of boosted burn.
-    public static let drawPerSecond = 30.0
+    public static let drawPerSecond = 60.0
 
     static let drawPerTick = drawPerSecond * FixedTimestep.tickDuration
 
