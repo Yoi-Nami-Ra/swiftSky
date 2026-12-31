@@ -53,7 +53,7 @@ description: |
   Done when: criteria above pass headlessly and a hostile spawns, attacks
   and flees in play on macOS and iOS (manual-test checklist).
 platform: macos
-status: refine
+status: ready
 phase: Phase1
 priority: medium
 parent: 58

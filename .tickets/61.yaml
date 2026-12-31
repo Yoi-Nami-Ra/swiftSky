@@ -26,7 +26,7 @@ description: |
   The target display includes armour as well as hull and shields. Internal
   damage may be shown later when SKY-121 exposes it.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58
