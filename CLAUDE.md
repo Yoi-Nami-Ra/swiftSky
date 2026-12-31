@@ -538,7 +538,8 @@ artifacts, keep them consistent with these templates.
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
-  `debug shields …` line (SKY-120). `--debug-jump-fuel=N` starts a new game with N units of jump fuel (SKY-116). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  `debug shields …` line (SKY-120). `--debug-jump-fuel=N` starts a new game with N units of jump fuel, just outside the jump radius or, with `--debug-docked`,
+  docked (SKY-116). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
   loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields` and `--debug-jump-fuel` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.

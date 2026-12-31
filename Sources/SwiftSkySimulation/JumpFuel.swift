@@ -88,8 +88,10 @@ extension SimulationState {
     }
 
     #if SWIFTSKY_INSTRUMENTATION
-    /// `--debug-jump-fuel`: a new game's fuel, brought into the tank's range.
+    /// `--debug-jump-fuel`: a new game's fuel, brought into the tank's range, and the ship just outside
+    /// the jump radius, ready to jump.
     public mutating func setDebugJumpFuel(_ amount: Int) {
+        ships[playerShipSlot].position = Vector2(x: Jump.jumpRadius + 100, y: 0)
         ships[playerShipSlot].fuel = JumpFuel(amount: amount)
     }
     #endif

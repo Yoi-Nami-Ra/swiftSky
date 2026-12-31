@@ -318,6 +318,9 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
+        // The jump fuel plate over the world (SKY-116), under the arrow, which may point from its corner.
+        encodeJumpHUD(surface: surface, encoder: encoder)
+
         // The off-screen arrow over the world, under the text (034 FR-001): shown
         // only while the current system's star — the landmark at the origin
         // (024 FR-015) — has its disc entirely off screen, pointing back to it
@@ -376,13 +379,21 @@ public final class Renderer {
         return hasPauseButton && pauseHUD != nil && !docked
     }
 
-    /// Draws the jump fuel plate and the pause HUD, or nothing before they are set or, in instrumented builds, under
+    /// Draws the jump fuel plate, or nothing before it is set or, in instrumented builds, under
+    /// `--no-pause-hud`.
+    private func encodeJumpHUD(surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
+        #if SWIFTSKY_INSTRUMENTATION
+        guard drawsPauseHUD else { return }
+        #endif
+        jumpHUD?.encode(surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
+    }
+
+    /// Draws the pause HUD, or nothing before it is set or, in instrumented builds, under
     /// `--no-pause-hud`.
     private func encodePauseHUD(state: SimulationState, surface: RenderSurface, encoder: any MTLRenderCommandEncoder) {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsPauseHUD else { return }
         #endif
-        jumpHUD?.encode(surface: surface, pipelineState: ship.pipelineState, encoder: encoder)
         pauseHUD?.encode(
             paused: state.paused, showsButton: showsPauseButton(docked: state.docked != nil), surface: surface,
             pipelineState: ship.pipelineState, encoder: encoder

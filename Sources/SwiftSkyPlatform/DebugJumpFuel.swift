@@ -2,7 +2,8 @@
 // Release builds only.
 
 #if SWIFTSKY_INSTRUMENTATION
-/// `--debug-jump-fuel=N`: a new game whose tank holds N units. Anything but a whole number from 0 up is
+/// `--debug-jump-fuel=N`: a new game whose tank holds N units, with the ship just outside the
+/// jump radius (docked, with `--debug-docked`). Anything but a whole number from 0 up is
 /// ignored. Implies `--no-save`.
 struct DebugJumpFuelOption: Equatable {
     static let argumentPrefix = "--debug-jump-fuel="
