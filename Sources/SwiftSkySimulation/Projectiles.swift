@@ -141,6 +141,8 @@ extension SimulationState {
     mutating func finishTick() {
         tickCount += 1
         moveProjectiles()
+        // A target the shots just killed clears before the gun can fire again (SKY-61).
+        clearDeadCombatTarget()
         tickGun(slot: playerShipSlot)
         ships[playerShipSlot].tickSystems()
     }

@@ -52,6 +52,13 @@ public struct MoveOrderRequest: Sendable, Equatable {
         // Ignored, not merely refused as a bad point, so the log line names the reason (029).
         guard !state.isJumpTransitioning else { return .jumping }
         let destination = camera.world(fromView: viewPoint)
+        // A ship under the tap is a combat tap, not an order (SKY-61): selection, the fire
+        // order and clearing all win over a move or dock order to the same point, and the
+        // current order flies on untouched. No ship hit, and the order below is given exactly
+        // as before, target and firing surviving the manoeuvre.
+        if let combat = state.tapCombatTarget(at: destination) {
+            return .combatTarget(combat)
+        }
         guard let order = state.setOrder(to: destination, system: system) else { return .invalidDestination }
         return .ordered(destination: order.destination, dockTarget: order.dockTarget)
     }
@@ -63,6 +70,9 @@ enum MoveOrderOutcome: Equatable {
     /// `dockTarget` is non-`nil` (a dock order), the tapped point otherwise (026 FR-003, C5). The
     /// dock target (or its absence) rides along for the order log line (FR-013, C14, C15).
     case ordered(destination: Vector2, dockTarget: DockTarget?)
+    /// A ship was under the tap (SKY-61): the combat selection answered it — selected, firing
+    /// started or stopped, or cleared — and no order was given.
+    case combatTarget(CombatTapOutcome)
     /// No frame has been drawn with a camera yet, or the drawn frame had none; the state is unchanged.
     case noCamera
     /// The world point was not finite; the state is unchanged.

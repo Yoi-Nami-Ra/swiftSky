@@ -341,6 +341,11 @@ public final class Renderer {
         // from the screen edge. No distance label.
         encodeOffScreenArrow(bodies: bodies, camera: camera, surface: surface, encoder: encoder)
 
+        // The combat target (SKY-61) over the world with the star's arrow: the red ring and
+        // its shield, armour and hull bars on screen, or the red arrow at the edge while the
+        // target's disc is off screen.
+        encodeTargetOverlay(state: state, camera: camera, surface: surface, encoder: encoder)
+
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
         // alone), then the black fade over the world, under the text. Both read
@@ -449,6 +454,97 @@ public final class Renderer {
             ) else { return }
             offScreenArrow.encode(placement, encoder: encoder)
             return
+        }
+    }
+
+    /// Draws the selected combat target (SKY-61), or nothing with no target or no camera:
+    /// the ring and the three bars through the order overlay's ring and line pipelines — a bar
+    /// is one thick segment, its dim track under its brighter fill, which the pipelines' `max`
+    /// blending composes — and, while the target is off screen, the arrow pipeline in the
+    /// target's red. Allocation-free: the placement and every uniform are stack values.
+    private func encodeTargetOverlay(
+        state: SimulationState,
+        camera: Camera?,
+        surface: RenderSurface,
+        encoder: any MTLRenderCommandEncoder
+    ) {
+        guard let overlay = TargetOverlay(state: state, camera: camera, surface: surface) else { return }
+        if let arrow = overlay.arrow {
+            offScreenArrow.encode(arrow, colour: TargetOverlayStyle.colour, encoder: encoder)
+            return
+        }
+
+        let scale = overlay.scale
+        func uniforms(colour: SIMD4<Float>, lineHalfWidth: Double) -> OrderOverlayUniforms {
+            OrderOverlayUniforms(
+                surfacePixels: SIMD2(Float(overlay.surfaceWidthPixels), Float(overlay.surfaceHeightPixels)),
+                lineHalfWidth: Float(lineHalfWidth),
+                colour: colour
+            )
+        }
+        func setUniforms(_ value: inout OrderOverlayUniforms) {
+            withUnsafeBytes(of: &value) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 1)
+                encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+        }
+
+        var ringUniforms = uniforms(colour: TargetOverlayStyle.colour, lineHalfWidth: 0)
+        setUniforms(&ringUniforms)
+        var ring = OrderOverlayRing(
+            centre: SIMD2(Float(overlay.centrePixels.x), Float(overlay.centrePixels.y)),
+            radius: Float(TargetOverlayStyle.ringRadius * scale),
+            halfWidth: Float(TargetOverlayStyle.ringStroke / 2 * scale)
+        )
+        encoder.setRenderPipelineState(orderOverlay.ring)
+        withUnsafeBytes(of: &ring) { bytes in
+            encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+        }
+        encoder.drawPrimitives(
+            type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+            instanceCount: 1
+        )
+
+        // The bars, shields over armour over hull: each track first, then its fill.
+        let fills = (TargetOverlayStyle.shieldColour, TargetOverlayStyle.armourColour, TargetOverlayStyle.hullColour)
+        var index = 0
+        while index < 3 {
+            let bar = overlay.bar(index)
+            let fill = index == 0 ? fills.0 : index == 1 ? fills.1 : fills.2
+            var trackUniforms = uniforms(
+                colour: TargetOverlayStyle.trackColour,
+                lineHalfWidth: TargetOverlayStyle.barHeight / 2 * scale
+            )
+            setUniforms(&trackUniforms)
+            var track = (
+                SIMD2<Float>(Float(bar.start.x), Float(bar.start.y)),
+                SIMD2<Float>(Float(bar.trackEnd.x), Float(bar.trackEnd.y))
+            )
+            encoder.setRenderPipelineState(orderOverlay.line)
+            withUnsafeBytes(of: &track) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                instanceCount: 1
+            )
+            var fillUniforms = uniforms(
+                colour: fill,
+                lineHalfWidth: TargetOverlayStyle.barHeight / 2 * scale
+            )
+            setUniforms(&fillUniforms)
+            var filled = (
+                SIMD2<Float>(Float(bar.start.x), Float(bar.start.y)),
+                SIMD2<Float>(Float(bar.fillEnd.x), Float(bar.fillEnd.y))
+            )
+            withUnsafeBytes(of: &filled) { bytes in
+                encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
+            }
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: OrderOverlayPipelines.vertexCount,
+                instanceCount: 1
+            )
+            index += 1
         }
     }
 
