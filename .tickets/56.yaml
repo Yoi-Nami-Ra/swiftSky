@@ -39,7 +39,7 @@ description: |
   unreachable. Chart state and legality must be readable with VoiceOver, not
   by colour alone. Depends on the chart model in SKY-117.
 platform: macos
-status: refine
+status: ready
 phase: Phase1
 priority: medium
 parent: 48

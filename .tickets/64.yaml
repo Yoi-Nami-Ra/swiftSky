@@ -44,7 +44,7 @@ description: |
   Done when: criteria pass headlessly and destroying a hostile and
   collecting its loot works on macOS and iOS (manual-test checklist).
 platform: macos
-status: refine
+status: ready
 phase: Phase1
 priority: medium
 parent: 58
