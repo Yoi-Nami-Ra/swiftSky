@@ -155,12 +155,18 @@ struct JumpFuelTests {
 
     /// Neither the battery nor the shields take part in a jump (owner's decision, SKY-116).
     @Test func aJumpLeavesBatteryAndShieldsAlone() {
-        var state = state(in: haven, fuel: 120)
-        let energy = state.playerShip.energy, health = state.playerShip.health
-        state.setJumpOrder(to: vesper, galaxy: galaxy, reduceMotion: false)
-        state = Simulation.advance(state, ticks: 1_200)
-        #expect(state.currentSystemIndex == vesper)
-        #expect(state.playerShip.energy == energy)
-        #expect(state.playerShip.health == health)
+        var idle = state(in: haven, fuel: 120)
+        _ = idle.playerShip.energy.draw(90)
+        idle.damage(60)
+        var jumping = idle
+        #expect(jumping.setJumpOrder(to: vesper, galaxy: galaxy, reduceMotion: false) == nil)
+        // Aligned and arrived well inside the 5 s, while battery and shields are still short of full.
+        jumping = Simulation.advance(jumping, ticks: 300)
+        idle = Simulation.advance(idle, ticks: 300)
+        #expect(jumping.currentSystemIndex == vesper)
+        #expect(jumping.playerShip.energy == idle.playerShip.energy)
+        #expect(jumping.playerShip.energy.charge < 100)
+        #expect(jumping.playerShip.health == idle.playerShip.health)
+        #expect(jumping.playerShip.health.shields < 100)
     }
 }
