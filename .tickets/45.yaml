@@ -40,7 +40,7 @@ description: |
     where clicked at every zoom, background does not zoom; allocs=0 and
     frame times within budget (manual-test checklist in the PR).
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: medium
 parent: null

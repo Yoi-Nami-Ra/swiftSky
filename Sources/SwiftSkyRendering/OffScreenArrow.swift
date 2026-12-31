@@ -1,18 +1,16 @@
 import Foundation
 import Metal
+import SwiftSkySimulation
 
 /// The off-screen arrow's pipeline, built once and reused for the life of the
 /// renderer (034 FR-004, SKY-40).
 ///
-/// One triangle per frame at most, its three vertices in surface pixels from
+/// One triangle per indicator, two for a station's diamond (SKY-44), the vertices in surface pixels from
 /// `OffScreenArrowPlacement`, passed inline with `setVertexBytes` — no vertex
 /// buffer, nothing allocated per frame (011 check 25). The colour is a warm
 /// amber, premultiplied, blended "over" so the arrow reads over the space
 /// background and the bodies alike.
 struct OffScreenArrow {
-    /// One triangle: tip and the two base corners.
-    static let vertexCount = 3
-
     /// Warm amber, sRGB (1.0, 0.62, 0.15) at 95 % strength, converted to
     /// linear premultiplied by `OrderOverlayStyle.srgbColour`. Converted once.
     static let colour = OrderOverlayStyle.srgbColour(
@@ -49,14 +47,15 @@ struct OffScreenArrow {
         }
     }
 
-    /// Draws the arrow for `placement`: three vertices and the uniforms, all
+    /// Draws one indicator: three or six vertices and the uniforms, all
     /// stack values through `setVertexBytes`/`setFragmentBytes`.
     func encode(_ placement: OffScreenArrowPlacement, encoder: any MTLRenderCommandEncoder) {
-        var vertices = (
-            SIMD2<Float>(Float(placement.tipPixels.x), Float(placement.tipPixels.y)),
-            SIMD2<Float>(Float(placement.baseLeftPixels.x), Float(placement.baseLeftPixels.y)),
-            SIMD2<Float>(Float(placement.baseRightPixels.x), Float(placement.baseRightPixels.y))
-        )
+        func point(_ pixel: Vector2) -> SIMD2<Float> { SIMD2(Float(pixel.x), Float(pixel.y)) }
+        let tip = point(placement.tipPixels)
+        let left = point(placement.baseLeftPixels)
+        let right = point(placement.baseRightPixels)
+        let back = placement.backPixels.map(point)
+        var vertices = (tip, left, right, back ?? .zero, right, left)
         var uniforms = OffScreenArrowUniforms(
             surfacePixels: SIMD2(
                 Float(placement.surfaceWidthPixels), Float(placement.surfaceHeightPixels)
@@ -71,7 +70,7 @@ struct OffScreenArrow {
             encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 1)
             encoder.setFragmentBytes(bytes.baseAddress!, length: bytes.count, index: 0)
         }
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Self.vertexCount)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: back == nil ? 3 : 6)
     }
 }
 

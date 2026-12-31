@@ -70,7 +70,7 @@ struct EngineFlamePlacement: Sendable, Equatable {
         let scale = surface.backingScale
         let view = camera.view(fromWorld: position)
         let centre = Vector2(x: (view.x * scale).rounded(), y: (view.y * scale).rounded())
-        let length = GameSpace.shipLength * scale
+        let length = GameSpace.shipLength * camera.zoom * scale
 
         // Ship axes in surface pixels (+y down): forward is the image's up,
         // left is a quarter turn counter-clockwise from it in world space,

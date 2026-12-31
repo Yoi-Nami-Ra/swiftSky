@@ -71,16 +71,16 @@ struct OffScreenArrowPlacementTests {
     @Test("No arrow while the star is centred, partly off, or just touching the edge")
     func noArrowWhileDiscVisible() throws {
         let surface = try surface(widthPoints: 1280, heightPoints: 720)
-        // Camera centred on the star, then flown right so the disc (radius
-        // 300) crosses the left edge, then exactly tangent to it: the disc's
-        // centre is 300 pt beyond the edge and it still touches.
-        for centreX in [0.0, 640, 900, 940] {
+        // Camera centred on the star, then flown right so the drawn disc
+        // (radius 300 × 0.76 = 228) crosses the left edge, then nearly tangent
+        // to it: the disc's centre is 228 pt beyond the edge.
+        for centreX in [0.0, 640, 800, 867] {
             #expect(try placement(centre: Vector2(x: centreX, y: 0), on: surface) == nil)
         }
         // The same at a corner: the disc crossing the corner diagonally.
-        #expect(try placement(centre: Vector2(x: 800, y: 560), on: surface) == nil)
+        #expect(try placement(centre: Vector2(x: 760, y: 480), on: surface) == nil)
         // One point past tangent, the disc has fully left and the arrow shows.
-        #expect(try placement(centre: Vector2(x: 941, y: 0), on: surface) != nil)
+        #expect(try placement(centre: Vector2(x: 869, y: 0), on: surface) != nil)
     }
 
     // MARK: - Eight directions × wide/tall/square × 1×/2×/3×

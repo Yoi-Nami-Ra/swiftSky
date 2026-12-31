@@ -49,7 +49,7 @@ description: |
     arrow disappears while Cradle's remains; allocs=0 and frame times
     within budget (manual-test checklist in the PR).
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: medium
 parent: null

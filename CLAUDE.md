@@ -358,6 +358,12 @@ artifacts, keep them consistent with these templates.
   flies) and
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
+- Zoom (SKY-45): `Camera.zoom` is view points per world unit (default 1), and every world, view and clip
+  conversion and every world-sized drawing (ship, flames, bodies, order overlay, grid) uses it; the
+  background, HUD and text do not. `CameraZoom.swift` (rendering) holds the clamped target (0.5…2) and the
+  smoothed value, instant under Reduce Motion; `FrameLoop` owns one, not saved. It takes a factor
+  (`SurfaceEvent.zoomRequested`), so iOS pinch can post the same; only macOS scrolling does so far
+  (`ScrollZoom.swift`).
 - `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
   centre, rotation by heading − π/2, 40 pt square), `ShipImageBitmap.swift` (CPU decode to premultiplied
   sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
@@ -372,11 +378,12 @@ artifacts, keep them consistent with these templates.
   sprite in `Renderer.encodeShip` from `SimulationState.lastEngineActivity`; flicker is a
   shader function of the frame timestamp, zeroed by `Renderer.reduceMotion`, which the
   platform layer sets through `SurfaceEvent.reduceMotionChanged`.
-- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift` (034, SKY-40) — the
-  off-screen arrow's pure placement (the star's disc against the surface, then
-  the centre→star ray onto the safe-area-inset rectangle) and
-  `OffScreenArrow.swift` its one-triangle pipeline; `Renderer` aims it at the
-  frame's one `.star` body, so it follows jumps and uses that star's size.
+- `Sources/SwiftSkyRendering/OffScreenArrowPlacement.swift`, `RadarPlacement.swift` and
+  `OffScreenArrow.swift` (034, SKY-40; SKY-44) — the radar layer: an edge indicator for every body of the
+  current system with nothing of it on screen (star: large triangle, planet: small triangle, station:
+  diamond; one colour), at most 16, nearest winning, slid along the edge clear of each other and the pause
+  button. A body counts as on screen once its drawn pixels reach the surface (`solidFraction` of its size
+  circle per kind; re-measure it when a body sprite changes).
 - `Sources/SwiftSkySimulation/StarSystem.swift`, `StarSystemList.swift` and `Resources/star-systems.json` (024, SKY-49) —
   the star system as data: value types only (`BodyKind`, `Orbit`, `BodyPlacement`, `StarSystemBody`,
   `StarSystem`, `DrawnBody`), orbits evaluated at the tick reduced modulo the period first (an exact
@@ -535,7 +542,7 @@ artifacts, keep them consistent with these templates.
 - Debug launch arguments (Debug and instrumented Release builds only): the live debug overlay is shown by default,
   and `--no-debug-overlay` hides it. `--no-debug-cargo` hides the overlay's cargo lines (022). `--no-ship` stops the ship being drawn,
   `--no-background` draws plain black instead of the space image (SKY-35) and
-  `--no-bodies` stops the star system's bodies (024) and the off-screen arrow (034); together with
+  `--no-bodies` stops the star system's bodies (024) and the radar layer (034, SKY-44); together with
   `--no-debug-overlay` and `--no-background` they leave the uniformly black surface that 001's and 002's visible-output checks
   expect; on iOS add `--no-pause-hud` (033). `--debug-ship-spin` turns the ship counter-clockwise in place at its top rate. `--no-interpolation`
   draws the ship at its latest tick instead of between ticks (013). `--debug-world-grid` draws the
