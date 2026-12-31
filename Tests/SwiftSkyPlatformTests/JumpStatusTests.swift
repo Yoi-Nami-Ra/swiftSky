@@ -47,6 +47,26 @@ struct JumpStatusTests {
         #expect(repeated2 == nil)
     }
 
+    /// Haven's lanes lead to Vesper and Quill, in that order.
+    @Test(arguments: [ChartState.unknown, .storyHidden, .knownUnlicensed, .licensed])
+    func theDestinationIsTheFirstChartedNeighbour(chartState: ChartState) {
+        let haven = galaxy.systems[0].system.id
+        let vesper = galaxy.systems[1].system.id
+        let quill = galaxy.systems[2].system.id
+        let expected = chartState.isKnown ? 1 : 2
+
+        var hiddenLane = SimulationState()
+        hiddenLane.chart.setState(chartState, ofLaneBetween: haven, and: vesper)
+        #expect(JumpStatus.destination(for: hiddenLane, galaxy: galaxy) == expected)
+
+        var hiddenSystem = SimulationState()
+        hiddenSystem.chart.setState(chartState, ofSystem: vesper)
+        #expect(JumpStatus.destination(for: hiddenSystem, galaxy: galaxy) == expected)
+
+        hiddenSystem.chart.setState(.unknown, ofSystem: quill)
+        #expect(JumpStatus.destination(for: hiddenSystem, galaxy: galaxy) == (chartState.isKnown ? 1 : nil))
+    }
+
     @Test func aRefusalIsShownForAWhileAndCountedEveryTime() throws {
         var publisher = JumpStatusPublisher()
         let state = SimulationState()

@@ -31,6 +31,14 @@ struct JumpFuelTests {
         #expect(fuel.cost(from: .zero, to: .zero) == 0)
     }
 
+    /// At the shipped rate: a distance that costs a whole number costs exactly that.
+    @Test func aWholeCostIsNotRoundedUp() {
+        for units in 1...200 {
+            #expect(JumpFuel.launch.cost(from: .zero, to: Vector2(x: Double(units * 5), y: 0)) == units)
+        }
+        #expect(JumpFuel.launch.cost(from: .zero, to: Vector2(x: 35.01, y: 0)) == 8)
+    }
+
     @Test func shippedLanesAndRoutes() {
         let state = SimulationState()
         #expect(state.jumpFuelCost(to: vesper, galaxy: galaxy) == 26)
@@ -129,6 +137,16 @@ struct JumpFuelTests {
         state = Simulation.advance(state, ticks: 1_200)
         #expect(state.currentSystemIndex == haven)
         #expect(state.credits == 750)
+        #expect(state.playerShip.fuel.amount == 30)
+    }
+
+    @Test func aCancelledEmergencyJumpCostsNothing() {
+        var state = state(in: anvil, fuel: 30)
+        #expect(state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: false) == nil)
+        state.setOrder(to: Vector2(x: 7_000, y: 0))
+        state = Simulation.advance(state, ticks: 1_200)
+        #expect(state.currentSystemIndex == anvil)
+        #expect(state.credits == 1_000)
         #expect(state.playerShip.fuel.amount == 30)
     }
 

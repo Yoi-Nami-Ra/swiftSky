@@ -643,7 +643,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         case .jumpRequested(let reduceMotion):
             // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
             // (SKY-56) selects a destination, the interim trigger jumps to the
-            // first lane neighbour; the logic entry point already takes the
+            // first charted lane neighbour; the logic entry point already takes the
             // explicit destination and refuses inside the radius, docked, or
             // mid-jump, changing nothing.
             if let galaxy,

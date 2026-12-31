@@ -129,7 +129,7 @@ public struct GameSurfaceView: View {
                 return .handled
             }
             // Interim jump trigger (029, SKY-55) until the galaxy map screen
-            // (SKY-56) selects a destination: `j` orders a jump to the first lane
+            // (SKY-56) selects a destination: `j` orders a jump to the first charted lane
             // neighbour; the logic refuses it inside the jump radius or docked.
             .onKeyPress(keys.jump) {
                 host.post(.jumpRequested(reduceMotion: reduceMotion))

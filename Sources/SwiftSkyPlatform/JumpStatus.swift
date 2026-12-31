@@ -14,9 +14,16 @@ struct JumpStatus: Sendable, Equatable {
     /// Counts the refusals, so the same one twice is a change and is announced twice.
     var rejectionCount = 0
 
-    /// The destination of a jump order until the galaxy map screen (SKY-56) selects one: the first lane.
+    /// The destination of a jump order until the galaxy map screen (SKY-56) selects one: the first
+    /// neighbour whose lane and system are on the chart, unlicensed ones included.
     static func destination(for state: SimulationState, galaxy: GalaxyMap) -> Int? {
-        galaxy.neighbours(of: state.currentSystemIndex).first
+        let current = state.currentSystemIndex
+        return galaxy.neighbours(of: current).first { neighbour in
+            let origin = galaxy.systems[current].system.id
+            let id = galaxy.systems[neighbour].system.id
+            return state.chart.state(ofLaneBetween: origin, and: id).isKnown
+                && state.chart.state(ofSystem: id).isKnown
+        }
     }
 
     /// The lines of the on-screen plate, top to bottom. `systemName` names a system by index. The keys
