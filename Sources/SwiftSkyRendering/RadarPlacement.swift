@@ -129,7 +129,8 @@ struct RadarPlacement: Sendable {
         let height = lane.highY - lane.lowY
         let top = abs(point.y - lane.lowY), bottom = abs(point.y - lane.highY)
         let left = abs(point.x - lane.lowX), right = abs(point.x - lane.highX)
-        let nearest = min(top, bottom, left, right)
+        // Two at a time: `min` of more than two builds an array on the heap.
+        let nearest = min(min(top, bottom), min(left, right))
         if nearest == top { return point.x - lane.lowX }
         if nearest == right { return width + point.y - lane.lowY }
         if nearest == bottom { return width + height + lane.highX - point.x }
