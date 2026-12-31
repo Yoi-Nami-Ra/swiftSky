@@ -24,8 +24,8 @@ enum TargetOverlayStyle {
     static let armourColour = OrderOverlayStyle.srgbColour(red: 1.0, green: 0.75, blue: 0.25, strength: 0.95)
     static let hullColour = OrderOverlayStyle.srgbColour(red: 0.35, green: 0.95, blue: 0.45, strength: 0.95)
 
-    /// The unfilled track behind each bar, dim enough that the fill reads over it under the
-    /// overlay pipelines' `max` blending.
+    /// The unfilled track behind each bar, dim enough that the fill reads over it, and still
+    /// visible in front of the star under the target pipelines' "over" blending.
     static let trackColour = OrderOverlayStyle.srgbColour(red: 0.35, green: 0.35, blue: 0.35, strength: 0.55)
 }
 

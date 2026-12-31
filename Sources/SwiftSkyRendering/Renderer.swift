@@ -518,7 +518,7 @@ public final class Renderer {
             radius: Float(TargetOverlayStyle.ringRadius * scale),
             halfWidth: Float(TargetOverlayStyle.ringStroke / 2 * scale)
         )
-        encoder.setRenderPipelineState(orderOverlay.ring)
+        encoder.setRenderPipelineState(orderOverlay.targetRing)
         withUnsafeBytes(of: &ring) { bytes in
             encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
         }
@@ -542,7 +542,7 @@ public final class Renderer {
                 SIMD2<Float>(Float(bar.start.x), Float(bar.start.y)),
                 SIMD2<Float>(Float(bar.trackEnd.x), Float(bar.trackEnd.y))
             )
-            encoder.setRenderPipelineState(orderOverlay.line)
+            encoder.setRenderPipelineState(orderOverlay.targetLine)
             withUnsafeBytes(of: &track) { bytes in
                 encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
             }

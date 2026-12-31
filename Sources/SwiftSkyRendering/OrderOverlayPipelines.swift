@@ -1,7 +1,8 @@
 import Metal
 
-/// The order overlay's three pipeline states, built once and reused for the life of the renderer
-/// (014 FR-013, research R4; 026 research R7).
+/// The order overlay's three pipeline states, plus the combat target overlay's two (SKY-61),
+/// built once and reused for the life of the renderer (014 FR-013, research R4; 026 research R7).
+/// The target pair shares the order overlay's shaders and differs only in blending (below).
 ///
 /// Nothing here depends on the surface or the order: the per-frame input is an `OrderOverlay`, passed
 /// inline with `setVertexBytes`. There is no vertex buffer to create, refill or share with the GPU
@@ -21,6 +22,13 @@ struct OrderOverlayPipelines {
     /// carries a dock target. The highlight still draws through `ring`.
     let brackets: any MTLRenderPipelineState
 
+    /// The combat target's bar segments (SKY-61): the line shader with premultiplied "over"
+    /// blending instead of `max`, so a bar and its empty track show in front of the star.
+    let targetLine: any MTLRenderPipelineState
+
+    /// The combat target's ring (SKY-61): the ring shader with the same "over" blending.
+    let targetRing: any MTLRenderPipelineState
+
     /// Every failure mode is here. Afterwards drawing the overlay allocates nothing.
     init(device: any MTLDevice, library: any MTLLibrary, pixelFormat: MTLPixelFormat) throws(RendererError) {
         let fragment = try Self.function("swiftsky_overlay_fragment", in: library)
@@ -39,6 +47,16 @@ struct OrderOverlayPipelines {
             vertex: Self.function("swiftsky_overlay_brackets_vertex", in: library),
             fragment: fragment, device: device, pixelFormat: pixelFormat
         )
+        targetLine = try Self.pipeline(
+            "swiftSky.targetOverlay.line",
+            vertex: Self.function("swiftsky_overlay_line_vertex", in: library),
+            fragment: fragment, device: device, pixelFormat: pixelFormat, over: true
+        )
+        targetRing = try Self.pipeline(
+            "swiftSky.targetOverlay.ring",
+            vertex: Self.function("swiftsky_overlay_ring_vertex", in: library),
+            fragment: fragment, device: device, pixelFormat: pixelFormat, over: true
+        )
     }
 
     private static func function(_ name: String, in library: any MTLLibrary) throws(RendererError) -> any MTLFunction {
@@ -53,7 +71,8 @@ struct OrderOverlayPipelines {
         vertex: any MTLFunction,
         fragment: any MTLFunction,
         device: any MTLDevice,
-        pixelFormat: MTLPixelFormat
+        pixelFormat: MTLPixelFormat,
+        over: Bool = false
     ) throws(RendererError) -> any MTLRenderPipelineState {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.label = label
@@ -61,15 +80,28 @@ struct OrderOverlayPipelines {
         descriptor.fragmentFunction = fragment
         let attachment = descriptor.colorAttachments[0]!
         attachment.pixelFormat = pixelFormat
-        // `max`, not "over": overlapping capsules must not brighten their overlaps. Correct over the
-        // black background, which is all the overlay is drawn on (research R5).
         attachment.isBlendingEnabled = true
-        attachment.rgbBlendOperation = .max
-        attachment.alphaBlendOperation = .max
-        attachment.sourceRGBBlendFactor = .one
-        attachment.sourceAlphaBlendFactor = .one
-        attachment.destinationRGBBlendFactor = .one
-        attachment.destinationAlphaBlendFactor = .one
+        if over {
+            // Premultiplied "over", as the engine flames blend (SKY-41): the target ring and
+            // bars are drawn in front of bodies too, where `max` would show only where they are
+            // brighter than the star behind them and the rest would vanish (SKY-61 manual test).
+            // The overlay colours are premultiplied, so source factor is one.
+            attachment.rgbBlendOperation = .add
+            attachment.alphaBlendOperation = .add
+            attachment.sourceRGBBlendFactor = .one
+            attachment.sourceAlphaBlendFactor = .one
+            attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        } else {
+            // `max`, not "over": overlapping capsules must not brighten their overlaps. Correct
+            // over the black background, which is all the order overlay is drawn on (research R5).
+            attachment.rgbBlendOperation = .max
+            attachment.alphaBlendOperation = .max
+            attachment.sourceRGBBlendFactor = .one
+            attachment.sourceAlphaBlendFactor = .one
+            attachment.destinationRGBBlendFactor = .one
+            attachment.destinationAlphaBlendFactor = .one
+        }
         do {
             return try device.makeRenderPipelineState(descriptor: descriptor)
         } catch {
