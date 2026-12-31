@@ -75,7 +75,7 @@ clicks and keys; iOS 27.3 simulator, iPhone 17 (landscape) and iPad mini (portra
 After the last code cleanup only the map, pause and boost keys, plotting, flying and replacing a route in flight were run again. Row 10 (quit and relaunch) was not run,
 since it writes the real save; the unit tests cover its states.
 
-**iOS** (before that cleanup): rows 1 and 2 pass, except the 10-fuel refusal of row 2, not run. In row 3 the docked button was used. Row 5 passes: at the largest text size the map and the docked
+**iOS**: rows 1 and 2 pass; opening and closing the map, plotting and the 10-fuel refusal were run after that cleanup, the rest before. In row 3 the docked button was used. Row 5 passes: at the largest text size the map and the docked
 screen scroll and nothing is clipped. Row 4: landscape iPhone and portrait iPad only, no rotation and no split view. Row 6 was not run.
 
 **Accessibility**: read from the accessibility tree, not heard. Systems, legs, total, warning and actions read as in the list above and
