@@ -1,6 +1,6 @@
 # SKY-132: capacity, commodity sizes and trade routes
 
-Starting numbers for the Phase1 ship. SKY-122 moves the ship's capacity into ship data unchanged.
+Starting numbers for the Phase1 ship. SKY-122 moved the ship's capacity into ship data unchanged.
 `Tests/SwiftSkySimulationTests/BalanceTests.swift` computes the figures below from the shipped data
 (except per-CU profit and the jump-route sums, which follow from them), so a data change that moves one
 of them fails a test.
@@ -9,7 +9,7 @@ of them fails a test.
 
 | Ship class | Capacity (CU) | Status |
 |---|---|---|
-| Light transport (the starting ship) | 40 (was 20) | `CargoHold.defaultCapacity` |
+| Light transport (the starting ship) | 40 (was 20) | `StartingShip.lisiaLapa.cargoCapacity` |
 | General-purpose | 80 | not flyable yet |
 | Freighter | 300 | not flyable yet |
 

@@ -19,8 +19,9 @@ public struct CargoHold: Sendable, Equatable {
     /// The most commodities a hold can track, equal to `CommodityList.maxCommodities`.
     public static let maxCommodities = 16
 
-    /// The capacity of the launch ship's hold, in cargo units (balance table: specs/sky-132-balance.md).
-    public static let defaultCapacity = 40
+    /// The capacity of the starting ship's hold, in cargo units, from her data
+    /// (SKY-122; balance table: specs/sky-132-balance.md).
+    public static let defaultCapacity = StartingShip.lisiaLapa.cargoCapacity
 
     /// The launch hold: capacity `defaultCapacity`, empty, accepting any slot index. The index API cannot see the
     /// commodity list, so a caller with an id uses `add(_:of:in:)` / `remove(_:of:in:)`, which reject an

@@ -21,16 +21,12 @@ public struct ShipLimits: Sendable, Equatable {
         self.maxAngularAcceleration = Self.sanitised(maxAngularAcceleration)
     }
 
-    /// The default limits, and the only place they are written (004 FR-003): 200 units/s² of thrust,
-    /// 180 °/s of turn and 360 °/s² of angular acceleration.
+    /// The starting ship's limits (004 FR-003), written in her data (SKY-122):
+    /// 200 units/s² of thrust, 180 °/s of turn and 360 °/s² of angular acceleration.
     ///
     /// One world unit is one point on screen (005 FR-001), so these read as 200 pt/s², and were kept
     /// as they are when that scale was fixed (005 FR-012).
-    public static let `default` = ShipLimits(
-        maxThrustAcceleration: 200,
-        maxAngularSpeed: .pi,
-        maxAngularAcceleration: 2 * .pi
-    )
+    public static let `default` = StartingShip.lisiaLapa.limits
 
     private static func sanitised(_ value: Double) -> Double {
         value.isFinite && value > 0 ? value : 0
@@ -129,6 +125,8 @@ public struct Ship: Sendable, Equatable {
     public internal(set) var gun: Gun
 
     /// The launch ship: at the origin, at rest, facing heading zero and not turning (004 FR-002).
+    /// With no arguments she is the starting ship, built from her data by
+    /// `StartingShip.makeShip()`; the parameters let a test or another ship vary one part.
     public init(
         limits: ShipLimits = .default,
         hold: CargoHold = .launch,
