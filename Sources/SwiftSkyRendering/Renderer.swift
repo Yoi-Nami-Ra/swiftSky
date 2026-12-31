@@ -30,10 +30,9 @@ public final class Renderer {
     private let ship: ShipSprite
 
     /// The hostile ship's texture (SKY-63), from SKY-87's `npc-ship.png`, built once through
-    /// the ship's pipeline like the bodies. `nil` while the bundled copy of the sprite is
-    /// not in the rendering resources yet: a hostile then draws with the ship's texture
-    /// rather than not at all, and a present but unreadable copy still fails `init`.
-    private let npcShipTexture: (any MTLTexture)?
+    /// the ship's pipeline like the bodies. Part of the game like the ship: a missing or
+    /// unreadable bundled copy fails `init`, never a silent fallback to the ship's texture.
+    private let npcShipTexture: any MTLTexture
 
     /// The bodies' three textures and their encode (024 FR-011, contracts C25, C27, research R8).
     /// Part of the game like the ship, drawn in every build — plain Release included (contract C32)
@@ -364,7 +363,9 @@ public final class Renderer {
         // The combat target (SKY-61) over the world with the radar layer: the red ring and
         // its shield, armour and hull bars on screen, or the red arrow at the edge while the
         // target's disc is off screen.
-        encodeTargetOverlay(state: state, camera: camera, surface: surface, encoder: encoder)
+        encodeTargetOverlay(
+            state: state, camera: camera, surface: surface, tickFraction: tickFraction, encoder: encoder
+        )
 
         // The jump transition (029 FR-006): the SKY-87 effect at the ship while
         // transitioning (never under Reduce Motion, whose transition is the fade
@@ -524,9 +525,12 @@ public final class Renderer {
         state: SimulationState,
         camera: Camera?,
         surface: RenderSurface,
+        tickFraction: Double,
         encoder: any MTLRenderCommandEncoder
     ) {
-        guard let overlay = TargetOverlay(state: state, camera: camera, surface: surface) else { return }
+        guard let overlay = TargetOverlay(
+            state: state, camera: camera, surface: surface, tickFraction: tickFraction
+        ) else { return }
         if let arrow = overlay.arrow {
             offScreenArrow.encode(arrow, colour: TargetOverlayStyle.colour, encoder: encoder)
             return
@@ -612,8 +616,8 @@ public final class Renderer {
 
     /// Draws every ship that is not the player's (SKY-63), in slot order, through the
     /// frame's `camera`, or nothing when there is no camera or, in Debug, when
-    /// `--no-ship` hid the ships. A hostile draws with SKY-87's NPC sprite when its
-    /// bundled copy is present, any other ship with the ship's texture.
+    /// `--no-ship` hid the ships. A hostile draws with SKY-87's NPC sprite, any
+    /// other ship with the ship's texture.
     ///
     /// Allocation-free: the other ships arrive in one fixed-capacity value, each
     /// placement is a value, and its corners go to the GPU through `setVertexBytes`,
@@ -633,15 +637,18 @@ public final class Renderer {
         guard camera != nil else { return }
         let others = state.otherShips
         guard others.count > 0 else { return }
-        let back = (1 - tickFraction) * FixedTimestep.tickDuration
         encoder.setRenderPipelineState(self.ship.pipelineState)
         var index = 0
         while index < others.count {
             defer { index += 1 }
             let other = others[index]
             guard let placement = ShipSpritePlacement(
-                position: other.position - other.velocity * back,
-                heading: other.heading - other.angularVelocity * back,
+                position: BetweenTicks.position(
+                    other.position, velocity: other.velocity, tickFraction: tickFraction
+                ),
+                heading: BetweenTicks.heading(
+                    other.heading, angularVelocity: other.angularVelocity, tickFraction: tickFraction
+                ),
                 camera: camera, surface: surface
             )
             else { continue }
@@ -656,7 +663,7 @@ public final class Renderer {
                 encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 0)
             }
             encoder.setFragmentTexture(
-                other.isHostile ? (npcShipTexture ?? self.ship.texture) : self.ship.texture,
+                other.isHostile ? npcShipTexture : self.ship.texture,
                 index: 0
             )
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: ShipSprite.vertexCount)
@@ -835,14 +842,13 @@ public final class Renderer {
     }
 
     /// Builds the hostile ship's texture from the bundled copy of SKY-87's
-    /// `npc-ship.png` (SKY-63), or `nil` while that copy is not in the rendering
-    /// resources yet — a hostile then draws with the ship's texture. A present but
-    /// unreadable or wrong-sized copy is a `RendererError`, like the ship's image.
+    /// `npc-ship.png` (SKY-63). A missing, unreadable or wrong-sized copy is a
+    /// `RendererError`, like the ship's image: no silent fallback.
     private static func loadNPCShipTexture(
         device: any MTLDevice, commandQueue: any MTLCommandQueue
-    ) throws(RendererError) -> (any MTLTexture)? {
+    ) throws(RendererError) -> any MTLTexture {
         guard let url = Bundle.module.url(forResource: "npc-ship", withExtension: "png") else {
-            return nil
+            throw .shipImageUnavailable(reason: "npc-ship.png is missing from the app")
         }
         let image: ShipImageBitmap
         do {
@@ -850,7 +856,7 @@ public final class Renderer {
         } catch {
             switch error {
             case .missing:
-                return nil
+                throw .shipImageUnavailable(reason: "npc-ship.png is missing from the app")
             case .undecodable:
                 throw .shipImageUnavailable(reason: "npc-ship.png is not a readable image")
             case .wrongSize(let width, let height):

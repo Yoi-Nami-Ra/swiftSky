@@ -54,9 +54,10 @@ public struct HostilePilot: Sendable, Equatable {
     /// The patrol square's half-side: waypoints this far from the patrol centre.
     public static let patrolRadius: Double = 600
 
-    /// How long one flee order is, in world units. Re-issued on arrival while the player
-    /// is still near enough to matter.
-    public static let fleeOrderDistance: Double = 2_000
+    /// How long one flee order is, in world units: longer than `despawnRange`, so a
+    /// fleeing hostile keeps burning away until it leaves the table instead of
+    /// stopping at rest inside the range and starting again.
+    public static let fleeOrderDistance: Double = 4_000
 
     /// A fleeing hostile farther than this from the player leaves the active table: it has
     /// escaped. Its ID is never reused (030), like any removal.
