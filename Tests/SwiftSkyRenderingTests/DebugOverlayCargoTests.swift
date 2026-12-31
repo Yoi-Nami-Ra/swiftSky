@@ -46,7 +46,7 @@ struct DebugOverlayCargoTests {
     }
 
     private func state(_ fill: (inout CargoHold) -> Void) -> SimulationState {
-        var ship = Ship(limits: .default)
+        var ship = Ship(limits: .default, hold: CargoHold(capacity: 20))
         fill(&ship.hold)
         return SimulationState(tickCount: 3, ship: ship)
     }
@@ -89,7 +89,7 @@ struct DebugOverlayCargoTests {
     @Test("The worst case, 16 commodities held, fits the text capacity: 17 cargo lines, no overflow")
     func worstCase() {
         let longNames = (0..<16).map { _ in "NNNNNNNNNN" }
-        var ship = Ship(limits: .default)
+        var ship = Ship(limits: .default, hold: CargoHold(capacity: 20))
         ship.hold = CargoHold(capacity: 100_000_000, commodityCount: 16)
         var index = 0
         while index < 16 {

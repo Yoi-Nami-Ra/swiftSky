@@ -6,7 +6,7 @@ struct CargoHoldTests {
     // MARK: US1
 
     @Test func addThenReadBack() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(5, of: 0, size: 1) == nil)
         #expect(hold.amount(of: 0) == 5)
         #expect(hold.used == 5)
@@ -14,7 +14,7 @@ struct CargoHoldTests {
     }
 
     @Test func removeReducesStock() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(5, of: 1, size: 1)
         #expect(hold.remove(2, of: 1, size: 1) == nil)
         #expect(hold.amount(of: 1) == 3)
@@ -23,7 +23,7 @@ struct CargoHoldTests {
     }
 
     @Test func fillsToExactlyCapacityThenRejects() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(12, of: 0, size: 1) == nil)
         #expect(hold.add(8, of: 3, size: 1) == nil)
         #expect(hold.used == 20)
@@ -34,7 +34,7 @@ struct CargoHoldTests {
     }
 
     @Test func nineteenUsedRejectsTwo() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(19, of: 0, size: 1)
         let before = hold
         #expect(hold.add(2, of: 1, size: 1) == .overCapacity)
@@ -43,7 +43,7 @@ struct CargoHoldTests {
     }
 
     @Test func removeMoreThanHeldRejected() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(3, of: 2, size: 1)
         _ = hold.add(5, of: 4, size: 1)
         let before = hold
@@ -52,7 +52,7 @@ struct CargoHoldTests {
     }
 
     @Test func zeroAmountOnKnownCommodityIsAcceptedAndChangesNothing() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(4, of: 0, size: 1)
         let before = hold
         #expect(hold.add(0, of: 0, size: 1) == nil)
@@ -68,11 +68,11 @@ struct CargoHoldTests {
         #expect(hold.free == 0)
     }
 
-    @Test func launchHoldIsEmptyWithCapacityTwenty() {
+    @Test func launchHoldIsEmptyWithCapacityForty() {
         let hold = CargoHold.launch
-        #expect(hold.capacity == 20)
+        #expect(hold.capacity == 40)
         #expect(hold.used == 0)
-        #expect(hold.free == 20)
+        #expect(hold.free == 40)
         #expect(hold.commodityCount == 16)
     }
 
@@ -85,7 +85,7 @@ struct CargoHoldTests {
     // MARK: US2
 
     @Test func negativeAmountsRejected() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(3, of: 0, size: 1)
         let before = hold
         #expect(hold.add(-1, of: 0, size: 1) == .negativeAmount)
@@ -105,7 +105,7 @@ struct CargoHoldTests {
     }
 
     @Test func unknownIndexOnFullSizeHold() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(1, of: 16, size: 1) == .unknownCommodity)
         #expect(hold.add(1, of: 15, size: 1) == nil)
     }
@@ -122,7 +122,7 @@ struct CargoHoldTests {
     }
 
     @Test func extremeAmountsDoNotWrap() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(7, of: 0, size: 1)
         let before = hold
         #expect(hold.add(Int.max, of: 0, size: 1) == .overCapacity)
@@ -177,7 +177,7 @@ struct CargoHoldTests {
     }
 
     @Test func sizeCountsAgainstTheSpaceNotTheAmount() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(4, of: 0, size: 3) == nil)
         #expect(hold.add(2, of: 1, size: 1) == nil)
         #expect(hold.amount(of: 0) == 4)
@@ -189,7 +189,7 @@ struct CargoHoldTests {
     }
 
     @Test func largeItemsFillTheHoldExactly() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(5, of: 0, size: 4) == nil)
         #expect(hold.free == 0)
         let before = hold
@@ -198,9 +198,9 @@ struct CargoHoldTests {
     }
 
     @Test func oneCargoUnitTooManyIsRejected() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         #expect(hold.add(7, of: 0, size: 3) == .overCapacity)
-        #expect(hold == CargoHold.launch)
+        #expect(hold == CargoHold(capacity: 20))
         #expect(hold.add(6, of: 0, size: 3) == nil)
         // 2 cargo units free: an item of 3 does not fit, one of 2 does.
         #expect(hold.add(1, of: 0, size: 3) == .overCapacity)
@@ -209,10 +209,10 @@ struct CargoHoldTests {
     }
 
     @Test func removingTheLastStackEmptiesTheHold() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         _ = hold.add(6, of: 2, size: 3)
         #expect(hold.remove(6, of: 2, size: 3) == nil)
-        #expect(hold == CargoHold.launch)
+        #expect(hold == CargoHold(capacity: 20))
         #expect(hold.used == 0)
     }
 
@@ -228,16 +228,16 @@ struct CargoHoldTests {
     }
 
     @Test func sizeBelowOneIsRejectedNotATrap() {
-        var hold = CargoHold.launch
+        var hold = CargoHold(capacity: 20)
         for size in [0, -1, Int.min] {
             #expect(!hold.hasSpace(for: 1, size: size))
             #expect(hold.add(1, of: 0, size: size) == .overCapacity)
         }
-        #expect(hold == CargoHold.launch)
+        #expect(hold == CargoHold(capacity: 20))
     }
 
     @Test func restoreRecomputesTheLoadFromCurrentSizes() throws {
-        var expected = CargoHold.launch
+        var expected = CargoHold(capacity: 20)
         _ = expected.add(3, of: 0, size: 2)
         _ = expected.add(5, of: 1, size: 1)
         #expect(try #require(restored([3, 5], sizes: [2, 1])) == expected)

@@ -30,7 +30,7 @@ description: |
   Done when: a balance table lands in the specification or an ADR, not
   just numbers in JSON, and the data files carry the chosen values.
 platform: macos
-status: refine
+status: done
 phase: Phase1
 priority: medium
 parent: 93

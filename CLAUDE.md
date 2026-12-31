@@ -265,6 +265,8 @@ artifacts, keep them consistent with these templates.
   pool's instances are exactly the 4 KB `setVertexBytes` takes, so a larger pool or instance needs a buffer. Reduce
   Motion keeps flashes one size and dimmer. The images are byte-identical copies of
   `design/sprites/{projectile,hit}.png`, which `verify.sh` checks.
+- `specs/sky-132-balance.md` (SKY-132) — the balance table: hold capacity (40 cargo units for the starting ship),
+  commodity sizes, station prices, trade routes and jump fuel; `BalanceTests.swift` pins its figures to the data.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -275,7 +277,7 @@ artifacts, keep them consistent with these templates.
   be over capacity (`free` below 0): its cargo stays, every add is rejected and selling works. The player
   reads "cargo", never "CU". `Package.swift` declares the resource; the logic layer still has no package dependencies.
   The overlay's cargo lines are `DebugOverlayShip.Cargo` (taken with the other ship fields in `FrameLoop`
-  step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 20 cargo  free 20`, then one line per commodity held.
+  step 3a) and `DebugOverlay(commodityNames:)`: `hold    0 / 40 cargo  free 40`, then one line per commodity held.
   Names are written with `TextBuffer.write(asciiBytes:limit:)`, which copies bytes without allocating.
 - `Sources/SwiftSkySimulation/Pause.swift` (033, SKY-94) — `SimulationState.togglePause()`, the only way to
   change `paused`. Both `Simulation.advance` overloads return early while it is set, and `FrameLoop` does not
@@ -293,8 +295,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
   the market: `market.json` (declared in `Package.swift` beside `commodities.json`) carries a price table for
   every station of the launch system — Cradle and 028's second station, Forge — each pricing all six shipped
-  commodities in whole credits with `buy > sell`, and tuned so ore and electronics route profitably between the
-  two stations. It is loaded once on the launch path into `StationMarketData` (a
+  commodities in whole credits with `buy > sell`, and tuned so ore, food and electronics route profitably to Forge and metals and machinery back to
+  Cradle. It is loaded once on the launch path into `StationMarketData` (a
   `Foundation` file, `Bundle.module` + `JSONDecoder`): a file breaking any rule — a
   missing or orphan table, a missing or duplicated price, a non-positive price, `sell ≥ buy`, malformed
   JSON, more than 128 tables — fails whole with a `MarketDataError` naming the rule, and a failed load runs
