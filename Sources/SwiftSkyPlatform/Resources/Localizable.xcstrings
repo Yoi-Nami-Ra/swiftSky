@@ -301,6 +301,18 @@
         }
       }
     },
+    "jump.rejection.noRoutePlotted" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No route plotted."
+          }
+        }
+      }
+    },
     "jump.rejection.noRoute" : {
       "comment" : "Why a jump was refused.",
       "extractionState" : "manual",

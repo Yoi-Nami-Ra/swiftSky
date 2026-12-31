@@ -94,6 +94,7 @@ struct JumpStatusTests {
     @Test(arguments: [
         JumpRejection.notNeighbour, .docked, .insideJumpRadius, .alreadyJumping, .laneUnknown, .laneStoryHidden,
         .destinationUnknown, .destinationStoryHidden, .insufficientFuel, .alreadyHome, .enoughFuelToReachHome,
+        .noRoutePlotted,
     ])
     func everyRefusalHasWording(rejection: JumpRejection) {
         #expect(!UserFacingText.jumpRejection(rejection).hasPrefix("jump."))

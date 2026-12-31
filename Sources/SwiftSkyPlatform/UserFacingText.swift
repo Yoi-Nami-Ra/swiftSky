@@ -93,6 +93,7 @@ public enum UserFacingText {
         case .insideJumpRadius: String(localized: "jump.rejection.insideJumpRadius", bundle: .module)
         case .alreadyJumping: String(localized: "jump.rejection.alreadyJumping", bundle: .module)
         case .docked: String(localized: "jump.rejection.docked", bundle: .module)
+        case .noRoutePlotted: String(localized: "jump.rejection.noRoutePlotted", bundle: .module)
         case .alreadyHome: String(localized: "jump.rejection.alreadyHome", bundle: .module)
         case .enoughFuelToReachHome: String(localized: "jump.rejection.enoughFuelToReachHome", bundle: .module)
         case .notNeighbour, .laneUnknown, .laneStoryHidden, .destinationUnknown, .destinationStoryHidden:

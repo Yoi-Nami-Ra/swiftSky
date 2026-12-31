@@ -3,14 +3,14 @@
 
 /// How a system or a lane stands on the player's chart (SKY-117).
 public enum ChartState: String, Sendable, Equatable, CaseIterable {
-    /// Not on the chart: not shown, never routed through, never jumped.
+    /// Not on the chart: drawn on the map only as a nameless mark, never routed through, never jumped.
     case unknown
     /// On the chart without a licence: shown and routable, but a leg over it is
     /// illegal and is reported as such.
     case knownUnlicensed = "known-unlicensed"
     /// On the chart with a licence: shown, routable and legal.
     case licensed
-    /// Kept off the chart by the story: not shown, never routed through, never
+    /// Kept off the chart by the story: drawn on the map only as a nameless mark, never routed through, never
     /// jumped, however it is reached.
     case storyHidden = "story-hidden"
 
@@ -111,6 +111,18 @@ public enum ChartedRoute: Sendable, Equatable {
 }
 
 extension GalaxyMap {
+    /// The leg from `start` to its neighbour `destination`, or `nil` unless the chart knows the lane and
+    /// the system.
+    public func chartedLeg(from start: Int, to destination: Int, chart: GalaxyChart) -> RouteLeg? {
+        guard neighbours(of: start).contains(destination) else { return nil }
+        let lane = chart.state(
+            ofLaneBetween: systems[start].system.id, and: systems[destination].system.id
+        )
+        let destinationState = chart.state(ofSystem: systems[destination].system.id)
+        guard lane.isKnown, destinationState.isKnown else { return nil }
+        return RouteLeg(from: start, to: destination, state: lane, destinationState: destinationState)
+    }
+
     /// A route over known lanes only, fewest jumps, with each leg's legality
     /// (SKY-117). Unknown and story-hidden lanes and systems are never routed
     /// through; an unlicensed leg is kept and flagged. Equally short routes are
@@ -123,35 +135,22 @@ extension GalaxyMap {
             return .unreachable(.destinationNotCharted)
         }
         if start == destination { return .route(from: start, legs: []) }
-        var previous: [Int: Int] = [start: start]
+        // The leg that first reached each system.
+        var previous: [Int: RouteLeg] = [:]
         var queue = [start]
         var head = 0
         while head < queue.count {
             let current = queue[head]
             head += 1
-            for next in neighbours(of: current) where previous[next] == nil {
-                let lane = chart.state(
-                    ofLaneBetween: systems[current].system.id, and: systems[next].system.id
-                )
-                guard lane.isKnown,
-                      chart.state(ofSystem: systems[next].system.id).isKnown
-                else { continue }
-                previous[next] = current
+            for next in neighbours(of: current) where next != start && previous[next] == nil {
+                guard let leg = chartedLeg(from: current, to: next, chart: chart) else { continue }
+                previous[next] = leg
                 if next == destination {
                     var legs: [RouteLeg] = []
                     var step = destination
-                    while step != start, let before = previous[step] {
-                        legs.append(RouteLeg(
-                            from: before, to: step,
-                            state: chart.state(
-                                ofLaneBetween: systems[before].system.id,
-                                and: systems[step].system.id
-                            ),
-                            destinationState: chart.state(
-                                ofSystem: systems[step].system.id
-                            )
-                        ))
-                        step = before
+                    while let leg = previous[step] {
+                        legs.append(leg)
+                        step = leg.from
                     }
                     return .route(from: start, legs: legs.reversed())
                 }

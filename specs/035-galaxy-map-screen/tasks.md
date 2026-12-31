@@ -5,17 +5,17 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 1: Route rules (US1, US2, logic layer)
 
-- [ ] T001 New `Sources/SwiftSkySimulation/JumpRoute.swift`: `RouteJump`, `JumpRoute`, `MapPlotResult`, `MapPlot`;
+- [x] T001 New `Sources/SwiftSkySimulation/JumpRoute.swift`: `RouteJump`, `JumpRoute`, `MapPlotResult`, `MapPlot`;
       `GalaxyMap.chartedLeg(from:to:chart:)` in `Chart.swift`, used by `chartedRoute` (FR-005, FR-006, research R1, R2)
-- [ ] T002 `route`, `mapPlot`, `mapOpen` in `SimulationState.swift` (with `==`); `openMap`, `closeMap`, `plotRoute`
+- [x] T002 `route`, `mapPlot`, `mapOpen` in `SimulationState.swift` (with `==`); `openMap`, `closeMap`, `plotRoute`
       (FR-001, FR-005, research R3); `isHeld` in place of `paused` in both `Simulation.advance` guards;
       `togglePause` (`Pause.swift`) and `openMarket` (`Trade.swift`) refuse while the map is open (FR-002)
-- [ ] T003 `flyRoute`, `setRouteReduceMotion`, `continueRoute`, `endRouteFlight`; `beginJump(_:)` overload and `arrive`
+- [x] T003 `flyRoute`, `setRouteReduceMotion`, `continueRoute`, `endRouteFlight`; `beginJump(_:)` overload and `arrive`
       (`Jump.swift`); emergency jump (`JumpFuel.swift`) and `selectPlayerShip` remove the route; both public `setOrder`s
       end the flight, `fly(_:)` does not (FR-007 to FR-010, research R4, R5, R8)
-- [ ] T004 `JumpRejection.noRoutePlotted`, with its wording in this phase so Platform's exhaustive switch compiles:
+- [x] T004 `JumpRejection.noRoutePlotted`, with its wording in this phase so Platform's exhaustive switch compiles:
       `UserFacingText.swift`, `Localizable.xcstrings`, the case list in `JumpStatusTests.swift` (FR-007, FR-015)
-- [ ] T005 Tests in `Tests/SwiftSkySimulationTests/JumpRouteTests.swift`, `StateBits.swift` gains `route`, `mapPlot`,
+- [x] T005 Tests in `Tests/SwiftSkySimulationTests/JumpRouteTests.swift`, `StateBits.swift` gains `route`, `mapPlot`,
       `mapOpen`: each plot result and chart state, each `flyRoute` refusal, two-jump flight in one advance and tick by
       tick (equal states), held map (docked ticks run), orders, emergency jump, fuel stop (SC-001)
 
