@@ -34,7 +34,7 @@ published in `JumpStatus`. The galaxy is constant, so the model holds it like th
 refused order, so the plate, the announcement and the map share one path.
 
 **R9. The plate during a transition.** Fuel is charged when it starts but the leg counts until arrival, so the plate
-would say "not enough" for a second. The publisher waits for the arrival.
+would say "not enough" for a second. The publisher waits for the arrival; only a refusal is shown at once.
 
 **R10. SwiftUI drawing.** Lanes and the route in a `Canvas`; each system a button at its place. The drawing is
 hidden from assistive technology: the list below has the same buttons in full words and at the full text size, so the drawing's

@@ -86,6 +86,9 @@ public enum UserFacingText {
         String(format: String(localized: "jump.keyHint", bundle: .module), line, key)
     }
 
+    /// The galaxy map's title, which the fuel plate names when no route is plotted (SKY-56).
+    static var mapTitle: String { String(localized: "map.title", bundle: .module) }
+
     /// Why a jump order was refused.
     static func jumpRejection(_ rejection: JumpRejection) -> String {
         switch rejection {

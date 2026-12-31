@@ -70,6 +70,13 @@ final class ScreenModel {
     /// pure derivation from these two.
     private(set) var holdCapacity: Int
 
+    /// Whether the galaxy map is open (SKY-56), and while it is, its selection, the chart and the system the
+    /// ship is in.
+    private(set) var mapOpen = false
+    private(set) var mapPlot: MapPlot?
+    private(set) var chart = GalaxyChart.newGame
+    private(set) var currentSystemIndex = 0
+
     /// Whether the game is paused (033 FR-008): the surface's accessibility value and action, and the
     /// announcement, follow it.
     private(set) var paused = false
@@ -93,6 +100,10 @@ final class ScreenModel {
     /// strings. `nil` when the launch list failed to load.
     let commodities: CommodityList?
 
+    /// The loaded galaxy, constant like the commodity list: the map's systems and lanes (SKY-56). `nil` when it
+    /// failed to load, and then the map never opens.
+    let galaxy: GalaxyMap?
+
     /// The highest publish sequence applied (C14): any snapshot whose sequence is not greater is
     /// dropped, so a late-arriving older publish can never overwrite a newer one (FR-005, research
     /// R5 — unstructured hops give no FIFO, the guard makes the ordering structural).
@@ -105,9 +116,10 @@ final class ScreenModel {
     /// travels at construction (FR-012, research R10). The exception exists only in instrumented
     /// builds. The market's data fields start at the closed-market constants; the market is never
     /// open at launch (trade.md C1), so no initial condition exists for it.
-    init(initiallyDocked: Bool = false, commodities: CommodityList? = nil) {
+    init(initiallyDocked: Bool = false, commodities: CommodityList? = nil, galaxy: GalaxyMap? = nil) {
         self.isDocked = initiallyDocked
         self.commodities = commodities
+        self.galaxy = galaxy
         self.marketOpen = false
         self.credits = 0
         self.tradeReceipt = ScreenSnapshot.noTrade
@@ -145,6 +157,10 @@ final class ScreenModel {
         }
         if holdUsed != snapshot.holdUsed { holdUsed = snapshot.holdUsed }
         if holdCapacity != snapshot.holdCapacity { holdCapacity = snapshot.holdCapacity }
+        if mapOpen != snapshot.mapOpen { mapOpen = snapshot.mapOpen }
+        if mapPlot != snapshot.mapPlot { mapPlot = snapshot.mapPlot }
+        if chart != snapshot.chart { chart = snapshot.chart }
+        if currentSystemIndex != snapshot.currentSystemIndex { currentSystemIndex = snapshot.currentSystemIndex }
     }
 
     /// Applies a published pause flag, dropping a sequence not greater than the last applied.

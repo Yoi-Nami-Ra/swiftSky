@@ -86,7 +86,7 @@ extension SimulationState {
   `ScreenModel` applies the four and holds the constant `galaxy`.
 - `JumpStatus`: destination and cost from `route.next`, plus `isUnderway`. The jump key is named only when
   not underway and affordable; with no route and keys, "Galaxy map (press M)". The publisher compares the
-  route, treats a new `stopReason` as a refused order (R8) and publishes nothing during a transition (R9).
+  route, treats a new `stopReason` as a refused order (R8) and publishes only refusals during a transition (R9).
   `destination(for:galaxy:)` goes.
 - `Screens/GalaxyMapLayout.swift` (pure): map positions to points in a size, +y up, aspect kept, inset.
 - `Screens/GalaxyMapScreen.swift`: title (takes focus), `Canvas` of lanes and route with a button per system

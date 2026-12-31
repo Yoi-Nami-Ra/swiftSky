@@ -161,6 +161,31 @@ struct ScreenChannelTests {
         #expect(channel.sequence == 2)
     }
 
+    // MARK: - The galaxy map (SKY-56 FR-005)
+
+    @Test("The map's opening, selection and closing publish at once, ahead of the cadence")
+    func mapPublishesPromptly() {
+        var channel = ScreenChannel()
+        func candidate(open: Bool, plot: MapPlot? = nil) -> ScreenSnapshot {
+            ScreenSnapshot(
+                isDocked: false, dockedBodyName: nil, dockedBodyKind: nil, mapOpen: open, mapPlot: plot
+            )
+        }
+        let opened = channel.decide(stateOpen: true, candidate: { candidate(open: true) }, timestamp: 0)
+        #expect(opened?.mapOpen == true)
+        var state = SimulationState()
+        state.openMap(galaxy: try! GalaxyMap.load())
+        state.plotRoute(to: 0, galaxy: try! GalaxyMap.load())
+        let plot = state.mapPlot
+        #expect(plot != nil)
+        let selected = channel.decide(stateOpen: true, candidate: { candidate(open: true, plot: plot) }, timestamp: 0.1)
+        #expect(selected?.mapPlot == plot)
+        let closed = channel.decide(stateOpen: false, candidate: { candidate(open: false) }, timestamp: 0.2)
+        #expect(closed?.mapOpen == false)
+        let silent = channel.decide(stateOpen: false, candidate: { candidate(open: false) }, timestamp: 9)
+        #expect(silent == nil)
+    }
+
     // MARK: - Suppressed: the quiet measurement mode (C31, FR-012)
 
     @Test("A suppressed channel never publishes, prompt or cadenced")

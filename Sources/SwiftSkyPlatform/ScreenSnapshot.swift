@@ -118,6 +118,16 @@ public struct ScreenSnapshot: Sendable, Equatable {
     /// closed. The free space is the capacity less the used — a pure display derivation.
     public var holdCapacity: Int
 
+    /// Whether the galaxy map is open (SKY-56): an open-state field, published on the applying frame.
+    public var mapOpen: Bool
+
+    /// The map's selection; a change publishes at once. This and the two below are built only while the map
+    /// is open, and are `nil`, the new game's chart and `0` while it is closed. Copies share the route's and
+    /// the chart's storage, so building them allocates nothing.
+    public var mapPlot: MapPlot?
+    public var chart: GalaxyChart
+    public var currentSystemIndex: Int
+
     /// The receipt of no trade (research R6): the launch value — `seq == 0`, naming no trade —
     /// which is also the zeroed closed-market field, so a closed snapshot's receipt never shows.
     public static let noTrade = TradeReceipt(
@@ -140,7 +150,11 @@ public struct ScreenSnapshot: Sendable, Equatable {
         marketPriceCount: Int = 0,
         holdAmounts: InlineArray<16, Int> = InlineArray(repeating: 0),
         holdUsed: Int = 0,
-        holdCapacity: Int = 0
+        holdCapacity: Int = 0,
+        mapOpen: Bool = false,
+        mapPlot: MapPlot? = nil,
+        chart: GalaxyChart = .newGame,
+        currentSystemIndex: Int = 0
     ) {
         self.isDocked = isDocked
         self.dockedBodyName = dockedBodyName
@@ -153,6 +167,10 @@ public struct ScreenSnapshot: Sendable, Equatable {
         self.holdAmounts = holdAmounts
         self.holdUsed = holdUsed
         self.holdCapacity = holdCapacity
+        self.mapOpen = mapOpen
+        self.mapPlot = mapPlot
+        self.chart = chart
+        self.currentSystemIndex = currentSystemIndex
     }
 
     /// Creates a snapshot from the frame's final simulation state (FR-001): the latest tick, never
@@ -176,6 +194,11 @@ public struct ScreenSnapshot: Sendable, Equatable {
         }
         self.dockedBodyName = dockedBody?.name
         self.dockedBodyKind = dockedBody?.kind
+
+        self.mapOpen = state.mapOpen
+        self.mapPlot = state.mapOpen ? state.mapPlot : nil
+        self.chart = state.mapOpen ? state.chart : .newGame
+        self.currentSystemIndex = state.mapOpen ? state.currentSystemIndex : 0
 
         // The market's open-state field, whatever the data's state (C1): the open/close transition
         // publishes through this flag on the applying frame.
@@ -232,6 +255,10 @@ public struct ScreenSnapshot: Sendable, Equatable {
             && lhs.marketPriceCount == rhs.marketPriceCount
             && lhs.holdUsed == rhs.holdUsed
             && lhs.holdCapacity == rhs.holdCapacity
+            && lhs.mapOpen == rhs.mapOpen
+            && lhs.mapPlot == rhs.mapPlot
+            && lhs.chart == rhs.chart
+            && lhs.currentSystemIndex == rhs.currentSystemIndex
             && rowsEqual(lhs.marketPrices, rhs.marketPrices)
             && amountsEqual(lhs.holdAmounts, rhs.holdAmounts)
     }

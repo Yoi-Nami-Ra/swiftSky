@@ -73,6 +73,8 @@ public struct GameSurfaceView: View {
                 // earlier against a placeholder layer would leave the display link driving an
                 // offscreen surface — a bug indistinguishable from success, since both render black.
                 host.start(ready, layer: layer)
+                // Posted here, after the loop exists: a loaded route does not have the setting (SKY-56).
+                host.post(.reduceMotionChanged(reduceMotion))
                 return { [host] event in host.post(event) }
             }
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
@@ -82,10 +84,7 @@ public struct GameSurfaceView: View {
             .focusable()
             .focusEffectDisabled()
             .focused($surfaceFocused)
-            .onAppear {
-                surfaceFocused = true
-                host.post(.reduceMotionChanged(reduceMotion))
-            }
+            .onAppear { surfaceFocused = true }
             .onChange(of: reduceMotion) { _, newValue in
                 host.post(.reduceMotionChanged(newValue))
             }
@@ -138,9 +137,7 @@ public struct GameSurfaceView: View {
                 host.post(.emergencyJumpRequested(reduceMotion: reduceMotion))
                 return .handled
             }
-            // Interim jump trigger (029, SKY-55) until the galaxy map screen
-            // (SKY-56) selects a destination: `j` orders a jump to the first charted lane
-            // neighbour; the logic refuses it inside the jump radius or docked.
+            // `j` flies the plotted route (SKY-56); the logic refuses it without one.
             .onKeyPress(keys.jump) {
                 host.post(.jumpRequested(reduceMotion: reduceMotion))
                 return .handled
@@ -220,11 +217,13 @@ public struct GameSurfaceView: View {
         #if os(macOS)
         let jumpKey: String? = keys.jump.character.uppercased()
         let emergencyKey: String? = keys.emergencyJump.character.uppercased()
+        let mapKey: String? = keys.map.character.uppercased()
         #else
         let jumpKey: String? = nil
         let emergencyKey: String? = nil
+        let mapKey: String? = nil
         #endif
-        return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey) { index in
+        return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey, mapKey: mapKey) { index in
             ready.galaxy?.systems[index].system.name ?? ""
         }
     }
@@ -305,6 +304,9 @@ public struct GameSurfaceView: View {
 
         /// `--debug-jump-fuel`: the fuel a new game starts with (SKY-116).
         var debugJumpFuel: Int?
+
+        /// `--debug-chart`: the chart a new game starts with (SKY-56).
+        var debugChart: GalaxyChart?
 
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
         var debugGun = DebugGunOption(arguments: [])
@@ -424,16 +426,17 @@ public struct GameSurfaceView: View {
         }
 
         #if SWIFTSKY_INSTRUMENTATION
-        /// The new game `--debug-shields`, `--debug-gun`, `--debug-jump-fuel` or
+        /// The new game `--debug-shields`, `--debug-gun`, `--debug-jump-fuel`, `--debug-chart` or
         /// `--debug-hostile` asks for, `nil` without any.
         private static func debugInitialState(_ setup: Setup) -> SimulationState? {
             guard setup.debugShieldClass != nil || setup.debugGun.isOn || setup.debugJumpFuel != nil
-                || setup.debugHostile.isOn
+                || setup.debugHostile.isOn || setup.debugChart != nil
             else { return nil }
             var state = SimulationState(tickCount: 0, ship: Ship(
                 shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
             ))
             if let amount = setup.debugJumpFuel { state.setDebugJumpFuel(amount) }
+            if let chart = setup.debugChart { state.chart = chart }
             return state
         }
         #endif
@@ -554,9 +557,11 @@ public struct GameSurfaceView: View {
             // place the market screen's row names resolve from.
             #if SWIFTSKY_INSTRUMENTATION
             let dockedOption = DebugDockedOption(arguments: ProcessInfo.processInfo.arguments)
-            let screenModel = ScreenModel(initiallyDocked: dockedOption.quiet, commodities: commodityList)
+            let screenModel = ScreenModel(
+                initiallyDocked: dockedOption.quiet, commodities: commodityList, galaxy: galaxy
+            )
             #else
-            let screenModel = ScreenModel(commodities: commodityList)
+            let screenModel = ScreenModel(commodities: commodityList, galaxy: galaxy)
             #endif
 
             #if SWIFTSKY_INSTRUMENTATION
@@ -613,6 +618,7 @@ public struct GameSurfaceView: View {
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
+            setup.debugChart = DebugChartOption(arguments: arguments).chart
             setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugHostile = DebugHostileOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
@@ -743,6 +749,7 @@ struct DebugSaveOption: Equatable {
             || DebugShipOptions(arguments: arguments).spins
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
             || DebugJumpFuelOption(arguments: arguments).amount != nil
+            || DebugChartOption(arguments: arguments).chart != nil
             || DebugGunOption(arguments: arguments).isOn
             || DebugHostileOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave

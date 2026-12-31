@@ -457,6 +457,18 @@
         }
       }
     },
+    "map.title" : {
+      "comment" : "Title of the galaxy map screen, also named on the jump fuel plate when no route is plotted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galaxy map"
+          }
+        }
+      }
+    },
     "market.amount" : {
       "comment" : "Label of a market row's amount control. %d is the chosen number of items.",
       "extractionState" : "manual",

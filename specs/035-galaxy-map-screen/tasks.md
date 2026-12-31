@@ -29,19 +29,19 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 3: Events, loop, publishing (Platform without views)
 
-- [ ] T008 `SurfaceEvent` `mapOpenRequested`, `mapCloseRequested`, `routePlotRequested(systemIndex:)`;
+- [x] T008 `SurfaceEvent` `mapOpenRequested`, `mapCloseRequested`, `routePlotRequested(systemIndex:)`;
       `KeyBindings.map = "m"`; `FrameLoop` applies them, `jumpRequested` flies the route, `reduceMotionChanged` also
       calls `setRouteReduceMotion`, `ticks` is 0 while `isHeld` (FR-002, FR-007, FR-012)
-- [ ] T009 `ScreenSnapshot` (`mapOpen`; while open `mapPlot`, `chart`, `currentSystemIndex`), `ScreenChannel` ("open" =
+- [x] T009 `ScreenSnapshot` (`mapOpen`; while open `mapPlot`, `chart`, `currentSystemIndex`), `ScreenChannel` ("open" =
       docked or map open; `mapOpen`/`mapPlot` publish at once), `ScreenModel` applies the four and holds `galaxy`
       (pass it where `GameSurfaceView.buildSetup()` creates the model) (FR-005, FR-012, research R7)
-- [ ] T010 `JumpStatus`: destination and cost from `route.next`, `isUnderway`, the hint without a route; remove
+- [x] T010 `JumpStatus`: destination and cost from `route.next`, `isUnderway`, the hint without a route; remove
       `destination(for:galaxy:)`, its `FrameLoop` use and its tests; the publisher compares the route, treats a new
       `stopReason` as a refusal and publishes nothing during a transition; update the callers of `lines`; strings in
       `UserFacingText` and the catalogue (FR-009, FR-011, FR-015, research R8, R9)
-- [ ] T011 New `DebugChart.swift` `DebugChartOption` (`--debug-chart=<id>:<state>,…`, bad entries ignored, implies
+- [x] T011 New `DebugChart.swift` `DebugChartOption` (`--debug-chart=<id>:<state>,…`, bad entries ignored, implies
       `--no-save`), applied to the new game at setup; `debug-chart` in `Scripts/verify.sh`'s Release strings (FR-016)
-- [ ] T012 Tests in `Tests/SwiftSkyPlatformTests/`: key, plate lines, publish rules, model sequence order,
+- [x] T012 Tests in `Tests/SwiftSkyPlatformTests/`: key, plate lines, publish rules, model sequence order,
       `--debug-chart`, no allocation in the counted stretch (SC-003, SC-005)
 
 ## Phase 4: The screen (US1, US3)
