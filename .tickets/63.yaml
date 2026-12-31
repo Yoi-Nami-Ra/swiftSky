@@ -18,6 +18,40 @@ description: |
   player (SKY-119, SKY-120, SKY-121). Fleeing considers shields, armour and
   internal damage, not hull alone. The first hostile is the archetype for a
   lone raider; faction-specific behaviour comes later.
+
+  Refine (2026-12-31):
+  Scope: one hostile NPC archetype (lone raider) as a deterministic state
+  machine in the simulation layer: patrol, approach, attack at firing
+  distance, flee. It flies through the same Newtonian motion, autopilot,
+  energy (SKY-119, done), shield-class (SKY-120) and armour (SKY-121)
+  models as the player; no separate NPC physics or damage path. Faction
+  behaviour, formations and escorts are out of scope.
+  Acceptance criteria:
+  - States and transitions are explicit and tick-deterministic; the same
+    seed and inputs replay bit-identically.
+  - Flee triggers on a combined condition (shields down, armour/internal
+    damage, low hull), not hull alone; thresholds are named constants.
+  - A docked player ship is neither targeted nor attacked (SKY-95); what
+    the hostile does meanwhile (leave, patrol, wait) is decided in spec,
+    with SKY-96 able to override per station area later.
+  - The hostile respects the ship table (SKY-99, done): spawned and
+    removed through it, never reusing an id.
+  - This ticket also steps and draws other ships: today only the
+    player's ship is stepped, recharged and drawn, so motion, shield
+    and energy stepping plus drawing for non-player ships are in scope
+    here, with allocs=0 in the frame loop.
+  - Save: the hostile is not saved; quitting or backgrounding during a
+    fight and reloading leaves no hostile (decided here, spec may
+    revisit with a stated reason).
+  - Headless tests: every transition, flee threshold edges, docked
+    target, determinism replay, non-player stepping/drawing state,
+    hostile absent after load.
+  Dependencies/blockers: SKY-60 weapons, SKY-87 sprite/effects, SKY-120,
+  SKY-121. SKY-99 and SKY-119 are done.
+  Open decisions: detection/aggro range and losing the target; whether
+  fleeing ships jump away or only burn away; difficulty tuning values.
+  Done when: criteria above pass headlessly and a hostile spawns, attacks
+  and flees in play on macOS and iOS (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase1

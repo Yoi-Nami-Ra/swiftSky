@@ -5,7 +5,7 @@ description: |
   Part of SKY-58. A ship at zero hull explodes (effect from SKY-87) and drops
   loot: credits or cargo canisters that drift and can be picked up by flying
   over them, into the cargo hold (SKY-52). The player's own destruction ends
-  the run and returns to the last save (SKY-57).
+  the run and returns to the docked checkpoint (032 US2).
 
   Done when: tests cover the drop and the pickup into a full hold; destroying
   a hostile and collecting its loot works on iOS and macOS.
@@ -16,6 +16,33 @@ description: |
   story progress, hidden-coordinate progress or AI unlock state. Open
   decision: whether changes to them since the last save survive the
   destruction, or they return to their saved values like the rest.
+
+  Refine (2026-12-31):
+  Scope: destruction at zero hull for NPC and player ships, loot drop
+  (credits and cargo canisters drifting in space), pickup by flying over
+  a canister into the cargo hold, and player destruction returning to the
+  last save (SKY-57, done). Explosion effect itself is SKY-87.
+  Acceptance criteria:
+  - Loot reflects cargo already damaged through armour penetration
+    (SKY-121): destroyed cargo does not drop.
+  - Pickup respects cargo units and hold capacity (SKY-129/130, done): a
+    canister that does not fit stays in space, nothing is partially taken
+    unless spec decides otherwise; pickup is atomic.
+  - Canisters drift with Newtonian motion and live in their own
+    fixed-capacity storage (ShipTable holds ships only); capacity is
+    open for spec, with a stated bound and expiry rule.
+  - Player destruction returns to the docked checkpoint (032 US2);
+    debt, story progress, hidden-coordinate progress and AI unlock
+    state are not reset beyond what that checkpoint holds (see open
+    decision).
+  - Headless tests: drop contents, pickup into full and near-full hold,
+    canister expiry, player-destruction return to the docked checkpoint, destroyed ship never saved over it.
+  Dependencies/blockers: SKY-59, SKY-87, SKY-121. SKY-52 and SKY-57 done.
+  Open decisions: whether progress made since the last save survives
+  player destruction or returns to saved values; loot tables and credit
+  amounts; whether canisters can be targeted/destroyed.
+  Done when: criteria pass headlessly and destroying a hostile and
+  collecting its loot works on macOS and iOS (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase1
