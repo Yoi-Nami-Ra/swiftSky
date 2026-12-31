@@ -92,6 +92,7 @@ let package = Package(
             // matching the design file.
             resources: [
                 .copy("Resources/ship.png"),
+                .copy("Resources/npc-ship.png"),
                 .copy("Resources/star.png"),
                 .copy("Resources/planet.png"),
                 .copy("Resources/station.png"),

@@ -116,6 +116,8 @@ fi
 # drifts from the design is a failure. To fix it, copy the design file over the bundled one:
 #
 #     cp design/sprites/ship.png Sources/SwiftSkyRendering/Resources/ship.png
+#
+# The same holds for the hostile ship's npc-ship.png (SKY-63).
 # ---------------------------------------------------------------------------
 section "Ship image matches the design file"
 ship_image_matches() {
@@ -123,6 +125,12 @@ ship_image_matches() {
 }
 run_stage "Sources/SwiftSkyRendering/Resources/ship.png is byte-identical to design/sprites/ship.png" \
     ship_image_matches
+
+npc_ship_image_matches() {
+    cmp -s design/sprites/npc-ship.png Sources/SwiftSkyRendering/Resources/npc-ship.png
+}
+run_stage "Sources/SwiftSkyRendering/Resources/npc-ship.png is byte-identical to design/sprites/npc-ship.png" \
+    npc_ship_image_matches
 
 # ---------------------------------------------------------------------------
 # The body sprites (024 FR-011, SKY-87's art). design/sprites/{star,planet,station}.png are the
