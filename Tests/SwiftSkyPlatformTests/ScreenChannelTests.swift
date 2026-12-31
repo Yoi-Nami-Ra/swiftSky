@@ -174,7 +174,7 @@ struct ScreenChannelTests {
         let opened = channel.decide(stateOpen: true, candidate: { candidate(open: true) }, timestamp: 0)
         #expect(opened?.mapOpen == true)
         var state = SimulationState()
-        state.openMap(galaxy: try! GalaxyMap.load())
+        state.openMap()
         state.plotRoute(to: 0, galaxy: try! GalaxyMap.load())
         let plot = state.mapPlot
         #expect(plot != nil)

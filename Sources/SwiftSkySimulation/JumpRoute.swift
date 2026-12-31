@@ -52,6 +52,9 @@ public struct JumpRoute: Sendable, Equatable {
     /// The system the route ends in.
     public var destination: Int { jumps[jumps.count - 1].leg.to }
 
+    /// Whether the ship is flying this route and `other` has the same jumps left.
+    public func isFlying(_ other: JumpRoute) -> Bool { isUnderway && remaining == other.remaining }
+
     /// What the remaining jumps cost.
     public var fuelCost: Int {
         remaining.reduce(0) { total, jump in
@@ -82,8 +85,8 @@ extension SimulationState {
     public var isHeld: Bool { paused || (mapOpen && docked == nil) }
 
     /// Opens the map with the plotted route's destination selected. Does nothing over the market or in a
-    /// jump's transition. The galaxy is asked for so that a failed load has no map.
-    public mutating func openMap(galaxy _: GalaxyMap) {
+    /// jump's transition.
+    public mutating func openMap() {
         guard !mapOpen, !marketOpen, !isJumpTransitioning else { return }
         mapOpen = true
         // The route as it stands: opening the map never plots it again.
@@ -125,7 +128,7 @@ extension SimulationState {
     public mutating func flyRoute(reduceMotion: Bool) -> JumpRejection? {
         var candidate = route
         if case .route(let selected) = mapPlot?.result { candidate = selected }
-        if let route, route.isUnderway, route.remaining == candidate?.remaining {
+        if let route, let candidate, route.isFlying(candidate) {
             closeMap()
             return nil
         }
@@ -136,9 +139,7 @@ extension SimulationState {
         guard next.fuelCost <= playerShip.fuel.amount else { return .insufficientFuel }
         closeMap()
         undock()
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
+        clearFlight()
         jump = nil
         flown.isUnderway = true
         flown.reduceMotion = reduceMotion

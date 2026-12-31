@@ -23,7 +23,7 @@ struct JumpStatusTests {
     /// A state with a route plotted to `destination` and the map closed again.
     private func plotted(to destination: Int) -> SimulationState {
         var state = SimulationState()
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: destination, galaxy: galaxy)
         state.closeMap()
         return state

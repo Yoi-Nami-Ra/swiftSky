@@ -19,7 +19,7 @@ struct GalaxyMapScreenTests {
     private func plot(to destination: Int, chart: GalaxyChart = .newGame) throws -> MapPlot {
         var state = SimulationState()
         state.chart = chart
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: destination, galaxy: galaxy)
         return try #require(state.mapPlot)
     }
@@ -133,9 +133,9 @@ struct GalaxyMapScreenTests {
         }
         var flown = anvil
         flown.isUnderway = true
-        #expect(GalaxyMapScreen.isUnderway(anvil, underway: flown))
-        #expect(!GalaxyMapScreen.isUnderway(vesper, underway: flown))
-        #expect(!GalaxyMapScreen.isUnderway(anvil, underway: nil))
+        #expect(flown.isFlying(anvil))
+        #expect(!flown.isFlying(vesper))
+        #expect(!anvil.isFlying(anvil))
     }
 
     // MARK: - The surface under the map

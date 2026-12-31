@@ -43,7 +43,7 @@ public enum MapPlotResult: Sendable, Equatable { case route(JumpRoute), alreadyH
 public struct MapPlot: Sendable, Equatable { public let destination: Int; public let result: MapPlotResult }
 extension SimulationState {
     public var isHeld: Bool                                  // paused || (mapOpen && docked == nil)
-    public mutating func openMap(galaxy: GalaxyMap)          // no-op over the market or in a transition
+    public mutating func openMap()                           // no-op over the market or in a transition
     public mutating func closeMap()                          // clears mapPlot
     public mutating func plotRoute(to: Int, galaxy: GalaxyMap)   // only while open
     @discardableResult public mutating func flyRoute(reduceMotion: Bool) -> JumpRejection?

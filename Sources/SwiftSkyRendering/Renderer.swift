@@ -502,12 +502,13 @@ public final class Renderer {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsBodies else { return }
         #endif
-        // One rectangle round the pause and map buttons (SKY-56).
-        let topButtons = PauseHUDPlacement.buttonRect(surface: surface)
-            .union(PauseHUDPlacement.mapButtonRect(surface: surface))
         let radar = RadarPlacement(
             bodies: bodies, camera: camera, surface: surface,
-            pauseButton: showsPauseButton(docked: docked) ? topButtons : nil,
+            // One rectangle round the pause and map buttons (SKY-56).
+            pauseButton: showsPauseButton(docked: docked)
+                ? PauseHUDPlacement.buttonRect(surface: surface)
+                    .union(PauseHUDPlacement.mapButtonRect(surface: surface))
+                : nil,
             jumpPlate: jumpPlateRect(surface: surface),
             boostButton: drawsBoost(boost) ? PauseHUDPlacement.boostButtonRect(surface: surface) : nil
         )

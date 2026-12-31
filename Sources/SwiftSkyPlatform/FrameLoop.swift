@@ -683,7 +683,7 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             jumpStatusPublisher.noteOrder(state.flyRoute(reduceMotion: reduceMotion))
         case .mapOpenRequested:
             // No galaxy, no map.
-            if let galaxy { state.openMap(galaxy: galaxy) }
+            if galaxy != nil { state.openMap() }
         case .mapCloseRequested:
             state.closeMap()
         case .routePlotRequested(let systemIndex):

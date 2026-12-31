@@ -196,10 +196,15 @@ extension SimulationState {
         ))
     }
 
-    mutating func beginJump(_ order: JumpOrder) {
+    /// Drops the move order, its path and the boost.
+    mutating func clearFlight() {
         autopilot.clearOrder()
         plannedPath = .empty
         booster = .off
+    }
+
+    mutating func beginJump(_ order: JumpOrder) {
+        clearFlight()
         jump = order
     }
 

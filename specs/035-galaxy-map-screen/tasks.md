@@ -68,6 +68,7 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 6: Check and document (orchestrator, not a subagent)
 
-- [ ] T021 Run [quickstart.md](quickstart.md) on macOS and the iOS simulator, performance and accessibility included,
-      and record the results there (SC-004, SC-005); one app instance at a time
-- [ ] T022 `CLAUDE.md` entries; ticket 56 to `done`; `/simplify`; `./Scripts/verify.sh` (SC-006)
+- [x] T021 Run [quickstart.md](quickstart.md) on macOS and the iOS simulator, performance and accessibility included,
+      and record the results there (SC-004, SC-005); one app instance at a time.
+      Not run: macOS row 10, iOS row 6 and parts of rows 2 and 4, spoken VoiceOver (see Results)
+- [x] T022 `CLAUDE.md` entries; ticket 56 to `done`; `/simplify`; `./Scripts/verify.sh` (SC-006)

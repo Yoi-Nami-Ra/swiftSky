@@ -278,9 +278,7 @@ public struct SimulationState: Sendable, Equatable {
         guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
         // The route was plotted for the old ship's tank (SKY-56).
         route = nil
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
+        clearFlight()
         lastEngineActivity = .zero
         // The target was the old ship's selection (SKY-61); it does not carry over, and the
         // gun stops with it.
@@ -397,9 +395,7 @@ public struct SimulationState: Sendable, Equatable {
     /// every invariant of the docked state is established here (`docked != nil` ⇒ no order, no
     /// path, exact rest).
     mutating func dock(at target: DockTarget) {
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
+        clearFlight()
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].angularVelocity = 0
         setFiring(false)

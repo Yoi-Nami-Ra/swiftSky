@@ -399,7 +399,7 @@ struct SavedGameTests {
     /// Haven to Anvil by Vesper, plotted and, when `flown`, confirmed. The map is left open otherwise.
     private func routed(at position: Vector2 = .zero, flown: Bool = true) -> SimulationState {
         var state = flying(at: position)
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: 3, galaxy: galaxy)
         if flown { #expect(state.flyRoute(reduceMotion: false) == nil) }
         return state
@@ -459,7 +459,7 @@ struct SavedGameTests {
         state.currentSystemIndex = 1
         state.playerShip.fuel.amount = 5
         #expect(state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: false) == nil)
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: 3, galaxy: galaxy)
         let loaded = try reload(state)
         #expect(state.route != nil && loaded.route == state.route)

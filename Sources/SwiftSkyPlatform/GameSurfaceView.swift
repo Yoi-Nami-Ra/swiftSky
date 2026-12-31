@@ -97,16 +97,12 @@ public struct GameSurfaceView: View {
                 surfaceFocused = !mapOpen
             }
             .onKeyPress(keys.map, phases: .down) { _ in
-                guard !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.mapOpenRequested)
-                return .handled
+                postKey(.mapOpenRequested, ready)
             }
             // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
             // layer refuses it while docked.
             .onKeyPress(keys.pause, phases: .down) { _ in
-                guard !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.pauseToggleRequested)
-                return .handled
+                postKey(.pauseToggleRequested, ready)
             }
             // Announced from the published flag, whatever asked for the change (033 FR-008).
             .onChange(of: ready.screenModel.paused) { _, paused in
@@ -116,9 +112,7 @@ public struct GameSurfaceView: View {
             }
             // Boost (SKY-126): `.down` only, and announced from the published status, as the pause is.
             .onKeyPress(keys.boost, phases: .down) { _ in
-                guard !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.boostToggleRequested)
-                return .handled
+                postKey(.boostToggleRequested, ready)
             }
             .onChange(of: ready.screenModel.boost) { old, new in
                 guard let text = UserFacingText.boostAnnouncement(from: old, to: new) else { return }
@@ -146,33 +140,23 @@ public struct GameSurfaceView: View {
                 }
             }
             .onKeyPress(keys.emergencyJump, phases: .down) { _ in
-                guard !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.emergencyJumpRequested(reduceMotion: reduceMotion))
-                return .handled
+                postKey(.emergencyJumpRequested(reduceMotion: reduceMotion), ready)
             }
             // `j` flies the plotted route (SKY-56); the logic refuses it without one. Ignored while docked, so
             // a key never undocks from behind a screen.
             .onKeyPress(keys.jump) {
-                guard !ready.screenModel.mapOpen, !ready.screenModel.isDocked else { return .ignored }
-                host.post(.jumpRequested(reduceMotion: reduceMotion))
-                return .handled
+                postKey(.jumpRequested(reduceMotion: reduceMotion), ready, if: !ready.screenModel.isDocked)
             }
 
             #if SWIFTSKY_INSTRUMENTATION
             .onKeyPress(keys.debugHit, phases: .down) { _ in
-                guard ready.debugShieldClass != nil, !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.debugShields(.hit))
-                return .handled
+                postKey(.debugShields(.hit), ready, if: ready.debugShieldClass != nil)
             }
             .onKeyPress(keys.debugRegenerate, phases: .down) { _ in
-                guard ready.debugShieldClass != nil, !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.debugShields(.regenerate))
-                return .handled
+                postKey(.debugShields(.regenerate), ready, if: ready.debugShieldClass != nil)
             }
             .onKeyPress(keys.debugFire, phases: .down) { _ in
-                guard ready.debugGun.isOn, !ready.screenModel.mapOpen else { return .ignored }
-                host.post(.debugGunToggled)
-                return .handled
+                postKey(.debugGunToggled, ready, if: ready.debugGun.isOn)
             }
             #endif
 
@@ -253,6 +237,13 @@ public struct GameSurfaceView: View {
         return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey, mapKey: mapKey) { index in
             ready.galaxy?.systems[index].system.name ?? ""
         }
+    }
+
+    /// A surface key's event, posted unless the map is open, which takes every key (SKY-56).
+    private func postKey(_ event: SurfaceEvent, _ ready: Setup, if allowed: Bool = true) -> KeyPress.Result {
+        guard allowed, !ready.screenModel.mapOpen else { return .ignored }
+        host.post(event)
+        return .handled
     }
 
     /// Builds the plate and hands it to the loop. A failed build keeps the old one.

@@ -142,7 +142,7 @@ struct ScreenModelTests {
         #expect(model.galaxy == galaxy && !model.mapOpen && model.mapPlot == nil)
         var state = SimulationState()
         state.chart.setState(.unknown, ofSystem: "quill")
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: 3, galaxy: galaxy)
         model.apply(ScreenSnapshot(state: state, system: nil), sequence: 2)
         #expect(model.mapOpen)

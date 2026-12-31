@@ -262,7 +262,7 @@ struct AllocationCounterTests {
                 var state = SimulationState()
                 state.playerShip.position = Vector2(x: Jump.jumpRadius - 1, y: 0)
                 if let destination {
-                    state.openMap(galaxy: galaxy)
+                    state.openMap()
                     state.plotRoute(to: destination, galaxy: galaxy)
                     state.flyRoute(reduceMotion: false)
                 } else {
@@ -293,7 +293,7 @@ struct AllocationCounterTests {
             onDedicatedThread {
                 var state = SimulationState()
                 state.chart.setState(.knownUnlicensed, ofSystem: "quill")
-                state.openMap(galaxy: galaxy)
+                state.openMap()
                 state.plotRoute(to: 3, galaxy: galaxy)
                 var last = ScreenSnapshot(state: state, system: nil)
                 last = ScreenSnapshot(state: state, system: nil)

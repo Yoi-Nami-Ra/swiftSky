@@ -71,11 +71,11 @@ Note `worst=` and `dropped=` against `main` for a flight of the same length.
 2026-12-31, instrumented Release build, always with `--no-save`. macOS on an Apple silicon Mac (120 Hz), driven by synthetic
 clicks and keys; iOS 27.3 simulator, iPhone 17 (landscape) and iPad mini (portrait).
 
-**macOS**: rows 1 to 9 and 11 to 15 pass, with two parts not done: in row 7, confirming the other route, and in row 13,
-the check for `--debug-chart=vesper|anvil:unknown` was made with two more states set. Row 10 (quit and relaunch) was not run,
+**macOS**: rows 1 to 9 and 11 to 15 pass; row 13's `--debug-chart=vesper|anvil:unknown` was run with two more states set.
+After the last code cleanup only the map, pause and boost keys, plotting, flying and replacing a route in flight were run again. Row 10 (quit and relaunch) was not run,
 since it writes the real save; the unit tests cover its states.
 
-**iOS**: rows 1 and 2 pass, except the 10-fuel refusal of row 2, not run. In row 3 the docked button was used. Row 5 passes: at the largest text size the map and the docked
+**iOS** (before that cleanup): rows 1 and 2 pass, except the 10-fuel refusal of row 2, not run. In row 3 the docked button was used. Row 5 passes: at the largest text size the map and the docked
 screen scroll and nothing is clipped. Row 4: landscape iPhone and portrait iPad only, no rotation and no split view. Row 6 was not run.
 
 **Accessibility**: read from the accessibility tree, not heard. Systems, legs, total, warning and actions read as in the list above and

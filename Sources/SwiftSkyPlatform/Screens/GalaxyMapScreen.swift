@@ -158,7 +158,7 @@ struct GalaxyMapScreen: View {
                         if route.fuelCost > status.fuel {
                             Text(UserFacingText.mapFuelShort)
                         }
-                        if Self.isUnderway(route, underway: status.underwayRoute) {
+                        if status.underwayRoute?.isFlying(route) == true {
                             Text(UserFacingText.mapUnderway)
                         }
                     }
@@ -232,11 +232,6 @@ struct GalaxyMapScreen: View {
             if let fuel, route.fuelCost > fuel { parts.append(UserFacingText.mapFuelShort) }
         }
         return parts.joined(separator: "\n")
-    }
-
-    /// Whether confirming `selected` would only close the map: `flyRoute`'s comparison.
-    nonisolated static func isUnderway(_ selected: JumpRoute, underway: JumpRoute?) -> Bool {
-        underway?.remaining == selected.remaining
     }
 }
 

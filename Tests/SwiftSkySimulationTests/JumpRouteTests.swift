@@ -32,7 +32,7 @@ struct JumpRouteTests {
     }
 
     private func plot(_ state: inout SimulationState, to destination: Int) {
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         state.plotRoute(to: destination, galaxy: galaxy)
     }
 
@@ -116,20 +116,20 @@ struct JumpRouteTests {
         let route = state.route
         state.closeMap()
         #expect(!state.mapOpen && state.mapPlot == nil && state.route == route)
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         #expect(state.mapPlot?.destination == anvil && state.route == route)
     }
 
     @Test func theMapStaysShutOverTheMarketAndInATransition() throws {
         var market = try docked()
         market.marketOpen = true
-        market.openMap(galaxy: galaxy)
+        market.openMap()
         #expect(!market.mapOpen)
 
         var jumping = state(at: outside)
         jumping.setJumpOrder(to: vesper, galaxy: galaxy, reduceMotion: false)
         step(&jumping) { $0.isJumpTransitioning }
-        jumping.openMap(galaxy: galaxy)
+        jumping.openMap()
         #expect(!jumping.mapOpen)
     }
 
@@ -238,7 +238,7 @@ struct JumpRouteTests {
         #expect(state.route == route && state.mapPlot == nil)
 
         let before = state
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         let outcome9 = state.flyRoute(reduceMotion: false)
         #expect(outcome9 == nil)
         #expect(state == before)
@@ -309,7 +309,7 @@ struct JumpRouteTests {
     @Test func theMapHoldsTheShipInFlight() {
         var state = state()
         state.setOrder(to: Vector2(x: 500, y: 0))
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         #expect(state.isHeld)
         #expect(Simulation.advance(state, ticks: 60) == state)
         #expect(Simulation.advance(state, ticks: 60, input: ControlInput(thrust: 1, turn: 0)) == state)
@@ -321,7 +321,7 @@ struct JumpRouteTests {
 
     @Test func docksRunOnUnderTheMapWhichKeepsTheMarketShut() throws {
         var state = try docked()
-        state.openMap(galaxy: galaxy)
+        state.openMap()
         #expect(!state.isHeld)
         #expect(Simulation.advance(state, ticks: 60).tickCount == 60)
         let markets = try StationMarketData.load(
