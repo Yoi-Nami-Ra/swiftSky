@@ -70,6 +70,30 @@ struct HostileAITests {
         #expect(state.projectiles.hitCount > 0)
     }
 
+    @Test("A minute into the fight the raider still holds firing distance and fires")
+    func attackSustained() {
+        var (state, id) = stateWithHostile()
+        // A player who cannot be destroyed inside the minute, so the fight runs its
+        // full length instead of ending with the target.
+        state.playerShip.health = ShipHealth(
+            hull: 100_000, shields: 100_000, shieldClass: .continuous,
+            rechargeDelayRemaining: 0, shieldsOfflineRemaining: 0,
+            resetWaitRemaining: 0, cooldownRemaining: 0
+        )
+        state = Simulation.advance(state, ticks: 3_300)
+        #expect(state.hostileState(of: id) == .attack)
+        let hitsBefore = state.projectiles.hitCount
+        var firingTicks = 0
+        for _ in 0..<300 {
+            state = Simulation.advance(state, ticks: 1)
+            // The hostile is the first insert, in slot 1 beside the player in slot 0.
+            if state.ships[1].gun.isFiring { firingTicks += 1 }
+        }
+        #expect(state.hostileState(of: id) == .attack)
+        #expect(firingTicks > 150)
+        #expect(state.projectiles.hitCount > hitsBefore)
+    }
+
     @Test("Losing the player beyond the lose range returns the hostile to patrol")
     func loseTarget() {
         var (state, id) = stateWithHostile()

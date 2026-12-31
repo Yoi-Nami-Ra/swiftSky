@@ -81,6 +81,13 @@ public struct HostilePilot: Sendable, Equatable {
     /// per second, reached `firingDistance` away from the held distance.
     static let attackRadialSpeed: Double = 120
 
+    /// The attack steering faces the acceleration it needs, instead of the player, once
+    /// that acceleration passes this many units per second squared, and keeps facing it
+    /// until it falls below `attackCorrectionEnd`. Two thresholds, so the heading does
+    /// not flicker between correcting and aiming on one boundary.
+    static let attackCorrectionStart: Double = 20
+    static let attackCorrectionEnd: Double = 5
+
     /// What the pilot is doing now. Changed only by the per-tick rule below.
     public internal(set) var state: HostileState = .patrol
 
@@ -96,6 +103,10 @@ public struct HostilePilot: Sendable, Equatable {
     /// The destination last ordered, so a destination that has barely moved is not
     /// re-ordered. `nil` when no travel order is being flown.
     var orderedDestination: Vector2?
+
+    /// Whether the attack steering is facing its needed acceleration rather than the
+    /// player. Held between the two correction thresholds; cleared outside attack.
+    var attackCorrecting = false
 
     init(patrolCentre: Vector2) {
         self.patrolCentre = patrolCentre
@@ -288,6 +299,7 @@ extension SimulationState {
             break
         }
 
+        if pilot.state != .attack { pilot.attackCorrecting = false }
         var firing = false
         let input: ControlInput
         switch pilot.state {
@@ -318,7 +330,10 @@ extension SimulationState {
             }
             input = pilot.autopilot.control(for: ship)
         case .attack:
-            input = Self.attackInput(ship: ship, player: player, toPlayer: toPlayer, distance: distance)
+            input = Self.attackInput(
+                ship: ship, player: player, toPlayer: toPlayer, distance: distance,
+                correcting: &pilot.attackCorrecting
+            )
             let bearing = atan2(toPlayer.y, toPlayer.x)
             let alignment = abs(Ship.wrapped(bearing - ship.heading))
             firing = alignment <= HostilePilot.firingAlignment
@@ -330,10 +345,13 @@ extension SimulationState {
 
     /// The attack steering: match the player's velocity, plus a radial part that holds
     /// `firingDistance`, and face the acceleration it needs — or the player, when no
-    /// acceleration is needed, so the gun bears. The same `ControlInput` the player
+    /// acceleration is needed, so the gun bears. Thrust is only the part of that
+    /// acceleration along the heading, so a raider that should back away never burns
+    /// towards the player while aiming at them. The same `ControlInput` the player
     /// flies with; the ship's own limits clamp it in `Ship.step`.
     private static func attackInput(
-        ship: Ship, player: Ship, toPlayer: Vector2, distance: Double
+        ship: Ship, player: Ship, toPlayer: Vector2, distance: Double,
+        correcting: inout Bool
     ) -> ControlInput {
         let toward = distance > 0
             ? Vector2(x: toPlayer.x / distance, y: toPlayer.y / distance)
@@ -350,13 +368,18 @@ extension SimulationState {
             acceleration = acceleration * (maxThrust / magnitude)
         }
         let needed = min(magnitude, maxThrust)
-        let desiredHeading = needed > 20
+        if correcting {
+            if needed < HostilePilot.attackCorrectionEnd { correcting = false }
+        } else if needed > HostilePilot.attackCorrectionStart {
+            correcting = true
+        }
+        let desiredHeading = correcting
             ? atan2(acceleration.y, acceleration.x)
             : atan2(toPlayer.y, toPlayer.x)
         let turnError = Ship.wrapped(desiredHeading - ship.heading)
-        let thrust = maxThrust > 0
-            ? needed / maxThrust * max(0, cos(turnError))
-            : 0
+        let forward = acceleration.x * cos(ship.heading)
+            + acceleration.y * sin(ship.heading)
+        let thrust = maxThrust > 0 ? max(0, forward) / maxThrust : 0
         return ControlInput(thrust: thrust, turn: min(max(turnError * 0.8, -1), 1))
     }
 }
