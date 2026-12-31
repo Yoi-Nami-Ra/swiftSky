@@ -1,0 +1,65 @@
+id: 136
+title: "Design: extreme zoom-out mode with ship markers"
+type: task
+description: |
+  Design how the game looks when zoomed out much further than today, where
+  vehicles are shown as markers instead of their sprites.
+
+  Why it's needed: zoom (SKY-45) stops at 0.5x, where the ship is 20 points
+  long. Everything in the world scales with the zoom, and SKY-45 left out any
+  fixed-size marker. Further out the ship's sprite stops being readable: 14
+  points at 0.35x, 10 points at 0.25x, and its heading can't be told. Once
+  other ships fly (SKY-63, SKY-78), the player also has to tell them apart
+  at that size.
+
+  When it shows: when the zoom goes below a threshold this design chooses.
+  Above it nothing changes.
+
+  Reference: Endless Sky v0.11.4 zooms out to 0.25x (steps 0.25, 0.35, 0.5,
+  0.7, 1, 1.4, 2). It keeps drawing the ship's sprite, about 20 pixels long
+  there, while planet rings, labels and the HUD keep their size on screen.
+  Screenshots at 1x, 0.25x and a modded 0.06x:
+  https://github.com/endless-sky/endless-sky/pull/11345
+
+  Built from: the shapes already in use, which the markers must not be
+  confused with: the radar layer's triangles and diamond (SKY-44), the order
+  overlay's destination marker, ship ring and dock brackets (SKY-30, SKY-50),
+  and the target ring (SKY-61).
+
+  The design covers:
+  - A marker for the player's ship that shows its position and heading, at a
+    fixed size on screen.
+  - Markers for other ships, at least hostile, neutral and own (escort),
+    told apart by shape and not by colour alone.
+  - The change from sprite to marker and back, with a Reduce Motion version
+    and no flicker when the zoom rests at the threshold.
+  - How the order overlay, target ring and radar indicators look together
+    with the markers.
+
+  Needed file: a mockup of the mode, in design/. Open: supplied by the user,
+  or generated (drawn as SVG or HTML).
+
+  Open questions:
+  - The new zoom-out limit and the threshold where markers take over.
+  - Whether the mode is just the far end of the continuous zoom, or a
+    separate tactical view the player switches to.
+  - Whether the star, planets and stations also get markers or a minimum
+    size, and whether they get name labels.
+  - What happens to shots, hit flashes and engine flames, which are too
+    small to see at this scale.
+  - What happens when markers overlap, for example a group of ships.
+
+  Out of scope: building the mode. It gets its own implementation ticket,
+  blocked by this one, once the design is approved.
+
+  Done when: the open questions are answered here, the user has approved a
+  mockup showing the player's ship, the other ship kinds, an active order and
+  a selected target at the furthest zoom, on macOS and iPhone screen sizes,
+  and this ticket's `designs` points at it.
+platform: macos
+status: refine
+phase: Backlog
+priority: medium
+parent: null
+blocked_by: []
+designs: []
