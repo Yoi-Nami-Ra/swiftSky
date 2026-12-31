@@ -63,9 +63,25 @@ struct ChartTests {
         let route = map.chartedRoute(from: 0, to: 2, chart: chart)
         #expect(route.systems == [0, 1, 2])
         #expect(!route.isLegal)
-        guard case .route(let legs) = route else { Issue.record("expected a route"); return }
+        guard case .route(_, let legs) = route else { Issue.record("expected a route"); return }
         #expect(legs.map(\.isLegal) == [true, false])
         #expect(legs.map(\.state) == [.licensed, .knownUnlicensed])
+    }
+
+    @Test func unlicensedDestinationMakesLegIllegal() throws {
+        let map = try galaxy(["a", "b"], lanes: #"[["a", "b"]]"#)
+        var chart = GalaxyChart.newGame
+        chart.setState(.knownUnlicensed, ofSystem: "b")
+        let route = map.chartedRoute(from: 0, to: 1, chart: chart)
+        #expect(route.systems == [0, 1])
+        #expect(!route.isLegal)
+        guard case .route(_, let legs) = route else { Issue.record("expected a route"); return }
+        #expect(legs.map(\.state) == [.licensed])
+        #expect(legs.map(\.destinationState) == [.knownUnlicensed])
+        #expect(legs.map(\.isLegal) == [false])
+        // A route from a system to itself is that system, and legal.
+        #expect(map.chartedRoute(from: 0, to: 0, chart: chart).systems == [0])
+        #expect(map.chartedRoute(from: 0, to: 0, chart: chart).isLegal)
     }
 
     @Test func unknownAndStoryHiddenLanesAreExcludedFromRouting() throws {
@@ -119,6 +135,25 @@ struct ChartTests {
         var licensed = flying()
         #expect(licensed.setJumpOrder(to: 1, galaxy: map, reduceMotion: false) == nil)
         #expect(licensed.jump?.isIllegal == false)
+
+        // A known lane into a system off the chart still refuses, by name.
+        var destUnknown = flying()
+        destUnknown.chart.setState(.unknown, ofSystem: "b")
+        #expect(destUnknown.setJumpOrder(to: 1, galaxy: map, reduceMotion: false)
+            == .destinationUnknown)
+        #expect(destUnknown.jump == nil)
+
+        var destHidden = flying()
+        destHidden.chart.setState(.storyHidden, ofSystem: "b")
+        #expect(destHidden.setJumpOrder(to: 1, galaxy: map, reduceMotion: false)
+            == .destinationStoryHidden)
+        #expect(destHidden.jump == nil)
+
+        // Entering a known-unlicensed system over a licensed lane is illegal.
+        var destUnlicensed = flying()
+        destUnlicensed.chart.setState(.knownUnlicensed, ofSystem: "b")
+        #expect(destUnlicensed.setJumpOrder(to: 1, galaxy: map, reduceMotion: false) == nil)
+        #expect(destUnlicensed.jump?.isIllegal == true)
     }
 
     @Test func chartStateSavesAndLoads() throws {

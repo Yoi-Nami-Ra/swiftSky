@@ -68,11 +68,15 @@ public struct GalaxyChart: Sendable, Equatable {
 public struct RouteLeg: Sendable, Equatable {
     public let from: Int
     public let to: Int
-    /// The lane's chart state; `isLegal` is false exactly for an unlicensed leg,
-    /// which is reported, never silently dropped or silently allowed.
+    /// The lane's chart state.
     public let state: ChartState
+    /// The destination system's chart state: entering a known-unlicensed
+    /// system is illegal even over a licensed lane.
+    public let destinationState: ChartState
 
-    public var isLegal: Bool { state.isLegal }
+    /// False for an unlicensed lane or destination, which is reported,
+    /// never silently dropped or silently allowed.
+    public var isLegal: Bool { state.isLegal && destinationState.isLegal }
 }
 
 /// Why no charted route exists (SKY-117).
@@ -88,18 +92,20 @@ public enum RouteRejection: Sendable, Equatable {
 
 /// A charted route, or the named reason there is none (SKY-117).
 public enum ChartedRoute: Sendable, Equatable {
-    case route(legs: [RouteLeg])
+    /// A route from `from`, leg by leg; no legs when start is destination.
+    case route(from: Int, legs: [RouteLeg])
     case unreachable(RouteRejection)
 
     /// The systems visited, both ends included; empty when unreachable.
+    /// A route from a system to itself is just that system.
     public var systems: [Int] {
-        guard case .route(let legs) = self, let first = legs.first else { return [] }
-        return [first.from] + legs.map(\.to)
+        guard case .route(let from, let legs) = self else { return [] }
+        return [from] + legs.map(\.to)
     }
 
     /// Whether every leg is legal; false when unreachable or any leg unlicensed.
     public var isLegal: Bool {
-        guard case .route(let legs) = self else { return false }
+        guard case .route(_, let legs) = self else { return false }
         return legs.allSatisfy(\.isLegal)
     }
 }
@@ -116,7 +122,7 @@ extension GalaxyMap {
         guard chart.state(ofSystem: systems[destination].system.id).isKnown else {
             return .unreachable(.destinationNotCharted)
         }
-        if start == destination { return .route(legs: []) }
+        if start == destination { return .route(from: start, legs: []) }
         var previous: [Int: Int] = [start: start]
         var queue = [start]
         var head = 0
@@ -140,11 +146,14 @@ extension GalaxyMap {
                             state: chart.state(
                                 ofLaneBetween: systems[before].system.id,
                                 and: systems[step].system.id
+                            ),
+                            destinationState: chart.state(
+                                ofSystem: systems[step].system.id
                             )
                         ))
                         step = before
                     }
-                    return .route(legs: legs.reversed())
+                    return .route(from: start, legs: legs.reversed())
                 }
                 queue.append(next)
             }

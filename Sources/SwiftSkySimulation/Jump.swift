@@ -30,8 +30,9 @@ public struct JumpOrder: Sendable, Equatable {
     public let heading: Double
     /// Whether Reduce Motion shortened this jump's transition to a fade (029).
     public let reduceMotion: Bool
-    /// Whether this jump travels an unlicensed lane (SKY-117): allowed, but
-    /// flagged illegal before the jump commits, for whatever reads it later.
+    /// Whether this jump travels an unlicensed lane or enters a
+    /// known-unlicensed system (SKY-117): allowed, but flagged illegal
+    /// before the jump commits, for whatever reads it later.
     public let isIllegal: Bool
     public internal(set) var phase: JumpPhase
 
@@ -57,6 +58,10 @@ public enum JumpRejection: Sendable, Equatable {
     case laneUnknown
     /// The lane is kept off the chart by the story (SKY-117).
     case laneStoryHidden
+    /// The destination system is not on the chart (SKY-117).
+    case destinationUnknown
+    /// The destination system is kept off the chart by the story (SKY-117).
+    case destinationStoryHidden
 }
 
 /// The jump rules' constants and pure helpers (029).
@@ -106,8 +111,9 @@ extension SimulationState {
     /// Orders a jump to the system at `destinationIndex` in `galaxy` (029 FR-002).
     ///
     /// Checks, in order: a jump already in progress, the destination one lane from
-    /// the current system, the lane charted (SKY-117: unknown and story-hidden
-    /// lanes refuse by name, an unlicensed lane jumps flagged illegal), not
+    /// the current system, the lane and destination charted (SKY-117: unknown
+    /// and story-hidden lanes and destinations refuse by name, an unlicensed
+    /// lane or destination jumps flagged illegal), not
     /// docked, outside the jump radius. A refusal returns
     /// its reason and changes nothing. Acceptance clears any move order and planned
     /// path — the jump replaces them — and starts aligning.
@@ -132,6 +138,14 @@ extension SimulationState {
         case .storyHidden: return .laneStoryHidden
         case .knownUnlicensed, .licensed: break
         }
+        let destinationState = chart.state(
+            ofSystem: galaxy.systems[destinationIndex].system.id
+        )
+        switch destinationState {
+        case .unknown: return .destinationUnknown
+        case .storyHidden: return .destinationStoryHidden
+        case .knownUnlicensed, .licensed: break
+        }
         if docked != nil { return .docked }
         guard Jump.isOutsideJumpRadius(playerShip.position) else { return .insideJumpRadius }
         let heading = Jump.travelHeading(
@@ -145,7 +159,8 @@ extension SimulationState {
             destinationIndex: destinationIndex,
             heading: heading,
             reduceMotion: reduceMotion,
-            isIllegal: laneState == .knownUnlicensed,
+            isIllegal: laneState == .knownUnlicensed
+                || destinationState == .knownUnlicensed,
             phase: .aligning
         )
         return nil
