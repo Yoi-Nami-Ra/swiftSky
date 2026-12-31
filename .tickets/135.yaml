@@ -30,20 +30,41 @@ description: |
     placement rules as pause; both platforms call the same
     `SimulationState.regenerateShields()` path the debug key uses,
     so refusal reasons stay identical everywhere.
+  - macOS: the same indicator is drawn beside the pause/status
+    area, with the same symbol, text and state as iOS; it is not
+    mouse-clickable (the key is the pointer-free input), but it is
+    a VoiceOver element carrying the same label as iOS and an
+    accessibility action equivalent to the key, so a Mac
+    VoiceOver user is not left with the key alone.
   - Visibility: hidden for the continuous and reset classes. A
     control that can only refuse teaches nothing; it appears when
     an on-demand generator is fitted (SKY-74). Spec records this
     so a later "why is there no button" is answered by the ticket.
-  - State display, not by colour alone: ready shows a filled
-    shield symbol and "Regenerate shields" label; cooling down
-    shows the remaining seconds as text; short of energy shows
-    the energy cost it cannot pay. VoiceOver label carries the
-    same state ("Regenerate shields, ready" / "cooling down,
-    12 seconds" / "needs 40 energy").
+    It is likewise hidden while docked and after destruction,
+    where there is no flight HUD control to operate.
+  - State display, not by colour alone, covering every
+    `ShieldRegenerationRejection` so the control never shows
+    "ready" for a request that would be refused: ready shows a
+    filled shield symbol and "Regenerate shields" label; cooling
+    down shows the remaining seconds as text; short of energy
+    shows the energy cost it cannot pay, named from
+    `ShieldClass.onDemandCost` rather than a hard-coded number;
+    shields full (`shieldsFull`) shows a filled symbol and
+    "Shields full"; shields offline after undocking
+    (`shieldsOffline`) shows an outline symbol and the remaining
+    offline seconds as text; docked and destroyed hide the
+    control as above. VoiceOver label carries the same state
+    ("Regenerate shields, ready" / "cooling down, 12 seconds" /
+    "needs ShieldClass.onDemandCost energy" with the current
+    value substituted / "Shields full" / "Shields offline,
+    2 seconds").
   - Refusal feedback: the named reason from the simulation
-    (cooldown, insufficient energy, paused, wrong class) is
-    shown briefly in the HUD and announced to VoiceOver; no
-    silent no-op, and no state changes on a refused request.
+    (cooldown, insufficient energy, paused, wrong class,
+    shieldsOffline, shieldsFull, docked, destroyed) is shown
+    briefly in the HUD and announced to VoiceOver; no silent
+    no-op, and no state changes on a refused request. This is
+    the backstop for a key press in a state the indicator
+    already names or hides.
   - Paused: a request during active pause stays refused, as
     SKY-120 settled; it is not queued for resume. Orders queue
     because they are plans; a shield regeneration is a timed
@@ -62,9 +83,13 @@ description: |
     VoiceOver can use the control.
   - Headless tests cover the button's placement and hit area, and what the
     control shows in each state.
-  - Tests cover: hidden for continuous/reset classes, refusal reasons
-    surfaced with no state change, paused request refused and not
-    queued, VoiceOver label per state.
+  - Tests cover: hidden for continuous/reset classes, docked and
+    destroyed; every rejection state (cooldown, insufficient
+    energy, shieldsOffline, shieldsFull) shown without ever
+    showing "ready"; refusal reasons surfaced with no state
+    change, paused request refused and not queued, VoiceOver
+    label per state on both platforms, and the macOS indicator
+    drawn with its accessibility action.
   - The debug trigger from SKY-120 stays out of plain Release.
 platform: macos
 status: refine
