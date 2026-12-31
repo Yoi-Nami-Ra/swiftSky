@@ -78,7 +78,7 @@ that changes nothing but the receipt; the market screen, a SwiftUI management sc
 still-open docked screen reached from its Trade entry, its data through 025's snapshot channel and
 its trade intents back through the same event queue) and `specs/030-ship-data-lookup` (SKY-99: ships reached by a persistent,
 never-reused `ShipID` through a 32-slot fixed-capacity table in `SimulationState`; `playerShipID` names the flown ship,
-`nextShipID` is saved by 032; stored ships are not simulated yet, SKY-63) and
+`nextShipID` is saved by 032; every stored ship is stepped and drawn from SKY-63) and
 `specs/031-engine-thrusters` (SKY-41: procedural Metal shader flames — main plume and
 rotation-thruster pair from the last tick's recorded `EngineActivity`, drawn with the
 ship from its blended pose, steady under Reduce Motion; no art) and
@@ -290,8 +290,8 @@ artifacts, keep them consistent with these templates.
   A docked player is neither targeted nor attacked (the hostile patrols; SKY-96 may override).
   Every non-player ship is stepped in both advance loops before `finishTick()`, and jump
   arrival leaves other ships in the old system. Other ships draw under the player's from
-  `SimulationState.otherShips`; a hostile uses SKY-87's `npc-ship.png` once its copy is in
-  the rendering resources, the ship sprite until then. `--debug-hostile` spawns one 900
+  `SimulationState.otherShips`; a hostile uses SKY-87's `npc-ship.png` from the rendering
+  resources, a byte-identical copy `verify.sh` checks. `--debug-hostile` spawns one 900
   units ahead in a new game; no encounter spawns one in normal play yet (SKY-65).
 - `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
   flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
