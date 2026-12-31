@@ -84,9 +84,12 @@ public struct HostilePilot: Sendable, Equatable {
     /// The attack steering faces the acceleration it needs, instead of the player, once
     /// that acceleration passes this many units per second squared, and keeps facing it
     /// until it falls below `attackCorrectionEnd`. Two thresholds, so the heading does
-    /// not flicker between correcting and aiming on one boundary.
-    static let attackCorrectionStart: Double = 20
-    static let attackCorrectionEnd: Double = 5
+    /// not flicker between correcting and aiming on one boundary. Both sit above the
+    /// small acceleration that merely keeps up with a moving player, so the raider
+    /// turns back to aim and fire instead of correcting for ever (20/5 left it almost
+    /// never firing at a player on a gentle curve; measured headless over 90 s).
+    static let attackCorrectionStart: Double = 40
+    static let attackCorrectionEnd: Double = 25
 
     /// What the pilot is doing now. Changed only by the per-tick rule below.
     public internal(set) var state: HostileState = .patrol

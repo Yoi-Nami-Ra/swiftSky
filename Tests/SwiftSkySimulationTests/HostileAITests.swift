@@ -94,6 +94,37 @@ struct HostileAITests {
         #expect(state.projectiles.hitCount > hitsBefore)
     }
 
+    @Test("Against a player flying a gentle curve the raider keeps firing")
+    func attackMovingPlayer() {
+        var (state, id) = stateWithHostile()
+        // A player who cannot be destroyed inside the run, so the fight runs its
+        // full length instead of ending with the target.
+        state.playerShip.health = ShipHealth(
+            hull: 100_000, shields: 100_000, shieldClass: .continuous,
+            rechargeDelayRemaining: 0, shieldsOfflineRemaining: 0,
+            resetWaitRemaining: 0, cooldownRemaining: 0
+        )
+        // The player flies at 150 units per second, turning at 0.05 rad/s: heading
+        // and velocity rotate together each tick. The small acceleration the raider
+        // needs to keep up must not hold it in correction, facing away from its aim:
+        // with correction thresholds of 20/5 it almost never fired in this run.
+        var heading = 0.0
+        var firingTicks = 0
+        var hitsBefore = 0
+        for tick in 0..<5_400 {
+            heading += 0.05 * FixedTimestep.tickDuration
+            state.playerShip.heading = heading
+            state.playerShip.velocity = Vector2(x: cos(heading) * 150, y: sin(heading) * 150)
+            if tick == 4_800 { hitsBefore = state.projectiles.hitCount }
+            state = Simulation.advance(state, ticks: 1)
+            // The hostile is the first insert, in slot 1 beside the player in slot 0.
+            if tick >= 4_800, state.ships[1].gun.isFiring { firingTicks += 1 }
+        }
+        #expect(state.hostileState(of: id) == .attack)
+        #expect(firingTicks > 300)
+        #expect(state.projectiles.hitCount > hitsBefore)
+    }
+
     @Test("Losing the player beyond the lose range returns the hostile to patrol")
     func loseTarget() {
         var (state, id) = stateWithHostile()
