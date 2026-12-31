@@ -281,7 +281,10 @@ artifacts, keep them consistent with these templates.
   not at all, never while docked. Shots pass through canisters, a jump's arrival clears them, and they are not saved.
   The player's own destruction drops nothing: it sets `playerDestroyed`, which refuses orders and fire, and
   `FrameLoop.restoreDestroyedPlayerIfNeeded()` puts the whole state back to the docked checkpoint, or starts a new game
-  without one. The images are byte-identical copies of `design/sprites/{explosion,canister}.png`, which `verify.sh` checks.
+  without one; `SaveWriter.restoreAfterDestruction(_:)` waits for queued writes before it reads. Every destroyed ship is
+  also recorded in `SimulationState.explosions` (the latest 32, read by number like the hits). `ProjectilePlacement`
+  draws explosions (0.6 s, in ticks, dimmer under Reduce Motion) and canisters in the shots' instanced draw, from byte-identical
+  copies of `design/sprites/{explosion,canister}.png`, which `verify.sh` checks.
 - `Sources/SwiftSkySimulation/CombatTarget.swift` (SKY-61) — `SimulationState.tapCombatTarget(at:radius:)`:
   a tap or click hit-tests the active ships (nearest within the radius, ties to the earlier
   slot, destroyed ships skipped) before any move or dock order, so a ship hit wins over both. Tap
