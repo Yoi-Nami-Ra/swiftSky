@@ -18,6 +18,8 @@ struct DebugSaveOptionTests {
         (["--debug-jump-fuel=30", "--reset-save"], true, false),
         (["--debug-jump-fuel=-1"], false, false),
         (["--debug-gun", "--reset-save"], true, false),
+        (["--debug-chart=quill:unknown", "--reset-save"], true, false),
+        (["--debug-chart=quill:nonsense"], false, false),
         (["--no-ship", "--debug-world-grid"], false, false),
     ])
     func launchArguments(arguments: [String], disables: Bool, resets: Bool) {

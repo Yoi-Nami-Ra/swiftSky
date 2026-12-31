@@ -5,30 +5,21 @@ import SwiftSkySimulation
 struct JumpStatus: Sendable, Equatable {
     var fuel: Int
     var capacity: Int
-    /// The system a jump order leads to now, and its cost in fuel; `nil` without a lane.
+    /// The system the plotted route's next jump leads to, and its cost in fuel; `nil` without a route (SKY-56).
     var destinationIndex: Int?
     var cost: Int?
+    /// The route the ship is flying, which the map compares its selection with.
+    var underwayRoute: JumpRoute?
+    var isUnderway: Bool { underwayRoute != nil }
     /// Credits the emergency jump costs; `nil` when it is not on offer.
     var emergencyFee: Int?
     var rejection: JumpRejection?
     /// Counts the refusals, so the same one twice is a change and is announced twice.
     var rejectionCount = 0
 
-    /// The destination of a jump order until the galaxy map screen (SKY-56) selects one: the first
-    /// neighbour whose lane and system are on the chart, unlicensed ones included.
-    static func destination(for state: SimulationState, galaxy: GalaxyMap) -> Int? {
-        let current = state.currentSystemIndex
-        return galaxy.neighbours(of: current).first { neighbour in
-            let origin = galaxy.systems[current].system.id
-            let id = galaxy.systems[neighbour].system.id
-            return state.chart.state(ofLaneBetween: origin, and: id).isKnown
-                && state.chart.state(ofSystem: id).isKnown
-        }
-    }
-
     /// The lines of the on-screen plate, top to bottom. `systemName` names a system by index. The keys
-    /// are named where there is one.
-    func lines(jumpKey: String?, emergencyKey: String?, systemName: (Int) -> String) -> [String] {
+    /// are named where there is one; the jump key only when pressing it would start the flight.
+    func lines(jumpKey: String?, emergencyKey: String?, mapKey: String?, systemName: (Int) -> String) -> [String] {
         func withKey(_ text: String, _ key: String?) -> String {
             key.map { UserFacingText.jumpKeyHint(text, key: $0) } ?? text
         }
@@ -36,8 +27,10 @@ struct JumpStatus: Sendable, Equatable {
         if let destinationIndex, let cost {
             let name = systemName(destinationIndex)
             lines.append(cost <= fuel
-                ? withKey(UserFacingText.jumpNext(name, cost: cost), jumpKey)
+                ? withKey(UserFacingText.jumpNext(name, cost: cost), isUnderway ? nil : jumpKey)
                 : UserFacingText.jumpNextNotEnoughFuel(name, cost: cost))
+        } else if let mapKey {
+            lines.append(withKey(UserFacingText.mapTitle, mapKey))
         }
         if let emergencyFee {
             lines.append(withKey(
@@ -62,14 +55,19 @@ struct JumpStatusPublisher {
         var credits: Int
         var system: Int
         var chart: GalaxyChart
+        /// Its jumps share storage with the state's, so comparing them costs nothing.
+        var route: JumpRoute?
         var rejection: JumpRejection?
         var rejectionCount: Int
     }
 
     private var published: Inputs?
+    private var lastStatus: JumpStatus?
     private var rejection: JumpRejection?
     private var rejectionCount = 0
     private var rejectionEnd: Double?
+    /// The route's stop reason last seen, so each stop is noted once.
+    private var stopReason: JumpRejection?
 
     /// Notes a jump order's outcome: a refusal is shown, an accepted order clears the one before it.
     mutating func noteOrder(_ outcome: JumpRejection?) {
@@ -82,28 +80,45 @@ struct JumpStatusPublisher {
     /// read no clock.
     mutating func next(state: SimulationState, galaxy: GalaxyMap?, timestamp: Double?) -> JumpStatus? {
         guard let galaxy else { return nil }
+        // A flight that stopped by itself is shown and announced like a refused order (SKY-56).
+        if state.route?.stopReason != stopReason {
+            stopReason = state.route?.stopReason
+            if let stopReason { noteOrder(stopReason) }
+        }
         if rejection != nil, let timestamp {
             let end = rejectionEnd ?? timestamp + Self.rejectionSeconds
             rejectionEnd = end
             if timestamp >= end { rejection = nil }
         }
+        // Fuel is taken when a transition starts but the jump counts until arrival, so only a refusal is
+        // published before it (SKY-56).
+        if state.isJumpTransitioning, var status = lastStatus {
+            guard status.rejection != rejection || status.rejectionCount != rejectionCount else { return nil }
+            status.rejection = rejection
+            status.rejectionCount = rejectionCount
+            lastStatus = status
+            return status
+        }
         let fuel = state.playerShip.fuel
         let inputs = Inputs(
             fuel: fuel, credits: state.credits, system: state.currentSystemIndex, chart: state.chart,
-            rejection: rejection, rejectionCount: rejectionCount
+            route: state.route, rejection: rejection, rejectionCount: rejectionCount
         )
         guard inputs != published else { return nil }
         published = inputs
-        let destination = JumpStatus.destination(for: state, galaxy: galaxy)
-        return JumpStatus(
+        let next = state.route?.next
+        let status = JumpStatus(
             fuel: fuel.amount,
             capacity: fuel.capacity,
-            destinationIndex: destination,
-            cost: destination.flatMap { state.jumpFuelCost(to: $0, galaxy: galaxy) },
+            destinationIndex: next?.leg.to,
+            cost: next?.fuelCost,
+            underwayRoute: state.route?.isUnderway == true ? state.route : nil,
             emergencyFee: state.emergencyJumpUnavailable(galaxy: galaxy) == nil
                 ? EmergencyJump.fee(credits: state.credits) : nil,
             rejection: rejection,
             rejectionCount: rejectionCount
         )
+        lastStatus = status
+        return status
     }
 }

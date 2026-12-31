@@ -301,6 +301,18 @@
         }
       }
     },
+    "jump.rejection.noRoutePlotted" : {
+      "comment" : "Why a jump was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No route plotted."
+          }
+        }
+      }
+    },
     "jump.rejection.noRoute" : {
       "comment" : "Why a jump was refused.",
       "extractionState" : "manual",
@@ -441,6 +453,270 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "swiftSky cannot start"
+          }
+        }
+      }
+    },
+    "map.action.open" : {
+      "comment" : "Accessibility action of the game surface that opens the galaxy map.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open galaxy map"
+          }
+        }
+      }
+    },
+    "map.fly" : {
+      "comment" : "Button of the galaxy map that flies the plotted route.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fly route"
+          }
+        }
+      }
+    },
+    "map.fuelShort" : {
+      "comment" : "Galaxy map warning: the fuel is not enough for every jump of the route.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tank does not cover the whole route."
+          }
+        }
+      }
+    },
+    "map.leg" : {
+      "comment" : "One jump of a route: from, to, the fuel it uses, and \"legal\" or \"unlicensed\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@: %3$d fuel, %4$@"
+          }
+        }
+      }
+    },
+    "map.leg.legal" : {
+      "comment" : "A jump that is legal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "legal"
+          }
+        }
+      }
+    },
+    "map.result.here" : {
+      "comment" : "The system selected on the galaxy map is the one the ship is in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ship is in %@."
+          }
+        }
+      }
+    },
+    "map.result.noLanes" : {
+      "comment" : "No route: no lane on the chart reaches the selected system.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No known lanes lead to %@."
+          }
+        }
+      }
+    },
+    "map.result.notCharted" : {
+      "comment" : "No route: the selected system is not on the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is not on the chart."
+          }
+        }
+      }
+    },
+    "map.result.route" : {
+      "comment" : "Heading of the plotted route. %@ is the destination system.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route to %@"
+          }
+        }
+      }
+    },
+    "map.selectPrompt" : {
+      "comment" : "Galaxy map hint while no system is selected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select a system to plot a route."
+          }
+        }
+      }
+    },
+    "map.state.licensed" : {
+      "comment" : "A system the chart has a licence for. Also used after its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "licensed"
+          }
+        }
+      }
+    },
+    "map.state.unknown" : {
+      "comment" : "A system that is not on the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown"
+          }
+        }
+      }
+    },
+    "map.state.unlicensed" : {
+      "comment" : "A system or a jump without a licence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unlicensed"
+          }
+        }
+      }
+    },
+    "map.state.withheld" : {
+      "comment" : "A system the story keeps off the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "withheld"
+          }
+        }
+      }
+    },
+    "map.system.here" : {
+      "comment" : "Marks the system the ship is in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you are here"
+          }
+        }
+      }
+    },
+    "map.system.selected" : {
+      "comment" : "Marks the system selected on the galaxy map.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "selected"
+          }
+        }
+      }
+    },
+    "map.system.unknown" : {
+      "comment" : "Shown instead of the name of a system that is not on the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown system"
+          }
+        }
+      }
+    },
+    "map.system.withheld" : {
+      "comment" : "Shown instead of the name of a system the story keeps off the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withheld system"
+          }
+        }
+      }
+    },
+    "map.title" : {
+      "comment" : "Title of the galaxy map screen, also named on the jump fuel plate when no route is plotted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galaxy map"
+          }
+        }
+      }
+    },
+    "map.total" : {
+      "comment" : "The fuel every remaining jump of the route uses together.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole route: %d fuel"
+          }
+        }
+      }
+    },
+    "map.underway" : {
+      "comment" : "The selected route is the one the ship is flying.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ship is flying this route. Fly route closes the map."
+          }
+        }
+      }
+    },
+    "map.undockAndFly" : {
+      "comment" : "The Fly route button while docked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undock and fly route"
           }
         }
       }

@@ -81,6 +81,9 @@ public struct SavedGame: Codable, Equatable, Sendable {
     /// by lane key. Absent in older saves: the new game's all-licensed chart.
     var chartSystems: [String: String]
     var chartLanes: [String: String]
+    /// The plotted route's destinations still to jump to, in order from the current system (SKY-56).
+    var route: [String]?
+    var routeUnderway: Bool
 
     private static let aligning = "aligning"
     private static let transitioning = "transitioning"
@@ -151,6 +154,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         }
         chartSystems = state.chart.systems.mapValues(\.rawValue)
         chartLanes = state.chart.lanes.mapValues(\.rawValue)
+        route = try state.route?.remaining.map { jump throws(SaveRejection) in try systemID(jump.leg.to) }
+        routeUnderway = state.route?.isUnderway ?? false
         if let current = state.jump {
             jump = Jump(
                 destination: try systemID(current.destinationIndex),
@@ -186,8 +191,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         return saved
     }
 
-    /// The state this save loads as (032 FR-006, FR-007): the stored values, then the dock, the
-    /// order issued again, or the jump. `freshSeed` is for a save that has no seed (SKY-121).
+    /// The state this save loads as (032 FR-006, FR-007): the stored values, then the route, then the
+    /// dock, the order issued again, or the jump. `freshSeed` is for a save that has no seed (SKY-121).
     public func state(
         galaxy: GalaxyMap,
         commodities: CommodityList,
@@ -265,6 +270,19 @@ public struct SavedGame: Codable, Equatable, Sendable {
             lanes: chartLanes.compactMapValues(ChartState.init(rawValue:))
         )
 
+        // Before the jump, so that an arrival moves the route on (SKY-56).
+        if let route {
+            let destinations = try route.map { id throws(SaveRejection) in try systemIndex(id) }
+            let legs = zip([current] + destinations, destinations).compactMap { from, to in
+                galaxy.chartedLeg(from: from, to: to, chart: state.chart)
+            }
+            // A leg the chart or the map no longer has drops the whole route.
+            if legs.count == destinations.count {
+                state.route = JumpRoute(legs: legs, galaxy: galaxy, fuel: player.fuel)
+                state.route?.isUnderway = routeUnderway
+            }
+        }
+
         if let docked {
             state.docked = try dockTarget(docked)
         } else if let order {
@@ -279,7 +297,10 @@ public struct SavedGame: Codable, Equatable, Sendable {
             if jump.phase == Self.aligning {
                 // A refusal (lane gone, inside the radius) loads without a jump.
                 if jump.emergency {
+                    // Accepting it drops the route; a saved one was plotted since, so it stays.
+                    let plotted = state.route
                     state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: jump.reduceMotion)
+                    state.route = plotted
                 } else {
                     state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: jump.reduceMotion)
                 }
@@ -368,6 +389,8 @@ extension SavedGame {
         jump = try keys.decodeIfPresent(Jump.self, forKey: .jump)
         chartSystems = try keys.decodeIfPresent([String: String].self, forKey: .chartSystems) ?? [:]
         chartLanes = try keys.decodeIfPresent([String: String].self, forKey: .chartLanes) ?? [:]
+        route = try keys.decodeIfPresent([String].self, forKey: .route)
+        routeUnderway = try keys.decodeIfPresent(Bool.self, forKey: .routeUnderway) ?? false
     }
 }
 

@@ -394,6 +394,104 @@ struct SavedGameTests {
         }
     }
 
+    // MARK: - The route (SKY-56)
+
+    /// Haven to Anvil by Vesper, plotted and, when `flown`, confirmed. The map is left open otherwise.
+    private func routed(at position: Vector2 = .zero, flown: Bool = true) -> SimulationState {
+        var state = flying(at: position)
+        state.openMap()
+        state.plotRoute(to: 3, galaxy: galaxy)
+        if flown { #expect(state.flyRoute(reduceMotion: false) == nil) }
+        return state
+    }
+
+    private func step(_ state: inout SimulationState, until done: (SimulationState) -> Bool) {
+        var ticks = 0
+        while !done(state), ticks < 100_000 {
+            state = Simulation.advance(state, ticks: 1)
+            ticks += 1
+        }
+        #expect(done(state))
+    }
+
+    @Test func anIdleRouteLoadsIdleWithTheMapClosed() throws {
+        let state = routed(flown: false)
+        #expect(state.mapOpen && state.route?.jumps.count == 2)
+        let loaded = try reload(state)
+        #expect(loaded.route == state.route)
+        #expect(loaded.route?.isUnderway == false)
+        #expect(!loaded.mapOpen && loaded.mapPlot == nil)
+        #expect(loaded.autopilot.order == nil && loaded.jump == nil)
+    }
+
+    @Test func aRouteLeavingTheRadiusFliesOn() throws {
+        var state = routed()
+        step(&state) { $0.autopilot.order != nil }
+        var loaded = try reload(state)
+        expectSaved(loaded, equals: state)
+        #expect(loaded.route == state.route && loaded.route?.isUnderway == true)
+        step(&loaded) { $0.currentSystemIndex == 3 }
+        #expect(loaded.route == nil)
+    }
+
+    @Test func anAligningRouteJumpLoadsAligningAndStillUnderway() throws {
+        var state = routed()
+        step(&state) { $0.jump != nil }
+        let loaded = try reload(state)
+        expectSaved(loaded, equals: state)
+        #expect(loaded.route == state.route && loaded.jump?.phase == .aligning)
+    }
+
+    /// The load arrives, so the route moves on to its next leg; only the legs still to fly are saved.
+    @Test func aTransitioningRouteJumpLoadsOnTheNextLeg() throws {
+        var state = routed()
+        step(&state) { $0.isJumpTransitioning }
+        let loaded = try reload(state)
+        let arrived = Simulation.advance(state, ticks: Jump.transitionTicks)
+        #expect(loaded.currentSystemIndex == 1)
+        #expect(loaded.route?.remaining == arrived.route?.remaining)
+        #expect(loaded.route?.remaining.map(\.leg.to) == [3] && loaded.route?.isUnderway == true)
+        #expect(try reload(arrived).route?.remaining == loaded.route?.remaining)
+    }
+
+    @Test func aRoutePlottedDuringAnEmergencyJumpStays() throws {
+        var state = flying(at: Vector2(x: Jump.jumpRadius + 100, y: 0))
+        state.currentSystemIndex = 1
+        state.playerShip.fuel.amount = 5
+        #expect(state.setEmergencyJumpOrder(galaxy: galaxy, reduceMotion: false) == nil)
+        state.openMap()
+        state.plotRoute(to: 3, galaxy: galaxy)
+        let loaded = try reload(state)
+        #expect(state.route != nil && loaded.route == state.route)
+        #expect(loaded.jump?.isEmergency == true)
+    }
+
+    @Test func olderSavesLoadWithoutARoute() throws {
+        let state = try SavedGame.decode(Data(file().utf8)).state(galaxy: galaxy, commodities: commodities)
+        #expect(state.route == nil && !state.mapOpen)
+    }
+
+    /// Not a charted neighbour of the system before it: the game loads, the route does not.
+    @Test(arguments: [
+        #""route": ["anvil"]"#,
+        #""route": ["haven"]"#,
+        #""route": ["vesper", "vesper"]"#,
+        #""route": []"#,
+        #""route": ["vesper", "anvil"], "chartLanes": {"anvil|vesper": "unknown"}"#,
+        #""route": ["vesper"], "chartSystems": {"vesper": "story-hidden"}"#,
+    ])
+    func aRouteThatIsNoLongerKnownIsDropped(keys: String) throws {
+        let state = try SavedGame.decode(Data(file(#", "routeUnderway": true, "# + keys).utf8))
+            .state(galaxy: galaxy, commodities: commodities)
+        #expect(state.route == nil)
+    }
+
+    @Test func anUnknownSystemInTheRouteRejectsTheSave() {
+        #expect(rejection(file(#", "route": ["vesper", "nowhere"]"#)) == .unknownID("nowhere"))
+        // Even behind a leg that is already refused.
+        #expect(rejection(file(#", "route": ["anvil", "nowhere"]"#)) == .unknownID("nowhere"))
+    }
+
     @Test func extraKeysAreIgnored() {
         #expect(rejection(file(#", "fuel": 3"#, ship: #", "paint": 1"#)) == nil)
     }

@@ -215,10 +215,11 @@ extension SimulationState {
     /// Opening a closed market drops a rejection left from an earlier visit, so the screen never
     /// opens on a message about a trade not made there. `seq` is kept: it stays monotonic.
     ///
-    /// - Returns: Whether the market is open at a docked station with a table.
+    /// - Returns: Whether the market is open at a docked station with a table. Refused while the map is open.
     @discardableResult
     public mutating func openMarket(markets: StationMarketData, system: StarSystem?) -> Bool {
-        guard let docked,
+        guard !mapOpen,
+              let docked,
               let body = system?.body(at: docked.bodyIndex),
               body.kind == .station,
               markets.prices(ofStation: body.id) != nil

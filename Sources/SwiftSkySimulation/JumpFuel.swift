@@ -135,6 +135,8 @@ extension SimulationState {
             to: GalaxyMap.homeIndex, galaxy: galaxy, reduceMotion: reduceMotion,
             isIllegal: false, isEmergency: true, fuelCost: 0
         )
+        // A route starts from the system the ship is leaving (SKY-56).
+        route = nil
         return nil
     }
 }

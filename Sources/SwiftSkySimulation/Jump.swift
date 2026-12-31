@@ -58,6 +58,8 @@ public enum JumpRejection: Sendable, Equatable {
     case insideJumpRadius
     /// A jump is already aligning or transitioning.
     case alreadyJumping
+    /// There is no route from here to fly (SKY-56).
+    case noRoutePlotted
     /// The lane is not on the chart (SKY-117).
     case laneUnknown
     /// The lane is kept off the chart by the story (SKY-117).
@@ -182,10 +184,7 @@ extension SimulationState {
             from: galaxy.systems[currentSystemIndex].mapPosition,
             to: galaxy.systems[destinationIndex].mapPosition
         )
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
-        jump = JumpOrder(
+        beginJump(JumpOrder(
             originIndex: currentSystemIndex,
             destinationIndex: destinationIndex,
             heading: heading,
@@ -194,7 +193,19 @@ extension SimulationState {
             isEmergency: isEmergency,
             fuelCost: fuelCost,
             phase: .aligning
-        )
+        ))
+    }
+
+    /// Drops the move order, its path and the boost.
+    mutating func clearFlight() {
+        autopilot.clearOrder()
+        plannedPath = .empty
+        booster = .off
+    }
+
+    mutating func beginJump(_ order: JumpOrder) {
+        clearFlight()
+        jump = order
     }
 
     /// One jump tick (029 FR-003, FR-004), called by `Simulation.advance`'s loop
@@ -258,8 +269,15 @@ extension SimulationState {
     /// left behind cleared (SKY-61) and the old system's other ships left behind with it (SKY-63):
     /// the active table holds the current
     /// system's ships, so a hostile does not follow the player through a jump.
-    /// Arms no fade, so a loaded jump (032) has none.
+    /// Arms no fade, so a loaded jump (032) has none. A route moves on when its next leg was the one
+    /// flown and is dropped by any other arrival (SKY-56).
     mutating func arrive(in destinationIndex: Int, heading: Double) {
+        if let leg = route?.next?.leg, leg.from == currentSystemIndex, leg.to == destinationIndex {
+            route?.nextIndex += 1
+            if route?.next == nil { route = nil }
+        } else {
+            route = nil
+        }
         currentSystemIndex = destinationIndex
         ships[playerShipSlot].position = Vector2(x: -cos(heading), y: -sin(heading)) * Jump.jumpRadius
         ships[playerShipSlot].velocity = .zero

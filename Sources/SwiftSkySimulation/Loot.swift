@@ -229,9 +229,9 @@ extension SimulationState {
                 guard !playerDestroyed else { continue }
                 recordExplosion(of: ships[slot])
                 playerDestroyed = true
-                autopilot.clearOrder()
-                plannedPath = .empty
-                booster = .off
+                clearFlight()
+                // Or the route would give the wreck its next order (SKY-56).
+                endRouteFlight()
                 ships[slot].gun.isFiring = false
                 clearCombatTarget()
             } else {

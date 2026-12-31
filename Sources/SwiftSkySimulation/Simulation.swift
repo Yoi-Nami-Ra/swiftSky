@@ -61,13 +61,15 @@ public enum Simulation {
         ticks: Int,
         previousPose: inout ShipPose
     ) {
-        // Paused: no tick runs and the tick count holds (033 FR-002).
-        guard ticks > 0, !state.paused else { return }
+        // Held (paused, or the map open in flight): no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.isHeld else { return }
         var docked = false
         let boosting = state.booster.isOn
         var boostStopped = false
         for index in 0..<ticks {
             if index == ticks - 1 { previousPose = ShipPose(state.playerShip) }
+            // A route between jumps gives its next order or starts its next jump (SKY-56).
+            state.continueRoute()
             if !docked,
                let target = state.autopilot.order?.dockTarget,
                Docking.isDocked(ship: state.playerShip, target: target) {
@@ -172,8 +174,8 @@ public enum Simulation {
         input: ControlInput,
         previousPose: inout ShipPose
     ) {
-        // Paused: no tick runs and the tick count holds (033 FR-002).
-        guard ticks > 0, !state.paused else { return }
+        // Held (paused, or the map open in flight): no tick runs and the tick count holds (033 FR-002).
+        guard ticks > 0, !state.isHeld else { return }
         for index in 0..<ticks {
             // While docked, the pose the ship holds: it does not move between ticks.
             if index == ticks - 1 { previousPose = ShipPose(state.playerShip) }
