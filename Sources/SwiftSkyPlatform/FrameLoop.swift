@@ -57,6 +57,10 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// (FR-031 discipline, 023 R4).
     private var lastDrawnCamera: Camera?
 
+    /// The view's scale (SKY-45): presentation state, so it is neither saved nor part of the
+    /// simulation. Loop thread only.
+    private var zoom = CameraZoom()
+
     private let renderer: Renderer
     private let layer: CAMetalLayer
 
@@ -585,6 +589,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             #else
             _ = request.apply(to: &state, camera: lastDrawnCamera, system: currentSystem)
             #endif
+        case .zoomRequested(let factor):
+            zoom.zoom(by: factor)
         case .screenLeaveRequested:
             // The leave intent's state effect, a logic-layer transition applied at the boundary:
             // the composed transition (027 FR-005, contracts/intents-and-verification.md L2,
@@ -926,7 +932,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         //     no lead, and the heading never rotates the view (023 FR-006, R3, contract C14). Built
         //     once here, the only build per frame, and handed to everything drawn (023 FR-007). `nil`
         //     only for a non-finite blended position, which a finite ship cannot produce (023 FR-005).
-        let camera = Camera(surface: surface, centre: shipPose.position)
+        // Smoothed here, so it moves while paused too (SKY-45).
+        zoom.advance(seconds: elapsed, reduceMotion: renderer.reduceMotion)
+        let camera = Camera(surface: surface, centre: shipPose.position, zoom: zoom.current)
 
         // 4d. The frame's bodies (024 FR-009, contracts C17–C19): one `DrawnBodies` value per frame,
         //     built from the launch system at the frame's last completed tick — the tick the

@@ -70,7 +70,7 @@ struct OffScreenArrowPlacement: Sendable, Equatable {
         // rectangle to the disc's centre, compared with the radius. Touching
         // counts as on screen, so the arrow appears only once the disc has
         // fully left.
-        let radius = size / 2
+        let radius = size / 2 * camera.zoom
         let closestX = min(max(view.x, 0), width)
         let closestY = min(max(view.y, 0), height)
         let discDX = view.x - closestX

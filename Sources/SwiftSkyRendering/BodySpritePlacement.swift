@@ -46,7 +46,7 @@ struct BodySpritePlacement: Sendable, Equatable {
         let view = camera.view(fromWorld: position)
         let centre = Vector2(x: (view.x * scale).rounded(), y: (view.y * scale).rounded())
 
-        let half = size / 2 * scale
+        let half = size / 2 * camera.zoom * scale
         centrePixels = centre
         topLeft = Vector2(x: centre.x - half, y: centre.y - half)
         topRight = Vector2(x: centre.x + half, y: centre.y - half)

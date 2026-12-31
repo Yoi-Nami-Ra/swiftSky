@@ -331,6 +331,12 @@ artifacts, keep them consistent with these templates.
   flies) and
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
+- Zoom (SKY-45): `Camera.zoom` is view points per world unit (default 1), and every world, view and clip
+  conversion and every world-sized drawing (ship, flames, bodies, order overlay, grid) uses it; the
+  background, HUD and text do not. `CameraZoom.swift` (rendering) holds the clamped target (0.5…2) and the
+  smoothed value, instant under Reduce Motion; `FrameLoop` owns one, not saved. It takes a factor
+  (`SurfaceEvent.zoomRequested`), so iOS pinch can post the same; only macOS scrolling does so far
+  (`ScrollZoom.swift`).
 - `Sources/SwiftSkyRendering/ShipSpritePlacement.swift` (the pure corner maths: camera, whole-pixel
   centre, rotation by heading − π/2, 40 pt square), `ShipImageBitmap.swift` (CPU decode to premultiplied
   sRGB) and `ShipSprite.swift` (pipeline and mipmapped texture, built once). The image is
