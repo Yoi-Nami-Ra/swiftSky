@@ -27,8 +27,22 @@ description: |
 
   Done when: the starting ship loads from data through SKY-99 and tests cover
   its derived stats.
+
+  Implementation decisions (SKY-122):
+  - `StartingShip.lisiaLapa` in `StartingShip.swift` is the one place the
+    numbers are written, unchanged from what Phase1 already flew with; the
+    old defaults (`CargoHold.defaultCapacity`, `JumpFuel` tank/consumption,
+    `ShipLimits.default`, `ShipEnergy` capacity/output, `ShipHealth`
+    hull/shields, `ShipArmour.defaultFull`, `Weapon.lightCannon`) now read
+    from it instead of holding second copies.
+  - `SimulationState` builds the player's ship with
+    `StartingShip.lisiaLapa.makeShip()` and stores her in the ship table
+    (SKY-99); no behaviour change, no manual test needed.
+  - Derived stats computed in one place and pinned by `StartingShipTests`:
+    jump range 600 map units, battery recharge 10 s, weapon range 900,
+    4 shots/s, 40 damage/s, 4 energy/s sustained.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 73

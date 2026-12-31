@@ -10,10 +10,10 @@ public enum EnergyRejection: Sendable, Equatable {
 /// the battery, and what the battery cannot hold is lost. On-demand shields (SKY-120) and the booster
 /// (SKY-126) draw from it.
 public struct ShipEnergy: Sendable, Equatable {
-    /// The launch ship's battery capacity and generator output, in energy points. Placeholders until
-    /// SKY-122 defines the starting ship.
-    public static let defaultCapacity: Double = 100
-    public static let defaultOutputPerSecond: Double = 10
+    /// The starting ship's battery capacity and generator output, in energy
+    /// points, from her data (SKY-122).
+    public static let defaultCapacity: Double = StartingShip.lisiaLapa.batteryCapacity
+    public static let defaultOutputPerSecond: Double = StartingShip.lisiaLapa.generatorOutputPerSecond
 
     /// The launch ship: a full battery.
     public static let launch = ShipEnergy()

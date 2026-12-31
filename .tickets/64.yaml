@@ -12,10 +12,10 @@ description: |
 
   Design alignment (2026-12-23):
   Surviving loot reflects cargo already damaged through armour penetration
-  (SKY-121). Reloading after the player's destruction must not reset debt,
-  story progress, hidden-coordinate progress or AI unlock state. Open
-  decision: whether changes to them since the last save survive the
-  destruction, or they return to their saved values like the rest.
+  (SKY-121). After the player's destruction, debt, story progress,
+  hidden-coordinate progress and AI unlock state return to their values in
+  the docked checkpoint, like the rest of the game, and are not reset to a
+  new game's. Decided by the owner on 2026-12-31.
 
   Refine (2026-12-31):
   Scope: destruction at zero hull for NPC and player ships, loot drop
@@ -31,16 +31,15 @@ description: |
   - Canisters drift with Newtonian motion and live in their own
     fixed-capacity storage (ShipTable holds ships only); capacity is
     open for spec, with a stated bound and expiry rule.
-  - Player destruction returns to the docked checkpoint (032 US2);
-    debt, story progress, hidden-coordinate progress and AI unlock
-    state are not reset beyond what that checkpoint holds (see open
-    decision).
+  - Player destruction returns to the docked checkpoint (032 US2).
+    Everything comes from it, debt, story progress, hidden-coordinate
+    progress and AI unlock state included: progress made since then is
+    lost, and nothing is saved separately to survive the destruction.
   - Headless tests: drop contents, pickup into full and near-full hold,
     canister expiry, player-destruction return to the docked checkpoint, destroyed ship never saved over it.
   Dependencies/blockers: SKY-59, SKY-87, SKY-121. SKY-52 and SKY-57 done.
-  Open decisions: whether progress made since the last save survives
-  player destruction or returns to saved values; loot tables and credit
-  amounts; whether canisters can be targeted/destroyed.
+  Open decisions: loot tables and credit amounts; whether canisters can
+  be targeted/destroyed.
   Done when: criteria pass headlessly and destroying a hostile and
   collecting its loot works on macOS and iOS (manual-test checklist).
 platform: macos
