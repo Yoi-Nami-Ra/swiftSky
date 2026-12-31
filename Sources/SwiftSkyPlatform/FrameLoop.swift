@@ -599,6 +599,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 state.togglePause()
                 return
             }
+            // The drawn map button likewise (SKY-56).
+            if PauseHUDPlacement.mapButtonContains(
+                request.viewPoint, surface: surface,
+                showsButton: renderer.showsPauseButton(docked: state.docked != nil)
+            ) {
+                apply(.mapOpenRequested)
+                return
+            }
             // The drawn boost button likewise (SKY-126).
             if PauseHUDPlacement.boostButtonContains(
                 request.viewPoint, surface: surface,

@@ -10,6 +10,9 @@ public struct PauseHUDImages: Sendable {
     public let pause: CGImage
     public let resume: CGImage
 
+    /// The galaxy map button's face (SKY-56).
+    public let map: CGImage
+
     /// The boost button's faces (SKY-126), told apart by shape: ready, on, and stopped by an empty battery.
     public let boostReady: CGImage
     public let boostOn: CGImage
@@ -19,13 +22,14 @@ public struct PauseHUDImages: Sendable {
     public let wordSize: CGSize
 
     public init(
-        word: CGImage, pause: CGImage, resume: CGImage,
+        word: CGImage, pause: CGImage, resume: CGImage, map: CGImage,
         boostReady: CGImage, boostOn: CGImage, boostDepleted: CGImage,
         wordSize: CGSize
     ) {
         self.word = word
         self.pause = pause
         self.resume = resume
+        self.map = map
         self.boostReady = boostReady
         self.boostOn = boostOn
         self.boostDepleted = boostDepleted
@@ -39,19 +43,21 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
     private let word: any MTLTexture
     private let pause: any MTLTexture
     private let resume: any MTLTexture
+    private let map: any MTLTexture
     private let boostReady: any MTLTexture
     private let boostOn: any MTLTexture
     private let boostDepleted: any MTLTexture
     private let wordSize: CGSize
 
     fileprivate init(
-        word: any MTLTexture, pause: any MTLTexture, resume: any MTLTexture,
+        word: any MTLTexture, pause: any MTLTexture, resume: any MTLTexture, map: any MTLTexture,
         boostReady: any MTLTexture, boostOn: any MTLTexture, boostDepleted: any MTLTexture,
         wordSize: CGSize
     ) {
         self.word = word
         self.pause = pause
         self.resume = resume
+        self.map = map
         self.boostReady = boostReady
         self.boostOn = boostOn
         self.boostDepleted = boostDepleted
@@ -62,8 +68,8 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
         lhs === rhs
     }
 
-    /// Draws the label while paused and, when asked, the button (033 FR-006, FR-007),
-    /// through the ship's pipeline. At most two quads; allocates nothing.
+    /// Draws the label while paused and, when asked, the pause and map buttons (033 FR-006, FR-007,
+    /// SKY-56), through the ship's pipeline. At most three quads; allocates nothing.
     func encode(
         paused: Bool,
         showsButton: Bool,
@@ -78,6 +84,10 @@ public final class PauseHUDTextures: @unchecked Sendable, Equatable {
         if showsButton {
             Self.draw(
                 paused ? resume : pause, in: PauseHUDPlacement.buttonRect(surface: surface),
+                surface: surface, pipelineState: pipelineState, encoder: encoder
+            )
+            Self.draw(
+                map, in: PauseHUDPlacement.mapButtonRect(surface: surface),
                 surface: surface, pipelineState: pipelineState, encoder: encoder
             )
         }
@@ -136,6 +146,7 @@ public struct PauseHUDBuilder: Sendable {
             word: try texture(images.word, name: "word"),
             pause: try texture(images.pause, name: "pause"),
             resume: try texture(images.resume, name: "resume"),
+            map: try texture(images.map, name: "map"),
             boostReady: try texture(images.boostReady, name: "boostReady"),
             boostOn: try texture(images.boostOn, name: "boostOn"),
             boostDepleted: try texture(images.boostDepleted, name: "boostDepleted"),

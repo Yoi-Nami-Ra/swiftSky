@@ -57,7 +57,7 @@ public final class Renderer {
     /// The jump fuel plate (SKY-116), set by the frame loop; `nil` draws none.
     public var jumpHUD: JumpHUDTexture?
 
-    /// Whether the surface has an on-screen pause button (033 FR-007). Set at setup by the platform
+    /// Whether the surface has an on-screen pause button (033 FR-007), and with it the map button (SKY-56). Set at setup by the platform
     /// layer, which also takes its taps, while `showsPauseButton(docked:)` says it is drawn.
     public var hasPauseButton = false
 
@@ -411,7 +411,8 @@ public final class Renderer {
         background.encode(surface: surface, encoder: encoder)
     }
 
-    /// Whether the pause button is drawn: the one condition for the draw and for its taps (033 FR-007).
+    /// Whether the pause and map buttons are drawn: the one condition for the draw and for their taps
+    /// (033 FR-007, SKY-56).
     public func showsPauseButton(docked: Bool) -> Bool {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsPauseHUD else { return false }
@@ -487,7 +488,7 @@ public final class Renderer {
 
     /// Draws the radar layer: one edge indicator for each body of the current
     /// system with nothing of it on screen (034 FR-001, SKY-44), clear of the
-    /// pause button, the jump fuel plate (SKY-116) and the boost button (SKY-126) while they are drawn. Nothing without a camera or, in
+    /// pause and map buttons, the jump fuel plate (SKY-116) and the boost button (SKY-126) while they are drawn. Nothing without a camera or, in
     /// instrumented builds, under `--no-bodies` with the bodies it points to.
     /// Allocation-free: the placement is a stack value.
     private func encodeRadar(
@@ -501,9 +502,12 @@ public final class Renderer {
         #if SWIFTSKY_INSTRUMENTATION
         guard drawsBodies else { return }
         #endif
+        // One rectangle round the pause and map buttons (SKY-56).
+        let topButtons = PauseHUDPlacement.buttonRect(surface: surface)
+            .union(PauseHUDPlacement.mapButtonRect(surface: surface))
         let radar = RadarPlacement(
             bodies: bodies, camera: camera, surface: surface,
-            pauseButton: showsPauseButton(docked: docked) ? PauseHUDPlacement.buttonRect(surface: surface) : nil,
+            pauseButton: showsPauseButton(docked: docked) ? topButtons : nil,
             jumpPlate: jumpPlateRect(surface: surface),
             boostButton: drawsBoost(boost) ? PauseHUDPlacement.boostButtonRect(surface: surface) : nil
         )

@@ -3,7 +3,7 @@ import SwiftSkySimulation
 
 /// One frame's radar layer (SKY-44): an indicator for each body with nothing of it on screen, at most
 /// `capacity` of them, the nearest to the camera's centre winning, slid along the screen edge so they
-/// do not overlap each other, the pause button, the jump fuel plate (SKY-116) or the boost button (SKY-126).
+/// do not overlap each other, the pause and map buttons, the jump fuel plate (SKY-116) or the boost button (SKY-126).
 ///
 /// Indicators are placed in the order they were added — the system's data order, the star first — so
 /// an earlier one keeps its place and a later one moves to the nearest free spot along its lane. A

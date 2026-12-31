@@ -4,7 +4,7 @@ import Testing
 
 @testable import SwiftSkyRendering
 
-/// Where the pause button and the "Paused" label go (033 FR-006, FR-007, SC-002).
+/// Where the pause and map buttons and the "Paused" label go (033 FR-006, FR-007, SC-002, 035 SC-003).
 @Suite("PauseHUDPlacement")
 struct PauseHUDPlacementTests {
     static let insets = SurfaceInsets(top: 59, left: 20, bottom: 34, right: 10)
@@ -58,6 +58,23 @@ struct PauseHUDPlacementTests {
         }
     }
 
+    @Test("The map button is 8 points left of the pause button, and its hit area is its rectangle", arguments: surfaces)
+    func mapButton(surface: RenderSurface) {
+        let rect = PauseHUDPlacement.mapButtonRect(surface: surface)
+        let pause = PauseHUDPlacement.buttonRect(surface: surface)
+        #expect(rect.width == 44 && rect.height == 44 && wholePixels(rect, surface))
+        #expect(Double(rect.maxX) == Double(pause.minX) - 8)
+        #expect(rect.minY == pause.minY)
+        #expect(Double(rect.minX) >= surface.safeAreaInsets.left)
+        let centre = Vector2(x: rect.midX, y: rect.midY)
+        #expect(PauseHUDPlacement.mapButtonContains(centre, surface: surface, showsButton: true))
+        #expect(!PauseHUDPlacement.mapButtonContains(centre, surface: surface, showsButton: false))
+        #expect(!PauseHUDPlacement.buttonContains(centre, surface: surface, showsButton: true))
+        for outside in [Vector2(x: rect.minX - 0.01, y: rect.midY), Vector2(x: rect.maxX + 0.01, y: rect.midY)] {
+            #expect(!PauseHUDPlacement.mapButtonContains(outside, surface: surface, showsButton: true))
+        }
+    }
+
     @Test("The boost button is in the bottom-right corner, and its hit area is its rectangle", arguments: surfaces)
     func boostButton(surface: RenderSurface) {
         let rect = PauseHUDPlacement.boostButtonRect(surface: surface)
@@ -74,7 +91,7 @@ struct PauseHUDPlacementTests {
         #expect(!PauseHUDPlacement.boostButtonContains(outside, surface: surface, showsButton: true))
     }
 
-    @Test("The label is centred in the safe width and never under the button", arguments: surfaces, labelSizes)
+    @Test("The label is centred in the safe width and never under a button", arguments: surfaces, labelSizes)
     func label(surface: RenderSurface, size: CGSize) {
         let insets = surface.safeAreaInsets
         let width = Double(surface.widthPixels) / surface.backingScale
@@ -87,6 +104,7 @@ struct PauseHUDPlacementTests {
             #expect(wholePixels(rect, surface))
             if showsButton {
                 #expect(!rect.intersects(PauseHUDPlacement.buttonRect(surface: surface)))
+                #expect(!rect.intersects(PauseHUDPlacement.mapButtonRect(surface: surface)))
             } else {
                 #expect(abs(Double(rect.minY) - (insets.top + 16)) <= 0.5 / surface.backingScale + 1e-9)
             }
@@ -99,6 +117,15 @@ struct PauseHUDPlacementTests {
         let size = CGSize(width: 103, height: 43)
         let rect = PauseHUDPlacement.labelRect(size: size, surface: surface, showsButton: true)
         #expect(Double(rect.minY) == Double(PauseHUDPlacement.buttonRect(surface: surface).maxY) + 8)
+    }
+
+    @Test("A label that would overlap only the map button moves below it")
+    func underMapButton() {
+        // 390 points wide: the pause button starts at 330, the map button at 278, the label ends at 295.
+        let surface = RenderSurface(widthPixels: 780, heightPixels: 1688, backingScale: 2)
+        let size = CGSize(width: 200, height: 43)
+        let rect = PauseHUDPlacement.labelRect(size: size, surface: surface, showsButton: true)
+        #expect(Double(rect.minY) == Double(PauseHUDPlacement.mapButtonRect(surface: surface).maxY) + 8)
     }
 
     @Test("The jump fuel plate sits bottom-left inside the safe area, and shrinks to fit", arguments: surfaces)

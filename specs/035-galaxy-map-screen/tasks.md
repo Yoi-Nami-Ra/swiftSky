@@ -60,11 +60,11 @@ Signatures and decisions are in [plan.md](plan.md) and [research.md](research.md
 
 ## Phase 5: The iOS map button
 
-- [ ] T018 `PauseHUDPlacement.mapButtonRect` and `mapButtonContains`, `labelRect` avoids both buttons;
+- [x] T018 `PauseHUDPlacement.mapButtonRect` and `mapButtonContains`, `labelRect` avoids both buttons;
       `RadarPlacement` is given the union of both rectangles (`OffScreenArrow.swift`/`Renderer`), with tests (SC-003)
-- [ ] T019 `map` in `PauseHUDImages` and `PauseHUDTextures` (`PauseHUD.swift`), drawn by `PauseHUDBitmaps`, shown
+- [x] T019 `map` in `PauseHUDImages` and `PauseHUDTextures` (`PauseHUD.swift`), drawn by `PauseHUDBitmaps`, shown
       exactly when the pause button is; drawing in `Renderer` (one change across both modules)
-- [ ] T020 `FrameLoop`: a tap on the drawn map button opens the map and never orders; tests (FR-001, SC-003)
+- [x] T020 `FrameLoop`: a tap on the drawn map button opens the map and never orders; tests (FR-001, SC-003)
 
 ## Phase 6: Check and document (orchestrator, not a subagent)
 
