@@ -120,6 +120,11 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// When the jump status is published (SKY-116).
     private var jumpStatusPublisher = JumpStatusPublisher()
 
+    /// The tick at which the player's destruction was first seen (SKY-64), so
+    /// the checkpoint restore can wait until the explosion has shown. `nil`
+    /// while the player lives. Loop thread only.
+    private var destroyedAtTick: UInt64?
+
     #if SWIFTSKY_INSTRUMENTATION
     /// The main thread's busy stretches (012). Sendable; the instrumentation holds the same instance.
     private let stallProbe = MainThreadStallProbe()
@@ -156,11 +161,6 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// An arrival found in step 4a, written in step 6. Writing a log line allocates (the `Logger` argument
     /// buffer, and the system's encoding of the message), so the line waits until the counted stretch has
     /// closed, like the summary (011 FR-006). A plain optional value: holding it allocates nothing.
-    /// The tick at which the player's destruction was first seen (SKY-64), so
-    /// the checkpoint restore can wait until the explosion has shown. `nil`
-    /// while the player lives.
-    private var destroyedAtTick: UInt64?
-
     private var pendingArrival: (position: Vector2, tickCount: UInt64)?
 
     /// Whether the current docking has been logged (026 FR-013, contract C16). `true` at launch: there is
@@ -531,12 +531,6 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         state.unshareStorage()
     }
 
-    /// Player destruction (SKY-64): everything returns to the docked
-    /// checkpoint — progress since then, debt, story, hidden-coordinate and
-    /// AI-unlock state included as their tickets add them — and the restored
-    /// state is written to the resume slot, so a relaunch loads it too. With
-    /// no checkpoint to return to, a new game starts. A no-op while the
-    /// player lives. Loop thread only, outside the counted stretch.
     /// The frame path's restore (SKY-64): waits until the player's explosion
     /// has shown for its full duration, so the destruction is seen instead of
     /// the state swapping to the checkpoint in the same frame. A pause holds
@@ -556,6 +550,12 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
         restoreDestroyedPlayerIfNeeded()
     }
 
+    /// Player destruction (SKY-64): everything returns to the docked
+    /// checkpoint — progress since then, debt, story, hidden-coordinate and
+    /// AI-unlock state included as their tickets add them — and the restored
+    /// state is written to the resume slot, so a relaunch loads it too. With
+    /// no checkpoint to return to, a new game starts. A no-op while the
+    /// player lives. Loop thread only, outside the counted stretch.
     @inline(never)
     private func restoreDestroyedPlayerIfNeeded() {
         guard state.playerDestroyed else { return }
