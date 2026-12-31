@@ -21,8 +21,8 @@
 ///
 /// A value type, so handing it to the renderer is a copy. That is also what makes it safe to move
 /// between isolation domains without any concurrency annotation (FR-012c, FR-012d, FR-030). With the
-/// path's inline points it is about 4.4 KB. The ships are one shared buffer, copied when a copy is
-/// mutated (010 research R2, 030 research R2).
+/// path's inline points it is about 4.4 KB. The ships and the projectiles are shared buffers, copied when
+/// a copy is mutated (010 research R2, 030 research R2).
 public struct SimulationState: Sendable, Equatable {
     /// Total fixed-timestep ticks advanced since launch. Monotonically non-decreasing (SC-020).
     public var tickCount: UInt64
@@ -55,10 +55,15 @@ public struct SimulationState: Sendable, Equatable {
         set { ships[playerShipSlot] = newValue }
     }
 
-    /// Gives this state its own ship storage if another copy shares it, which allocates. Whoever keeps
-    /// a copy of a running state calls this outside the frame, so the next tick need not (SKY-127).
-    public mutating func unshareShips() {
+    /// The shots in flight and the latest hits (SKY-60). Not saved.
+    public internal(set) var projectiles: ProjectilePool
+
+    /// Gives this state its own ship and projectile storage if another copy shares it, which allocates.
+    /// Whoever keeps a copy of a running state calls this outside the frame, so the next tick need not
+    /// (SKY-127).
+    public mutating func unshareStorage() {
         ships.unshare()
+        projectiles.unshare()
     }
 
     /// What the player's engines did on the last tick (031 FR-001, SKY-41), recorded
@@ -165,6 +170,7 @@ public struct SimulationState: Sendable, Equatable {
         self.playerShipID = ShipID(rawValue: 1)
         self.nextShipID = ShipID(rawValue: 2)
         self.playerShipSlot = 0
+        self.projectiles = ProjectilePool()
         self.lastEngineActivity = .zero
         self.autopilot = Autopilot()
         self.plannedPath = .empty
@@ -194,8 +200,8 @@ public struct SimulationState: Sendable, Equatable {
     /// Adds `ship` to the active table under a fresh `ShipID` (030 FR-003): the next
     /// unused ID, advanced past on acceptance so it is never minted again. A full table
     /// (or the reserved maximum ID) rejects by name, changing nothing and consuming no
-    /// ID. The new ship is stored, not simulated — only the player's ship flies until
-    /// SKY-63 gives the others behaviour.
+    /// ID. The new ship is stored and can be shot (SKY-60), not simulated — only the
+    /// player's ship flies until SKY-63 gives the others behaviour.
     ///
     /// - Returns: the new ship's ID, or the rejection.
     @discardableResult
@@ -224,7 +230,7 @@ public struct SimulationState: Sendable, Equatable {
     ///
     /// The docking, jump, move order and planned path belong to the ship they were made for,
     /// so none carries over: selecting another ship is refused while docked or jumping, and
-    /// otherwise clears the move order and its path. A missing ID or a refusal changes
+    /// otherwise clears the move order and its path and stops the old ship's gun. A missing ID or a refusal changes
     /// nothing, and neither does selecting the ship that is already the player's.
     ///
     /// - Returns: whether `id` is now the player's ship.
@@ -235,16 +241,30 @@ public struct SimulationState: Sendable, Equatable {
         autopilot.clearOrder()
         plannedPath = .empty
         lastEngineActivity = .zero
+        setFiring(false)
         playerShipID = id
         playerShipSlot = slot
         return true
     }
 
-    /// Damages the ship: shields first, the rest into the hull (SKY-59). A docked ship takes no
-    /// damage from any source (SKY-95). Every source of damage comes through here.
+    /// Damages the player's ship: shields first, the rest into the hull (SKY-59). A docked ship takes no
+    /// damage from any source (SKY-95).
     public mutating func damage(_ amount: Double) {
-        guard docked == nil else { return }
-        ships[playerShipSlot].health.damage(amount)
+        damage(amount, slot: playerShipSlot)
+    }
+
+    /// Damages the ship in `slot` by the same rules. Every source of damage comes through here.
+    ///
+    /// - Returns: how much of it the shields absorbed.
+    @discardableResult
+    mutating func damage(_ amount: Double, slot: Int) -> Double {
+        guard !isDocked(slot: slot) else { return 0 }
+        return ships[slot].health.damage(amount)
+    }
+
+    /// Whether the ship in `slot` is docked, which only the player's ship can be.
+    func isDocked(slot: Int) -> Bool {
+        docked != nil && slot == playerShipSlot
     }
 
     /// Gives the ship a move order to `destination`, replacing any current order (006 FR-002), and
@@ -320,8 +340,8 @@ public struct SimulationState: Sendable, Equatable {
     }
 
     /// The docking transition (026 FR-007, contracts/docking.md C7): the order, its phase and the
-    /// planned path are cleared, velocity and rate of turn are set to exactly zero, and `docked`
-    /// records the target. Direct state writes, not a control input — a moored ship is not
+    /// planned path are cleared, velocity and rate of turn are set to exactly zero, the gun stops
+    /// firing (SKY-60), and `docked` records the target. Direct state writes, not a control input — a moored ship is not
     /// flying, and no input could land it at exact rest (plan's Complexity Tracking). Called only
     /// by `Simulation.advance`'s loop, at the tick boundary where the docked condition holds;
     /// every invariant of the docked state is established here (`docked != nil` ⇒ no order, no
@@ -331,6 +351,7 @@ public struct SimulationState: Sendable, Equatable {
         plannedPath = .empty
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].angularVelocity = 0
+        setFiring(false)
         docked = target
     }
 

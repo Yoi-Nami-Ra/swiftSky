@@ -196,7 +196,7 @@ struct ShipTableTests {
         let saved = state
         #expect(storage(state) == storage(saved))
 
-        state.unshareShips()
+        state.unshareStorage()
         let own = storage(state)
         #expect(own != storage(saved))
         #expect(state == saved)

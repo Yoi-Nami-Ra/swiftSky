@@ -75,7 +75,7 @@ fail in the decoder as `malformed`; the finite checks cover values built in code
 
 Not saved: planned path, autopilot phase, market screen, trade receipt, arrival fade, `screenOpen`,
 ship limits, maximum hull and shields, battery capacity and generator output (the code's defaults), other
-ships.
+ships, shots in flight and the gun's trigger and time to the next shot (SKY-60).
 
 ## State after a load
 

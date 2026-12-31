@@ -18,7 +18,7 @@
   R1's objection to copy-on-write holds only while a snapshot shares the buffer, so the
   frame loop advances its state in place (`Simulation.advance(&state, …)`) and, after
   handing a state to the save writer, copies the buffer outside the counted stretch
-  (`unshareShips()`). A test checks that an in-place advance keeps the buffer.
+  (`unshareStorage()`, since SKY-60 the projectiles' too). A test checks that an in-place advance keeps the buffer.
 - R3. Lookup is a linear scan of at most 32 slots comparing `UInt64` IDs — no hashing, no
   allocation, and only on insert/remove/select/lookup, never per tick: the state caches
   the player ship's slot beside `playerShipID`, so the tick path touches the slot

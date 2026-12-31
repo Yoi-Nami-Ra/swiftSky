@@ -13,5 +13,7 @@ struct KeyBindings {
     /// Under `--debug-shields` only: damages the ship, and asks for an on-demand regeneration.
     var debugHit: KeyEquivalent = "h"
     var debugRegenerate: KeyEquivalent = "g"
+    /// Under `--debug-gun` only: starts and stops the gun.
+    var debugFire: KeyEquivalent = "f"
     #endif
 }

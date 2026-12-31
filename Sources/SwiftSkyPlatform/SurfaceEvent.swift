@@ -122,8 +122,11 @@ public enum SurfaceEvent: Sendable, Equatable {
 
     #if SWIFTSKY_INSTRUMENTATION
     /// The `--debug-shields` keys (SKY-120): one hit on the ship, or one on-demand regeneration. Nothing
-    /// in the game deals damage or asks for a regeneration yet.
+    /// in the game does either by itself yet.
     case debugShields(DebugShieldAction)
+
+    /// The `--debug-gun` key (SKY-60): starts or stops the gun, which no player control does yet.
+    case debugGunToggled
     #endif
 
     /// The app is about to terminate. The only case the main thread waits on, and it waits for the

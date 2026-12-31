@@ -147,6 +147,11 @@ public struct GameSurfaceView: View {
                 host.post(.debugShields(.regenerate))
                 return .handled
             }
+            .onKeyPress(keys.debugFire, phases: .down) { _ in
+                guard ready.debugGun else { return .ignored }
+                host.post(.debugGunToggled)
+                return .handled
+            }
             #endif
 
             // The docked screen over the surface (027 FR-001, FR-002, contracts C1, C2, C9,
@@ -291,6 +296,9 @@ public struct GameSurfaceView: View {
         /// `--debug-jump-fuel`: the fuel a new game starts with (SKY-116).
         var debugJumpFuel: Int?
 
+        /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
+        var debugGun = false
+
         /// `--debug-ship-spin`, handed to the loop when it is created (007 FR-013).
         var debugShipSpin = false
 
@@ -348,13 +356,15 @@ public struct GameSurfaceView: View {
             // debug arguments (FR-012). The market data rides in both, beside the launch system
             // (028 FR-001).
             #if SWIFTSKY_INSTRUMENTATION
+            var debugState = Self.debugInitialState(setup) ?? initialState
+            if setup.debugGun { DebugGunOption.addTarget(to: &debugState) }
             let created = FrameLoop(
                 renderer: setup.renderer,
                 layer: layer,
                 galaxy: setup.galaxy,
                 marketData: setup.marketData,
                 screenModel: setup.screenModel,
-                initialState: Self.debugInitialState(setup) ?? initialState,
+                initialState: debugState,
                 writer: writer,
                 commodityIDs: setup.commodityIDs,
                 startDocked: setup.debugStartDocked
@@ -581,6 +591,7 @@ public struct GameSurfaceView: View {
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
+            setup.debugGun = DebugGunOption(arguments: arguments).isOn
             setup.debugShipSpin = shipOptions.spins
             setup.debugNoInterpolation = !shipOptions.interpolates
             if DebugMainStall(arguments: arguments).isRequested {
@@ -709,6 +720,7 @@ struct DebugSaveOption: Equatable {
             || DebugShipOptions(arguments: arguments).spins
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
             || DebugJumpFuelOption(arguments: arguments).amount != nil
+            || DebugGunOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave
     }
 }
