@@ -97,10 +97,19 @@ public enum SurfaceEvent: Sendable, Equatable {
     /// (FR-015).
     case tradeRequested(TradeRequest)
 
-    /// The player asked to jump to a neighbouring system (029 FR-005, SKY-55).
-    /// Carries the Reduce Motion setting read on the main thread; the destination
-    /// is resolved in the loop until the galaxy map screen (SKY-56) selects one.
+    /// The player asked to fly the plotted route (SKY-56): the jump key and the map's Fly route. Carries the
+    /// Reduce Motion setting read on the main thread. The drain applies `SimulationState.flyRoute`.
     case jumpRequested(reduceMotion: Bool)
+
+    /// The player asked to open the galaxy map (SKY-56). The drain applies `SimulationState.openMap`, which
+    /// refuses over the market and in a jump's transition.
+    case mapOpenRequested
+
+    /// The map's Close (SKY-56). The drain applies `SimulationState.closeMap()`.
+    case mapCloseRequested
+
+    /// The player selected a system on the map (SKY-56). The drain applies `SimulationState.plotRoute`.
+    case routePlotRequested(systemIndex: Int)
 
     /// The player asked for the emergency jump home (SKY-116). The drain applies
     /// `SimulationState.setEmergencyJumpOrder`, which refuses while the fuel covers the way home.

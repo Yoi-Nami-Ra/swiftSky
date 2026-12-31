@@ -104,6 +104,15 @@ public struct SimulationState: Sendable, Equatable {
     /// by `togglePause()`, and not saved, so a loaded game is unpaused.
     public internal(set) var paused: Bool
 
+    /// The plotted route, flown or not (SKY-56); `nil` when none is plotted.
+    public internal(set) var route: JumpRoute?
+
+    /// The open map's selection (SKY-56). Not saved.
+    public internal(set) var mapPlot: MapPlot?
+
+    /// Whether the galaxy map is open (SKY-56). Not saved.
+    public internal(set) var mapOpen: Bool
+
     /// The body the ship is docked at, or `nil` when flying (026 FR-007, contracts/docking.md C19).
     ///
     /// The logic-layer fact of docking: set only by the docking transition in
@@ -198,6 +207,9 @@ public struct SimulationState: Sendable, Equatable {
         self.booster = .off
         self.screenOpen = screenOpen
         self.paused = false
+        self.route = nil
+        self.mapPlot = nil
+        self.mapOpen = false
         // The market's launch state (028 spec FR-004, contracts/trade.md C1): a 1,000-credit
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.
@@ -264,9 +276,9 @@ public struct SimulationState: Sendable, Equatable {
     public mutating func selectPlayerShip(_ id: ShipID) -> Bool {
         if id == playerShipID { return true }
         guard docked == nil, jump == nil, let slot = ships.slot(of: id) else { return false }
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
+        // The route was plotted for the old ship's tank (SKY-56).
+        route = nil
+        clearFlight()
         lastEngineActivity = .zero
         // The target was the old ship's selection (SKY-61); it does not carry over, and the
         // gun stops with it.
@@ -304,11 +316,14 @@ public struct SimulationState: Sendable, Equatable {
     /// way of giving an order while docked undocks before the new order flies (026 FR-004, C4) —
     /// a no-op when the ship is not docked, so every pre-existing flight is unchanged.
     ///
+    /// An accepted order ends a route's flight and keeps the route (SKY-56).
+    ///
     /// - Returns: `false`, leaving the state unchanged, if `destination` is not finite or a jump
     ///   is transitioning (029).
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
         guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
+        endRouteFlight()
         fly(order)
         return true
     }
@@ -335,6 +350,7 @@ public struct SimulationState: Sendable, Equatable {
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil
         }
+        endRouteFlight()
         fly(order)
         return order
     }
@@ -379,9 +395,7 @@ public struct SimulationState: Sendable, Equatable {
     /// every invariant of the docked state is established here (`docked != nil` ⇒ no order, no
     /// path, exact rest).
     mutating func dock(at target: DockTarget) {
-        autopilot.clearOrder()
-        plannedPath = .empty
-        booster = .off
+        clearFlight()
         ships[playerShipSlot].velocity = .zero
         ships[playerShipSlot].angularVelocity = 0
         setFiring(false)

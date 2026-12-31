@@ -64,7 +64,7 @@ public struct GameSurfaceView: View {
         case .success(let ready):
             MetalSurface(
                 device: ready.device,
-                screenOpen: ready.screenModel.isDocked || ready.screenModel.marketOpen,
+                screenOpen: ready.screenModel.isScreenOpen,
                 paused: ready.screenModel.paused,
                 boost: ready.screenModel.boost,
                 jumpText: jumpLines(ready).map { $0.joined(separator: "\n") }
@@ -73,6 +73,8 @@ public struct GameSurfaceView: View {
                 // earlier against a placeholder layer would leave the display link driving an
                 // offscreen surface — a bug indistinguishable from success, since both render black.
                 host.start(ready, layer: layer)
+                // Posted here, after the loop exists: a loaded route does not have the setting (SKY-56).
+                host.post(.reduceMotionChanged(reduceMotion))
                 return { [host] event in host.post(event) }
             }
             // Fill the screen edge to edge, including under the safe-area insets, on iOS (FR-003).
@@ -82,21 +84,25 @@ public struct GameSurfaceView: View {
             .focusable()
             .focusEffectDisabled()
             .focused($surfaceFocused)
-            .onAppear {
-                surfaceFocused = true
-                host.post(.reduceMotionChanged(reduceMotion))
-            }
+            .onAppear { surfaceFocused = true }
             .onChange(of: reduceMotion) { _, newValue in
                 host.post(.reduceMotionChanged(newValue))
             }
             .onChange(of: ready.screenModel.isDocked) { _, isDocked in
                 if !isDocked { surfaceFocused = true }
             }
+            // The map takes the keys while it is open (SKY-56): the surface gives up focus, and its key
+            // handlers ignore what still reaches them.
+            .onChange(of: ready.screenModel.mapOpen) { _, mapOpen in
+                surfaceFocused = !mapOpen
+            }
+            .onKeyPress(keys.map, phases: .down) { _ in
+                postKey(.mapOpenRequested, ready)
+            }
             // Pause and resume (033 FR-005): `.down` only, so a held key toggles once. The logic
             // layer refuses it while docked.
             .onKeyPress(keys.pause, phases: .down) { _ in
-                host.post(.pauseToggleRequested)
-                return .handled
+                postKey(.pauseToggleRequested, ready)
             }
             // Announced from the published flag, whatever asked for the change (033 FR-008).
             .onChange(of: ready.screenModel.paused) { _, paused in
@@ -106,8 +112,7 @@ public struct GameSurfaceView: View {
             }
             // Boost (SKY-126): `.down` only, and announced from the published status, as the pause is.
             .onKeyPress(keys.boost, phases: .down) { _ in
-                host.post(.boostToggleRequested)
-                return .handled
+                postKey(.boostToggleRequested, ready)
             }
             .onChange(of: ready.screenModel.boost) { old, new in
                 guard let text = UserFacingText.boostAnnouncement(from: old, to: new) else { return }
@@ -135,32 +140,23 @@ public struct GameSurfaceView: View {
                 }
             }
             .onKeyPress(keys.emergencyJump, phases: .down) { _ in
-                host.post(.emergencyJumpRequested(reduceMotion: reduceMotion))
-                return .handled
+                postKey(.emergencyJumpRequested(reduceMotion: reduceMotion), ready)
             }
-            // Interim jump trigger (029, SKY-55) until the galaxy map screen
-            // (SKY-56) selects a destination: `j` orders a jump to the first charted lane
-            // neighbour; the logic refuses it inside the jump radius or docked.
+            // `j` flies the plotted route (SKY-56); the logic refuses it without one. Ignored while docked, so
+            // a key never undocks from behind a screen.
             .onKeyPress(keys.jump) {
-                host.post(.jumpRequested(reduceMotion: reduceMotion))
-                return .handled
+                postKey(.jumpRequested(reduceMotion: reduceMotion), ready, if: !ready.screenModel.isDocked)
             }
 
             #if SWIFTSKY_INSTRUMENTATION
             .onKeyPress(keys.debugHit, phases: .down) { _ in
-                guard ready.debugShieldClass != nil else { return .ignored }
-                host.post(.debugShields(.hit))
-                return .handled
+                postKey(.debugShields(.hit), ready, if: ready.debugShieldClass != nil)
             }
             .onKeyPress(keys.debugRegenerate, phases: .down) { _ in
-                guard ready.debugShieldClass != nil else { return .ignored }
-                host.post(.debugShields(.regenerate))
-                return .handled
+                postKey(.debugShields(.regenerate), ready, if: ready.debugShieldClass != nil)
             }
             .onKeyPress(keys.debugFire, phases: .down) { _ in
-                guard ready.debugGun.isOn else { return .ignored }
-                host.post(.debugGunToggled)
-                return .handled
+                postKey(.debugGunToggled, ready, if: ready.debugGun.isOn)
             }
             #endif
 
@@ -183,8 +179,8 @@ public struct GameSurfaceView: View {
                     // Covered by the market, it stays in the hierarchy but out of reach: neither
                     // assistive technology nor the keyboard can press Leave from behind the market
                     // (028 contracts/market-screen.md C10).
-                    .disabled(ready.screenModel.marketOpen)
-                    .accessibilityHidden(ready.screenModel.marketOpen)
+                    .disabled(ready.screenModel.marketOpen || ready.screenModel.mapOpen)
+                    .accessibilityHidden(ready.screenModel.marketOpen || ready.screenModel.mapOpen)
                 }
             }
             // The market screen over the docked screen (028 FR-012, contracts/market-screen.md
@@ -205,6 +201,18 @@ public struct GameSurfaceView: View {
                         model: ready.screenModel,
                         poster: { [host] event in host.post(event) }
                     )
+                    .disabled(ready.screenModel.mapOpen)
+                    .accessibilityHidden(ready.screenModel.mapOpen)
+                }
+            }
+            // The galaxy map over everything (SKY-56), shown exactly while the published `mapOpen` says so.
+            // Its opaque cover takes all taps and clicks.
+            .overlay {
+                if ready.screenModel.mapOpen {
+                    GalaxyMapScreen(
+                        model: ready.screenModel,
+                        poster: { [host] event in host.post(event) }
+                    )
                 }
             }
 
@@ -220,13 +228,22 @@ public struct GameSurfaceView: View {
         #if os(macOS)
         let jumpKey: String? = keys.jump.character.uppercased()
         let emergencyKey: String? = keys.emergencyJump.character.uppercased()
+        let mapKey: String? = keys.map.character.uppercased()
         #else
         let jumpKey: String? = nil
         let emergencyKey: String? = nil
+        let mapKey: String? = nil
         #endif
-        return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey) { index in
+        return ready.screenModel.jumpStatus?.lines(jumpKey: jumpKey, emergencyKey: emergencyKey, mapKey: mapKey) { index in
             ready.galaxy?.systems[index].system.name ?? ""
         }
+    }
+
+    /// A surface key's event, posted unless the map is open, which takes every key (SKY-56).
+    private func postKey(_ event: SurfaceEvent, _ ready: Setup, if allowed: Bool = true) -> KeyPress.Result {
+        guard allowed, !ready.screenModel.mapOpen else { return .ignored }
+        host.post(event)
+        return .handled
     }
 
     /// Builds the plate and hands it to the loop. A failed build keeps the old one.
@@ -305,6 +322,9 @@ public struct GameSurfaceView: View {
 
         /// `--debug-jump-fuel`: the fuel a new game starts with (SKY-116).
         var debugJumpFuel: Int?
+
+        /// `--debug-chart`: the chart a new game starts with (SKY-56).
+        var debugChart: GalaxyChart?
 
         /// `--debug-gun`: whether there is a target ship ahead and the debug key works (SKY-60).
         var debugGun = DebugGunOption(arguments: [])
@@ -424,16 +444,17 @@ public struct GameSurfaceView: View {
         }
 
         #if SWIFTSKY_INSTRUMENTATION
-        /// The new game `--debug-shields`, `--debug-gun`, `--debug-jump-fuel` or
+        /// The new game `--debug-shields`, `--debug-gun`, `--debug-jump-fuel`, `--debug-chart` or
         /// `--debug-hostile` asks for, `nil` without any.
         private static func debugInitialState(_ setup: Setup) -> SimulationState? {
             guard setup.debugShieldClass != nil || setup.debugGun.isOn || setup.debugJumpFuel != nil
-                || setup.debugHostile.isOn
+                || setup.debugHostile.isOn || setup.debugChart != nil
             else { return nil }
             var state = SimulationState(tickCount: 0, ship: Ship(
                 shieldClass: setup.debugShieldClass ?? .continuous, weapon: setup.debugGun.weapon
             ))
             if let amount = setup.debugJumpFuel { state.setDebugJumpFuel(amount) }
+            if let chart = setup.debugChart { state.chart = chart }
             return state
         }
         #endif
@@ -554,9 +575,11 @@ public struct GameSurfaceView: View {
             // place the market screen's row names resolve from.
             #if SWIFTSKY_INSTRUMENTATION
             let dockedOption = DebugDockedOption(arguments: ProcessInfo.processInfo.arguments)
-            let screenModel = ScreenModel(initiallyDocked: dockedOption.quiet, commodities: commodityList)
+            let screenModel = ScreenModel(
+                initiallyDocked: dockedOption.quiet, commodities: commodityList, galaxy: galaxy
+            )
             #else
-            let screenModel = ScreenModel(commodities: commodityList)
+            let screenModel = ScreenModel(commodities: commodityList, galaxy: galaxy)
             #endif
 
             #if SWIFTSKY_INSTRUMENTATION
@@ -613,6 +636,7 @@ public struct GameSurfaceView: View {
             setup.debugScreenChannelSuppressed = dockedOption.quiet
             setup.debugShieldClass = DebugShieldsOption(arguments: arguments).shieldClass
             setup.debugJumpFuel = DebugJumpFuelOption(arguments: arguments).amount
+            setup.debugChart = DebugChartOption(arguments: arguments).chart
             setup.debugGun = DebugGunOption(arguments: arguments)
             setup.debugHostile = DebugHostileOption(arguments: arguments)
             setup.debugShipSpin = shipOptions.spins
@@ -743,6 +767,7 @@ struct DebugSaveOption: Equatable {
             || DebugShipOptions(arguments: arguments).spins
             || DebugShieldsOption(arguments: arguments).shieldClass != nil
             || DebugJumpFuelOption(arguments: arguments).amount != nil
+            || DebugChartOption(arguments: arguments).chart != nil
             || DebugGunOption(arguments: arguments).isOn
             || DebugHostileOption(arguments: arguments).isOn
         resetsSave = arguments.contains(Self.resetArgument) && !disablesSave

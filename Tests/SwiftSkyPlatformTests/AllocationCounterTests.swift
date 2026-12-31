@@ -251,6 +251,63 @@ struct AllocationCounterTests {
         #expect(fight.hits > 0 && fight.fewest >= 200)
     }
 
+    // MARK: - Flying a route and the map's snapshot (SKY-56 SC-005)
+
+    /// The allocations of 3,000 one-tick advances of a ship just inside the jump radius, and the system it
+    /// ends in.
+    private func countFlying(to destination: Int?) -> (allocations: UInt64, system: Int) {
+        let galaxy = try! GalaxyMap.load()
+        return withCounter {
+            onDedicatedThread {
+                var state = SimulationState()
+                state.playerShip.position = Vector2(x: Jump.jumpRadius - 1, y: 0)
+                if let destination {
+                    state.openMap()
+                    state.plotRoute(to: destination, galaxy: galaxy)
+                    state.flyRoute(reduceMotion: false)
+                } else {
+                    state.setOrder(to: Vector2(x: 0, y: 0))
+                }
+                var pose = ShipPose(state.playerShip)
+                Simulation.advance(&state, ticks: 1, previousPose: &pose)
+                sky_alloc_frame_begin()
+                repeatWithoutAllocating(3_000) { Simulation.advance(&state, ticks: 1, previousPose: &pose) }
+                return (sky_alloc_frame_end().app, state.currentSystemIndex)
+            }
+        }
+    }
+
+    // Against the idle game, as for the projectiles below: two jumps flown add no allocation per tick.
+    @Test("Flying a two-jump route adds no allocation per tick")
+    func routeAllocatesNothing() {
+        let idle = countFlying(to: nil)
+        let route = countFlying(to: 3)
+        #expect(route.system != 0)
+        #expect(route.allocations < idle.allocations + 300)
+    }
+
+    @Test("Building and comparing a snapshot with the map open allocates nothing")
+    func mapSnapshotBuildAndCompareAllocateNothing() {
+        let galaxy = try! GalaxyMap.load()
+        let counts = withCounter {
+            onDedicatedThread {
+                var state = SimulationState()
+                state.chart.setState(.knownUnlicensed, ofSystem: "quill")
+                state.openMap()
+                state.plotRoute(to: 3, galaxy: galaxy)
+                var last = ScreenSnapshot(state: state, system: nil)
+                last = ScreenSnapshot(state: state, system: nil)
+                sky_alloc_frame_begin()
+                repeatWithoutAllocating(1_000) {
+                    let candidate = ScreenSnapshot(state: state, system: nil)
+                    if candidate == last { last = candidate }
+                }
+                return sky_alloc_frame_end()
+            }
+        }
+        #expect(counts.app == 0)
+    }
+
     // MARK: - The snapshot's market fields (028 market-screen.md C4, 025 FR-002)
 
     @Test("Building and comparing a market snapshot allocates nothing")

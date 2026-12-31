@@ -70,7 +70,7 @@ snapshot does; Leave composed with 026's undock (Escape activates it on macOS), 
 at a station — posting `openMarketRequested`, a no-op apply until specs/028; and `--debug-docked`
 starting the simulation docked at the nearest dockable body in instrumented builds, re-pointed from
 025's retired verification screen) and
-`specs/029-jump-between-star-systems` (jumping: outside the 6,000-unit jump radius, align to the destination's map direction, 60-tick transition — 15 and fade-only under Reduce Motion — arrive at the destination edge facing inward; `currentSystemIndex` on the state, galaxy loaded once, interim `j` key trigger until SKY-56's map screen selects) and `specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
+`specs/029-jump-between-star-systems` (jumping: outside the 6,000-unit jump radius, align to the destination's map direction, 60-tick transition — 15 and fade-only under Reduce Motion — arrive at the destination edge facing inward; `currentSystemIndex` on the state, galaxy loaded once, `j` flies the route plotted on 035's map) and `specs/028-station-market` (each station quotes fixed per-commodity buy and sell prices loaded once
 from a bundled `market.json` — the launch system's data gains its second station; the player's wallet
 on the simulation state, 1,000 credits at launch; the atomic trade rule — docked at a station, whole
 items, overflow-checked — applied through the hold's own add/remove or rejected with a named reason
@@ -88,7 +88,9 @@ ticks while frames keep being drawn; orders given while paused are flown on resu
 not saved) and `specs/034-central-planet-arrow` (SKY-40: a Metal arrow on the screen edge pointing
 back to the current system's star while its disc is entirely off screen — 024
 FR-015 superseded the ticket's original landmark planet, so the star is the
-landmark; no distance label).
+landmark; no distance label) and `specs/035-galaxy-map-screen` (SKY-56: the galaxy map, a SwiftUI screen
+over the surface and over the docked screen: select a system to plot the route over known lanes, confirm to fly all
+of it, one lane at a time; the game holds while it is open in flight).
 SKY-35 replaced the black background with `design/backgrounds/space.jpg`, scaled to cover the surface and
 fixed to the screen (`BackgroundPlacement.swift`, `BackgroundSprite.swift`; the rendering layer ships a
 byte-identical copy, which `verify.sh` checks). It supersedes 001 FR-002 for normal launches;
@@ -328,13 +330,14 @@ artifacts, keep them consistent with these templates.
   publishes the flag to `ScreenModel` apart from `ScreenChannel`, which publishes only around docking:
   `PausePublisher` does so on a loop's first frame and on every change.
 - `Sources/SwiftSkyPlatform/KeyBindings.swift` (033) — the keys the game answers to: Space pauses, `b` boosts (SKY-126),
-  `j` jumps and `e` orders the emergency jump (SKY-116), besides the debug keys.
+  `m` opens the galaxy map and `j` flies the plotted route (SKY-56), and `e` orders the emergency jump (SKY-116), besides the debug keys.
 - `Sources/SwiftSkyRendering/PauseHUDPlacement.swift`, `PauseHUD.swift` and
   `Sources/SwiftSkyPlatform/PauseHUDBitmaps.swift` (033) — the "Paused" label and the iOS pause button, quads in
   the ship's sprite pipeline in every build. The platform layer draws the pictures (it owns the wording and
   the fonts) and rebuilds them when the Dynamic Type size changes; the button's rectangle is also its hit area,
   tested in the loop and only while the button is drawn (`Renderer.showsPauseButton`). The boost button (SKY-126,
   bottom right) works the same way; macOS draws its picture only as an indicator, while on or stopped by an empty battery.
+  The iOS map button (SKY-56), left of the pause button, is drawn exactly when that one is.
   The fuel plate leaves its corner free and the radar's indicators keep clear of it.
   `--no-pause-hud` (instrumented builds) draws none of them, nor the jump fuel plate (SKY-116).
 - `Sources/SwiftSkySimulation/Trade.swift`, `StationMarketData.swift` and `Resources/market.json` (028, SKY-53) —
@@ -447,6 +450,13 @@ artifacts, keep them consistent with these templates.
   a star or an orbiting body, each failure failing the whole load) — carrying one is what makes it
   dockable; the launch system's station "Cradle" (index 3) carries radius 100.
 - `Sources/SwiftSkySimulation/Jump.swift` (029, SKY-55) — the jump rules: radius 6,000 (strict), named rejections, alignment by turn-only input, transition countdown, arrival at the edge facing the origin; `SimulationState.currentSystemIndex`/`jump`, run from `Simulation.advance`'s loop, never the shared tick.
+- `Sources/SwiftSkySimulation/JumpRoute.swift` (035, SKY-56) — `SimulationState.route`, the plotted route with every
+  leg's heading and fuel worked out in advance, since a tick has no galaxy: a chart changed in play must drop it.
+  `mapOpen` and `mapPlot` are the map and its selection (not saved). `plotRoute(to:galaxy:)` also writes `route` unless one is
+  being flown; `flyRoute(reduceMotion:)` starts it, and `continueRoute()`, once per tick, flies out past the jump radius
+  and starts the next jump. Both public `setOrder`s end the flight and keep the route; `fly(_:)` does not. A leg the
+  tank does not cover stops it with `route.stopReason`. Show `route.remaining`, never `jumps`: flown legs stay in it.
+  `isHeld` (paused, or the map open in flight) is what stops ticks, not `paused`. Saved as the remaining system ids.
 - `Sources/SwiftSkySimulation/Chart.swift` (SKY-117) — the player's chart: a `ChartState` (`unknown`,
   `known-unlicensed`, `licensed`, `story-hidden`) per system and per lane, by system id, in
   `SimulationState.chart`. `GalaxyChart` stores only what differs from the new game's all-licensed chart, and the
@@ -469,7 +479,7 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/GalaxyMap.swift` (SKY-54) — the galaxy: each system with a map position, two-way
   jump lanes, and `route(from:to:)` (fewest jumps by system index, `nil` when unconnected). Decoded in
   `StarSystemList.swift` from the same `star-systems.json` (`mapPosition` per system, top-level `lanes`); only
-  Haven, the first system, has stations. Nothing uses it yet.
+  Haven, the first system, has stations.
 - `Sources/SwiftSkySimulation/Docking.swift` (026) — the docking rules: `DockTarget`
   (`bodyIndex`, `centre`, `dockingRadius` — three value fields, no heap storage) and `Docking`'s
   constants and pure functions — `dockSpeed = 0.1` u/s, `undockMargin = 1`, `minimumRadius = 2`;
@@ -552,6 +562,10 @@ artifacts, keep them consistent with these templates.
   flag says the market is closed, so the market's Back owns the key while it is up). Escape activates
   Leave on macOS, assistive focus moves to the title on appearance, and the layer's own hit-testing is
   the whole input isolation — the surface's recognizers receive nothing while it exists.
+  `GalaxyMapScreen.swift` (035) — the galaxy map, on top while `mapOpen` is published: a drawing hidden from
+  VoiceOver, a panel with the route's legs, Fly route and Close, and the same systems as a list. Chart states differ in symbol and
+  words; unknown and story-hidden systems are not named. `GalaxyMapLayout.swift` places the drawing. While it is open the
+  surface's key handlers ignore every key.
   `MarketScreen.swift` (028) — the market screen over the still-open docked screen, shown by the
   host's single conditional exactly while the model's published `marketOpen` flag is true (Back
   returns to the docked screen; the closing publish removes the layer). One row per commodity —
@@ -621,10 +635,11 @@ artifacts, keep them consistent with these templates.
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
   `debug shields …` line (SKY-120). `--debug-gun` starts a new game with a ship at rest 190 units ahead; its
   key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62).
+  `--debug-chart=<id>:<state>,…` starts a new game with those chart states, a lane written `<id>|<id>` (035).
   `--debug-jump-fuel=N` starts a new game with N units of jump fuel, just outside the jump radius or, with `--debug-docked`,
   docked (SKY-116).
   `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
-  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields`, `--debug-gun`, `--debug-hostile` and `--debug-jump-fuel` imply `--no-save`, which wins.
+  loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields`, `--debug-gun`, `--debug-hostile`, `--debug-chart` and `--debug-jump-fuel` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
 - `.github/workflows/` and `.github/CI.md` (018, SKY-102) — CI, all on GitHub-hosted runners. `verify.yml`

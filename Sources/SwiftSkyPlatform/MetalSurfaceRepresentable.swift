@@ -83,6 +83,8 @@ extension MetalSurface: NSViewRepresentable {
         // VoiceOver treats the same way (verified in quickstart check 12). The view's own geometry
         // tracking is untouched — SwiftUI state still never drives what is drawn (FR-001, FR-012b).
         view.setAccessibilityHidden(surfaceHidden(screenOpen: screenOpen))
+        // Hiding covers what is inside an element; the surface is one itself, so it also stops being one.
+        view.setAccessibilityElement(!surfaceHidden(screenOpen: screenOpen))
         view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }
@@ -95,6 +97,7 @@ extension MetalSurface: UIViewRepresentable {
     func updateUIView(_ view: MetalSurfaceView, context: Context) {
         // See the macOS note above.
         view.accessibilityElementsHidden = surfaceHidden(screenOpen: screenOpen)
+        view.isAccessibilityElement = !surfaceHidden(screenOpen: screenOpen)
         view.updateGameAccessibility(paused: paused, boost: boost, jumpText: jumpText)
     }
 }

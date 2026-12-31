@@ -2,15 +2,15 @@ import Foundation
 import SwiftSkySimulation
 
 /// Where the pause HUD is drawn on one surface (033 FR-006, FR-007): the "Paused" label and the iOS
-/// pause button. Pure, in view points from the top-left corner, +y down — the space taps arrive in — so
+/// pause button, with the galaxy map button beside it (SKY-56). Pure, in view points from the top-left corner, +y down — the space taps arrive in — so
 /// the drawn button and its hit area are one rectangle. Building one allocates nothing.
 public enum PauseHUDPlacement {
     /// The button's side and hit target, and the gap to the safe area's edges, in points.
     public static let buttonSide = 44.0
     public static let margin = 16.0
 
-    /// The gap under the button when the label has to move below it, and between the jump fuel plate and
-    /// the boost button, in points.
+    /// The gap under the button when the label has to move below it, between the map and pause buttons,
+    /// and between the jump fuel plate and the boost button, in points.
     private static let gap = 8.0
 
     /// The top-right corner, inside the safe-area insets plus the margin.
@@ -18,6 +18,19 @@ public enum PauseHUDPlacement {
         let x = Double(surface.widthPixels) / surface.backingScale
             - surface.safeAreaInsets.right - margin - buttonSide
         return snapped(x: x, y: surface.safeAreaInsets.top + margin, width: buttonSide, height: buttonSide, surface: surface)
+    }
+
+    /// The galaxy map button (SKY-56): left of the pause button.
+    public static func mapButtonRect(surface: RenderSurface) -> CGRect {
+        let pause = buttonRect(surface: surface)
+        return snapped(
+            x: pause.minX - gap - buttonSide, y: pause.minY, width: buttonSide, height: buttonSide, surface: surface
+        )
+    }
+
+    /// Whether a tap at `viewPoint` is the map button's; never while it is not drawn.
+    public static func mapButtonContains(_ viewPoint: Vector2, surface: RenderSurface, showsButton: Bool) -> Bool {
+        showsButton && mapButtonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
     }
 
     /// The boost button (SKY-126): the bottom-right corner, by the pause button's rules. Away from the
@@ -40,7 +53,7 @@ public enum PauseHUDPlacement {
         showsButton && buttonRect(surface: surface).contains(CGPoint(x: viewPoint.x, y: viewPoint.y))
     }
 
-    /// Centred in the safe width at the top margin; below the button if the two would overlap (large
+    /// Centred in the safe width at the top margin; below the top buttons if it would overlap one (large
     /// text, a narrow window).
     public static func labelRect(size: CGSize, surface: RenderSurface, showsButton: Bool) -> CGRect {
         let insets = surface.safeAreaInsets
@@ -48,7 +61,8 @@ public enum PauseHUDPlacement {
         let x = insets.left + (safeWidth - size.width) / 2
         let rect = snapped(x: x, y: insets.top + margin, width: size.width, height: size.height, surface: surface)
         let button = buttonRect(surface: surface)
-        guard showsButton, rect.intersects(button) else { return rect }
+        guard showsButton, rect.intersects(button) || rect.intersects(mapButtonRect(surface: surface))
+        else { return rect }
         return snapped(x: x, y: button.maxY + gap, width: size.width, height: size.height, surface: surface)
     }
 

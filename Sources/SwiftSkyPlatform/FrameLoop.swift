@@ -599,6 +599,14 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
                 state.togglePause()
                 return
             }
+            // The drawn map button likewise (SKY-56).
+            if PauseHUDPlacement.mapButtonContains(
+                request.viewPoint, surface: surface,
+                showsButton: renderer.showsPauseButton(docked: state.docked != nil)
+            ) {
+                apply(.mapOpenRequested)
+                return
+            }
             // The drawn boost button likewise (SKY-126).
             if PauseHUDPlacement.boostButtonContains(
                 request.viewPoint, surface: surface,
@@ -671,17 +679,15 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             _ = request.apply(to: &state, market: marketData ?? .empty, system: currentSystem)
             #endif
         case .jumpRequested(let reduceMotion):
-            // The jump intent (029 FR-005, SKY-55): until the galaxy map screen
-            // (SKY-56) selects a destination, the interim trigger jumps to the
-            // first charted lane neighbour; the logic entry point already takes the
-            // explicit destination and refuses inside the radius, docked, or
-            // mid-jump, changing nothing.
-            if let galaxy,
-               let destination = JumpStatus.destination(for: state, galaxy: galaxy) {
-                jumpStatusPublisher.noteOrder(
-                    state.setJumpOrder(to: destination, galaxy: galaxy, reduceMotion: reduceMotion)
-                )
-            }
+            // The jump key and Fly route (SKY-56): a refusal is shown like a refused jump order.
+            jumpStatusPublisher.noteOrder(state.flyRoute(reduceMotion: reduceMotion))
+        case .mapOpenRequested:
+            // No galaxy, no map.
+            if galaxy != nil { state.openMap() }
+        case .mapCloseRequested:
+            state.closeMap()
+        case .routePlotRequested(let systemIndex):
+            if let galaxy { state.plotRoute(to: systemIndex, galaxy: galaxy) }
         case .emergencyJumpRequested(let reduceMotion):
             if let galaxy {
                 jumpStatusPublisher.noteOrder(
@@ -700,6 +706,8 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
             renderer.pauseHUD = textures
         case .reduceMotionChanged(let reduceMotion):
             renderer.reduceMotion = reduceMotion
+            // A route's jumps use it too, a loaded one included (SKY-56).
+            state.setRouteReduceMotion(reduceMotion)
         #if SWIFTSKY_INSTRUMENTATION
         case .debugShields(let action):
             pendingShieldLines.append(action.apply(to: &state))
@@ -799,13 +807,13 @@ public final class FrameLoop: NSObject, @unchecked Sendable {
     /// only inside the hop (C12).
     private func publishScreenSnapshot() {
         guard let snapshot = screenChannel.decide(
-            // The screen's open state is the docked state (027): visible exactly while the state
-            // names a body (contracts/snapshot-and-model.md S1–S2). The candidate carries the
+            // A screen is open while docked or while the map is (SKY-56). The docked screen is
+            // visible exactly while the state names a body (contracts/snapshot-and-model.md S1–S2). The candidate carries the
             // market's fields too (028 market-screen.md C1–C4), resolved against the loaded market
             // beside the loaded system — the same immutable values the drain's applies use; the
             // snapshot builds its market rows only while the state's market-open flag is set, so
             // the closed frame's candidate costs what it did before the feature (C4).
-            stateOpen: state.docked != nil,
+            stateOpen: state.docked != nil || state.mapOpen,
             candidate: { ScreenSnapshot(state: state, system: currentSystem, market: marketData ?? .empty) },
             timestamp: frameTimestamp
         ) else { return }
@@ -979,9 +987,10 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
 
         // 4. Advance on the fixed timestep. `ticks` may be 0 — the frame still draws (FR-021). In place:
         // advancing a copy would allocate a ship table every frame (SKY-127).
-        // Paused, the accumulator is not fed (033 FR-003, research R2): its unconsumed time, and so the
-        // drawn pose, holds, and the clock above moves on, so nothing is caught up on resume.
-        let ticks = state.paused ? 0 : accumulator.consume(elapsed: elapsed)
+        // Held (paused, or the map open in flight, SKY-56), the accumulator is not fed (033 FR-003,
+        // research R2): its unconsumed time, and so the drawn pose, holds, and the clock above moves on,
+        // so nothing is caught up on resume.
+        let ticks = state.isHeld ? 0 : accumulator.consume(elapsed: elapsed)
         #if SWIFTSKY_INSTRUMENTATION
         // `--debug-ship-spin` uses the explicit-input entry point, which leaves any order alone (006).
         if debugShipSpin {

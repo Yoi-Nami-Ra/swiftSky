@@ -15,9 +15,18 @@ struct JumpStatusTests {
     }
 
     private func lines(_ status: JumpStatus, keys: Bool = true) -> [String] {
-        status.lines(jumpKey: keys ? "J" : nil, emergencyKey: keys ? "E" : nil) {
+        status.lines(jumpKey: keys ? "J" : nil, emergencyKey: keys ? "E" : nil, mapKey: keys ? "M" : nil) {
             galaxy.systems[$0].system.name
         }
+    }
+
+    /// A state with a route plotted to `destination` and the map closed again.
+    private func plotted(to destination: Int) -> SimulationState {
+        var state = SimulationState()
+        state.openMap()
+        state.plotRoute(to: destination, galaxy: galaxy)
+        state.closeMap()
+        return state
     }
 
     @Test func publishesTheFirstStatusAndEveryChange() throws {
@@ -25,46 +34,81 @@ struct JumpStatusTests {
         var state = SimulationState()
         let firstPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 0)
         let first = try #require(firstPublished)
-        let vesper = galaxy.systems[1].system.name
-        #expect(lines(first) == ["Jump fuel: 120 / 120", "Next jump: \(vesper), 26 fuel (press J)"])
-        #expect(lines(first, keys: false).last == "Next jump: \(vesper), 26 fuel")
+        #expect(lines(first) == ["Jump fuel: 120 / 120", "Galaxy map (press M)"])
+        #expect(lines(first, keys: false) == ["Jump fuel: 120 / 120"])
         let repeated1 = publisher.next(state: state, galaxy: galaxy, timestamp: 1)
         #expect(repeated1 == nil)
 
+        state = plotted(to: 1)
+        let vesper = galaxy.systems[1].system.name
+        let routePublished = publisher.next(state: state, galaxy: galaxy, timestamp: 2)
+        let route = try #require(routePublished)
+        #expect(lines(route) == ["Jump fuel: 120 / 120", "Next jump: \(vesper), 26 fuel (press J)"])
+        #expect(lines(route, keys: false).last == "Next jump: \(vesper), 26 fuel")
+
         state.playerShip.fuel.amount = 20
-        let lowPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 2)
+        let lowPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 3)
         let low = try #require(lowPublished)
         #expect(lines(low) == [
             "Jump fuel: 20 / 120", "Next jump: \(vesper), 26 fuel, not enough in the tank",
         ])
 
+        state.route = nil
         state.currentSystemIndex = 1
-        let awayPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 3)
+        let awayPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 4)
         let away = try #require(awayPublished)
         let haven = galaxy.systems[0].system.name
         #expect(lines(away).last == "Emergency jump to \(haven): 250 credits (press E)")
-        let repeated2 = publisher.next(state: state, galaxy: nil, timestamp: 4)
+        let repeated2 = publisher.next(state: state, galaxy: nil, timestamp: 5)
         #expect(repeated2 == nil)
     }
 
-    /// Haven's lanes lead to Vesper and Quill, in that order.
-    @Test(arguments: [ChartState.unknown, .storyHidden, .knownUnlicensed, .licensed])
-    func theDestinationIsTheFirstChartedNeighbour(chartState: ChartState) {
-        let haven = galaxy.systems[0].system.id
-        let vesper = galaxy.systems[1].system.id
-        let quill = galaxy.systems[2].system.id
-        let expected = chartState.isKnown ? 1 : 2
+    @Test func aRouteBeingFlownNamesNoKeyAndItsStopIsARefusal() throws {
+        var publisher = JumpStatusPublisher()
+        var state = plotted(to: 3)
+        let flown = state.flyRoute(reduceMotion: false)
+        #expect(flown == nil)
+        let underwayPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 0)
+        let underway = try #require(underwayPublished)
+        #expect(underway.isUnderway)
+        #expect(lines(underway).last == "Next jump: \(galaxy.systems[1].system.name), 26 fuel")
 
-        var hiddenLane = SimulationState()
-        hiddenLane.chart.setState(chartState, ofLaneBetween: haven, and: vesper)
-        #expect(JumpStatus.destination(for: hiddenLane, galaxy: galaxy) == expected)
+        state.playerShip.fuel.amount = 10
+        state.continueRoute()
+        let stoppedPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 1)
+        let stopped = try #require(stoppedPublished)
+        #expect(!stopped.isUnderway)
+        #expect(stopped.rejection == .insufficientFuel)
+        #expect(stopped.rejectionCount == underway.rejectionCount + 1)
+        // Noted once: the reason stays on the route, the refusal expires.
+        let expiredPublished = publisher.next(state: state, galaxy: galaxy, timestamp: 6)
+        let expired = try #require(expiredPublished)
+        #expect(expired.rejection == nil && expired.rejectionCount == stopped.rejectionCount)
+    }
 
-        var hiddenSystem = SimulationState()
-        hiddenSystem.chart.setState(chartState, ofSystem: vesper)
-        #expect(JumpStatus.destination(for: hiddenSystem, galaxy: galaxy) == expected)
-
-        hiddenSystem.chart.setState(.unknown, ofSystem: quill)
-        #expect(JumpStatus.destination(for: hiddenSystem, galaxy: galaxy) == (chartState.isKnown ? 1 : nil))
+    @Test func onlyARefusalIsPublishedDuringATransition() {
+        var publisher = JumpStatusPublisher()
+        var state = plotted(to: 1)
+        state.playerShip.position = Vector2(x: Jump.jumpRadius + 100, y: 0)
+        let flown = state.flyRoute(reduceMotion: false)
+        #expect(flown == nil)
+        _ = publisher.next(state: state, galaxy: galaxy, timestamp: 0)
+        var ticks = 0
+        while !state.isJumpTransitioning, ticks < 10_000 {
+            state = Simulation.advance(state, ticks: 1)
+            ticks += 1
+        }
+        #expect(state.isJumpTransitioning)
+        let during = publisher.next(state: state, galaxy: galaxy, timestamp: 1)
+        #expect(during == nil)
+        publisher.noteOrder(.alreadyJumping)
+        let refused = publisher.next(state: state, galaxy: galaxy, timestamp: 1.5)
+        #expect(refused?.rejection == .alreadyJumping && refused?.destinationIndex == 1)
+        let again = publisher.next(state: state, galaxy: galaxy, timestamp: 1.6)
+        #expect(again == nil)
+        state = Simulation.advance(state, ticks: Jump.transitionTicks)
+        let arrived = publisher.next(state: state, galaxy: galaxy, timestamp: 2)
+        #expect(arrived != nil && arrived?.destinationIndex == nil)
     }
 
     @Test func aRefusalIsShownForAWhileAndCountedEveryTime() throws {
@@ -94,6 +138,7 @@ struct JumpStatusTests {
     @Test(arguments: [
         JumpRejection.notNeighbour, .docked, .insideJumpRadius, .alreadyJumping, .laneUnknown, .laneStoryHidden,
         .destinationUnknown, .destinationStoryHidden, .insufficientFuel, .alreadyHome, .enoughFuelToReachHome,
+        .noRoutePlotted,
     ])
     func everyRefusalHasWording(rejection: JumpRejection) {
         #expect(!UserFacingText.jumpRejection(rejection).hasPrefix("jump."))

@@ -6,8 +6,10 @@
 ///
 /// The rules, one transition per frame (after the counted stretch, research R1):
 ///
-/// - **Both closed** — the state says the ship is not docked and the last published snapshot does
-///   not say docked: one `Bool` guard, no candidate built, nothing published. A closed screen has
+/// "Open" is docked or the galaxy map open (SKY-56).
+///
+/// - **Both closed** — the state says no screen is open and the last published snapshot says so
+///   too: one `Bool` guard, no candidate built, nothing published. A closed screen has
 ///   no consumer, so its data is never watched in detail (C5, FR-003).
 /// - **Open on either side**: the candidate is built and compared against `lastPublished`.
 ///   An open-state change publishes on the frame that applies it, ahead of the cadence (C6,
@@ -49,8 +51,8 @@ struct ScreenChannel {
     ///
     /// - Parameters:
     ///   - stateOpen: whether the simulation state says the screen is open — the docked state
-    ///     (027: the screen's open state **is** 026's docked state), fed separately so the
-    ///     both-closed guard needs no candidate at all.
+    ///     or the map's (027: the docked screen's open state **is** 026's docked state), fed separately
+    ///     so the both-closed guard needs no candidate at all.
     ///   - candidate: builds the full snapshot from the frame's final state. Non-escaping, and
     ///     called only while a screen is open on either side (C5), so the closed-screen frame costs
     ///     one `Bool` guard and nothing else.
@@ -66,7 +68,7 @@ struct ScreenChannel {
     ) -> ScreenSnapshot? {
         guard !suppressed else { return nil }
         // Both closed: one guard, no candidate, nothing (C5, FR-003).
-        guard stateOpen || lastPublished?.isDocked == true else { return nil }
+        guard stateOpen || lastPublished?.isDocked == true || lastPublished?.mapOpen == true else { return nil }
 
         let snapshot = candidate()
         if let last = lastPublished, last == snapshot { return nil }  // C4, FR-003.
@@ -79,6 +81,9 @@ struct ScreenChannel {
         // clock still publishes.
         if snapshot.isDocked != lastPublished?.isDocked
             || snapshot.marketOpen != lastPublished?.marketOpen
+            // The map's opening, closing and selection never wait either (SKY-56 FR-005).
+            || snapshot.mapOpen != lastPublished?.mapOpen
+            || snapshot.mapPlot != lastPublished?.mapPlot
         {
             return publish(snapshot, timestamp: timestamp)  // C6, FR-005.
         }

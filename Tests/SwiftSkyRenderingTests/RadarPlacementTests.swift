@@ -112,6 +112,21 @@ struct RadarPlacementTests {
         try checkLayout(radar, button: button)
     }
 
+    @Test("Indicators keep clear of the map button, given as one rectangle with the pause button")
+    func mapButton() throws {
+        let map = PauseHUDPlacement.mapButtonRect(surface: phone)
+        let both = PauseHUDPlacement.buttonRect(surface: phone).union(map)
+        // Aim straight at the map button's centre.
+        let target = Vector2(x: (map.midX - 195) * 40, y: (422 - map.midY) * 40)
+        var radar = RadarPlacement()
+        let item = try #require(indicator(at: target, size: 600, kind: .star))
+        #expect(map.insetBy(dx: -item.radius, dy: -item.radius).contains(CGPoint(x: item.centre.x, y: item.centre.y)))
+        radar.add(item, distance: 1)
+        radar.add(try #require(indicator(at: target)), distance: 2)
+        radar.arrange(avoiding: both)
+        try checkLayout(radar, button: both)
+    }
+
     /// The plate's usual size, and one that spans the phone's whole width at large text sizes.
     @Test("Indicators keep clear of the jump fuel plate", arguments: [
         CGSize(width: 240, height: 60), CGSize(width: 600, height: 300),

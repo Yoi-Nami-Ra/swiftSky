@@ -43,6 +43,7 @@ enum PauseHUDBitmaps {
                 context.addLine(to: CGPoint(x: side * 0.36, y: side * 0.73))
                 context.fillPath()
             },
+            map: plate(buttonSize) { foldedMap(in: $0, side: side) },
             boostReady: plate(buttonSize) { chevrons(in: $0, side: side) },
             boostOn: plate(buttonSize) { context in
                 // Inverted: dark marks on a white plate.
@@ -67,6 +68,16 @@ enum PauseHUDBitmaps {
             },
             wordSize: wordSize
         )
+    }
+
+    /// A map folded in three, each panel slanting against its neighbour (SKY-56).
+    private static func foldedMap(in context: CGContext, side: Double) {
+        for (left, lift, drop) in [(0.21, 0.0, 0.08), (0.42, 0.08, 0.0), (0.63, 0.0, 0.08)] {
+            let points = [(0.0, 0.25 + lift), (0.16, 0.25 + drop), (0.16, 0.67 + drop), (0.0, 0.67 + lift)]
+            context.addLines(between: points.map { CGPoint(x: side * (left + $0.0), y: side * $0.1) })
+            context.closePath()
+        }
+        context.fillPath()
     }
 
     /// Two filled chevrons pointing up, for boost (SKY-126).

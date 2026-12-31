@@ -6,7 +6,8 @@
 /// it — the pause flag since 033, right after the tick count, and the docking state since 026 (contracts/docking.md C12) just before it: the docked
 /// target's bits, or a single 0 when the ship is flying — and the market's fields since 028
 /// (contracts/trade.md) before both flags: the wallet, the receipt's whole value and the
-/// market-open flag, so whole-state comparisons cover the undock clear of the flag too.
+/// market-open flag, so whole-state comparisons cover the undock clear of the flag too. The route, the map's selection and
+/// its open flag (SKY-56) follow the booster flag.
 ///
 /// `==` on `Double` is not enough: it treats `+0` and `−0` as equal and `NaN` as unequal to itself, so
 /// it would pass two states whose bits differ and fail two whose bits are identical. Test-only code,
@@ -17,9 +18,37 @@ func bits(_ state: SimulationState) -> [UInt64] {
         + bits(state.playerShip.energy) + bits(state.playerShip.gun) + bits(state.projectiles)
         + bits(state.autopilot) + bits(state.plannedPath)
         + [state.booster.isOn ? 1 : 0]
+        + bits(state.route) + bits(state.mapPlot) + [state.mapOpen ? 1 : 0]
         + bits(state.docked)
         + [UInt64(bitPattern: Int64(state.credits)), state.marketOpen ? 1 : 0]
         + bits(state.tradeReceipt) + [state.screenOpen ? 1 : 0]
+}
+
+/// The route's exact bits (SKY-56): a presence flag, the progress and flags, then every jump.
+func bits(_ route: JumpRoute?) -> [UInt64] {
+    guard let route else { return [0] }
+    var result: [UInt64] = [
+        1, UInt64(route.nextIndex), UInt64(route.jumps.count),
+        route.reduceMotion ? 1 : 0, route.isUnderway ? 1 : 0,
+        route.stopReason == nil ? 0 : (route.stopReason == .insufficientFuel ? 1 : 2),
+    ]
+    for jump in route.jumps {
+        result += [UInt64(jump.leg.from), UInt64(jump.leg.to), jump.heading.bitPattern, UInt64(jump.fuelCost)]
+        result += [jump.leg.isLegal ? 1 : 0]
+    }
+    return result
+}
+
+/// The map's selection (SKY-56): a presence flag, the destination, what was found and its route.
+func bits(_ plot: MapPlot?) -> [UInt64] {
+    guard let plot else { return [0] }
+    let destination = UInt64(bitPattern: Int64(plot.destination))
+    return switch plot.result {
+    case .route(let route): [1, destination, 1] + bits(route)
+    case .alreadyHere: [1, destination, 2]
+    case .unreachable(let rejection):
+        [1, destination, rejection == .invalidIndex ? 3 : rejection == .destinationNotCharted ? 4 : 5]
+    }
 }
 
 /// A trade receipt's exact bits (028, contracts/trade.md C1): the sequence, a direction code

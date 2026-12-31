@@ -77,92 +77,105 @@ struct DockedScreen: View {
             // for its content: the cover is a fixed dark colour whatever the system appearance, so
             // its text must stay light whatever the appearance too — the simulator's light mode
             // otherwise renders the default primary colour (black) unreadably on the dark cover.
-            VStack(spacing: 24) {
-                Text(Self.title(name: model.dockedBodyName))
-                    .font(.title2)
-                    .multilineTextAlignment(.center)
-                    // The title's accessibility label (FR-010, R7): the format member with the
-                    // snapshot's name — the focused element announces where the ship is. The
-                    // fallback case names no body and so announces the fallback wording alone,
-                    // exactly as the visible title does (C4's rule, never a blank or dangling
-                    // "Docked at").
-                    .accessibilityLabel(Self.titleAccessibilityLabel(name: model.dockedBodyName))
-                    // The focus target (C3): the accessibility focus state set in the layer's
-                    // `onAppear` below, so assistive focus lands here the moment the layer
-                    // appears. The title is already an accessibility element (text); nothing else
-                    // about it changes.
-                    .accessibilityFocused($titleFocused)
+            // Scrolls when large text makes it taller than the screen, and stays centred when it is not.
+            ScrollView {
+                VStack(spacing: 24) {
+                    Text(Self.title(name: model.dockedBodyName))
+                        .font(.title2)
+                        .multilineTextAlignment(.center)
+                        // The title's accessibility label (FR-010, R7): the format member with the
+                        // snapshot's name — the focused element announces where the ship is. The
+                        // fallback case names no body and so announces the fallback wording alone,
+                        // exactly as the visible title does (C4's rule, never a blank or dangling
+                        // "Docked at").
+                        .accessibilityLabel(Self.titleAccessibilityLabel(name: model.dockedBodyName))
+                        // The focus target (C3): the accessibility focus state set in the layer's
+                        // `onAppear` below, so assistive focus lands here the moment the layer
+                        // appears. The title is already an accessibility element (text); nothing else
+                        // about it changes.
+                        .accessibilityFocused($titleFocused)
 
-                // The actions, in reading order: Trade — where a market exists — then Leave, the
-                // way out. Both post through the poster and do **nothing else**: no optimistic
-                // hide, no local state (C7) — the screen closes only when a published snapshot
-                // says undocked, the drain's apply being the composed undock (027 FR-005).
+                    // The actions, in reading order: Trade — where a market exists — then Leave, the
+                    // way out. Both post through the poster and do **nothing else**: no optimistic
+                    // hide, no local state (C7) — the screen closes only when a published snapshot
+                    // says undocked, the drain's apply being the composed undock (027 FR-005).
 
-                // The Trade entry (FR-006, contracts C5–C6, research R3): shown exactly while the
-                // model's `dockedBodyKind` is station — the pure derivation below, never a local
-                // choice; the entry appears and disappears only because a published snapshot's
-                // kind says so. The 2026-12-14 user decision: wherever a market exists the entry
-                // is present **and enabled** — no disabled state, no conditional action, and the
-                // planet case (C6) shows no entry at all rather than a greyed one. Its press posts
-                // the `openMarketRequested` intent — the seam specs/028 answers — and does nothing
-                // else: until that feature lands the drain's apply is a logged no-op (T2), so the
-                // press visibly changes nothing and the market opens only through the state
-                // transition specs/028 defines, never by direct presentation (T1).
-                if Self.offersTrade(kind: model.dockedBodyKind) {
-                    Button(UserFacingText.dockedTrade) {
-                        poster(.openMarketRequested)
+                    // The Trade entry (FR-006, contracts C5–C6, research R3): shown exactly while the
+                    // model's `dockedBodyKind` is station — the pure derivation below, never a local
+                    // choice; the entry appears and disappears only because a published snapshot's
+                    // kind says so. The 2026-12-14 user decision: wherever a market exists the entry
+                    // is present **and enabled** — no disabled state, no conditional action, and the
+                    // planet case (C6) shows no entry at all rather than a greyed one. Its press posts
+                    // the `openMarketRequested` intent — the seam specs/028 answers — and does nothing
+                    // else: until that feature lands the drain's apply is a logged no-op (T2), so the
+                    // press visibly changes nothing and the market opens only through the state
+                    // transition specs/028 defines, never by direct presentation (T1).
+                    if Self.offersTrade(kind: model.dockedBodyKind) {
+                        Button(UserFacingText.dockedTrade) {
+                            poster(.openMarketRequested)
+                        }
+                        // The Trade entry's accessibility label (FR-010, R7): announces what the
+                        // action does — opening the market — richer than its visible word, in the
+                        // reading order the layout gives (before Leave, its visual neighbour).
+                        .accessibilityLabel(UserFacingText.dockedTradeAccessibilityLabel)
                     }
-                    // The Trade entry's accessibility label (FR-010, R7): announces what the
-                    // action does — opening the market — richer than its visible word, in the
-                    // reading order the layout gives (before Leave, its visual neighbour).
-                    .accessibilityLabel(UserFacingText.dockedTradeAccessibilityLabel)
-                }
 
-                // The jump fuel and its refill (SKY-116), at any docked body: refuelling is free, so
-                // the button only has to say when there is nothing to fill.
-                if let status = model.jumpStatus {
-                    Text(UserFacingText.jumpFuel(status.fuel, capacity: status.capacity))
-                        .monospacedDigit()
-                    Button(UserFacingText.dockedRefuel) {
-                        poster(.refuelRequested)
+                    // The jump fuel and its refill (SKY-116), at any docked body: refuelling is free, so
+                    // the button only has to say when there is nothing to fill.
+                    if let status = model.jumpStatus {
+                        Text(UserFacingText.jumpFuel(status.fuel, capacity: status.capacity))
+                            .monospacedDigit()
+                        Button(UserFacingText.dockedRefuel) {
+                            poster(.refuelRequested)
+                        }
+                        .accessibilityLabel(UserFacingText.dockedRefuelAccessibilityLabel)
+                        .disabled(status.fuel >= status.capacity)
                     }
-                    .accessibilityLabel(UserFacingText.dockedRefuelAccessibilityLabel)
-                    .disabled(status.fuel >= status.capacity)
-                }
 
-                // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
-                // the poster, the host's main-thread event path, and does **nothing else**: no
-                // optimistic hide, no local state (C7) — the screen closes only when a published
-                // snapshot says undocked, the drain's apply being the composed undock (027 FR-005).
-                // The button never disables itself on a local guess: a repeated or racing press
-                // posts again and the drain's second apply is 026 FR-009's not-docked no-op (C8) —
-                // one undock per docking, decided by the state. On macOS, Escape activates Leave
-                // as the button's keyboard shortcut — the platform's expected dismissal key — and
-                // the screen has no other shortcut (C10).
-                Button(UserFacingText.dockedLeave) {
-                    poster(.screenLeaveRequested)
+                    // The galaxy map (SKY-56), which opens over this screen.
+                    Button(UserFacingText.mapTitle) {
+                        poster(.mapOpenRequested)
+                    }
+                    #if os(macOS)
+                        .keyboardShortcut(KeyBindings().map, modifiers: [])
+                    #endif
+
+                    // Leave posts the leave intent — `screenLeaveRequested`, 025's case (L1) — through
+                    // the poster, the host's main-thread event path, and does **nothing else**: no
+                    // optimistic hide, no local state (C7) — the screen closes only when a published
+                    // snapshot says undocked, the drain's apply being the composed undock (027 FR-005).
+                    // The button never disables itself on a local guess: a repeated or racing press
+                    // posts again and the drain's second apply is 026 FR-009's not-docked no-op (C8) —
+                    // one undock per docking, decided by the state. On macOS, Escape activates Leave
+                    // as the button's keyboard shortcut — the platform's expected dismissal key — and
+                    // the screen has no other shortcut (C10).
+                    Button(UserFacingText.dockedLeave) {
+                        poster(.screenLeaveRequested)
+                    }
+                    // The Leave control's accessibility label (FR-010, R7): announces what the
+                    // action does — undocking and returning to flight — richer than its visible
+                    // word; the last element in the layout's reading order.
+                    .accessibilityLabel(UserFacingText.dockedLeaveAccessibilityLabel)
+                    #if os(macOS)
+                        // Escape activates Leave only while the market screen is closed (028
+                        // contracts/market-screen.md C10): while the market covers this screen —
+                        // still open beneath it — the market's own Back control owns the Escape
+                        // key, and the same key press can never undock the ship from behind the
+                        // market. The published market flag drives the shortcut's presence, so
+                        // the open state the model carries (M1's rule) is its only source — no
+                        // local copy of the market's state exists here.
+                        .modifier(EscapeShortcut(active: !model.marketOpen && !model.mapOpen))
+                    #endif
                 }
-                // The Leave control's accessibility label (FR-010, R7): announces what the
-                // action does — undocking and returning to flight — richer than its visible
-                // word; the last element in the layout's reading order.
-                .accessibilityLabel(UserFacingText.dockedLeaveAccessibilityLabel)
-                #if os(macOS)
-                    // Escape activates Leave only while the market screen is closed (028
-                    // contracts/market-screen.md C10): while the market covers this screen —
-                    // still open beneath it — the market's own Back control owns the Escape
-                    // key, and the same key press can never undock the ship from behind the
-                    // market. The published market flag drives the shortcut's presence, so
-                    // the open state the model carries (M1's rule) is its only source — no
-                    // local copy of the market's state exists here.
-                    .modifier(EscapeShortcut(active: !model.marketOpen))
-                #endif
+                .padding(24)
+                .frame(maxWidth: .infinity)
+                // The focus move (C3, R7): the layer enters the hierarchy exactly when the model's
+                // docked flag turns true, and this is the "onAppear-equivalent of the layer" research
+                // R7 names — the state set as it enters, landing on the title above, so VoiceOver
+                // announces the open rather than the screen appearing silently over a hidden surface.
+                .onAppear { titleFocused = true }
             }
-            .padding(24)
-            // The focus move (C3, R7): the layer enters the hierarchy exactly when the model's
-            // docked flag turns true, and this is the "onAppear-equivalent of the layer" research
-            // R7 names — the state set as it enters, landing on the title above, so VoiceOver
-            // announces the open rather than the screen appearing silently over a hidden surface.
-            .onAppear { titleFocused = true }
+            .defaultScrollAnchor(.center, for: .alignment)
         }
         .colorScheme(.dark)
     }

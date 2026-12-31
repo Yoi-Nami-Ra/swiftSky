@@ -135,6 +135,28 @@ struct ScreenModelTests {
         #expect(model.dockedBodyKind == nil)
     }
 
+    @Test("The map's fields land with the snapshot, and a stale one is dropped (SKY-56)")
+    func mapFieldsFollowTheSequence() throws {
+        let galaxy = try GalaxyMap.load()
+        let model = ScreenModel(galaxy: galaxy)
+        #expect(model.galaxy == galaxy && !model.mapOpen && model.mapPlot == nil)
+        var state = SimulationState()
+        state.chart.setState(.unknown, ofSystem: "quill")
+        state.openMap()
+        state.plotRoute(to: 3, galaxy: galaxy)
+        model.apply(ScreenSnapshot(state: state, system: nil), sequence: 2)
+        #expect(model.mapOpen)
+        #expect(model.mapPlot == state.mapPlot)
+        #expect(model.chart == state.chart)
+        state.closeMap()
+        let closed = ScreenSnapshot(state: state, system: nil)
+        #expect(closed.mapPlot == nil && closed.chart == .newGame)
+        model.apply(closed, sequence: 1)
+        #expect(model.mapOpen)
+        model.apply(closed, sequence: 3)
+        #expect(!model.mapOpen && model.mapPlot == nil)
+    }
+
     @Test("An equal snapshot writes nothing — no observable mutation fires (C13)")
     func equalSnapshotWritesNothing() {
         let model = ScreenModel()
