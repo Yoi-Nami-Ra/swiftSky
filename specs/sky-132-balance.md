@@ -45,8 +45,8 @@ cargo both ways. Water has no profitable route.
 | Metals, Forge → Cradle | 8 | 8.0 | 40, 2,640, 320 | 120 | 7.5 s | 0 |
 | Machinery, Forge → Cradle | 35 | 8.75 | 10, 1,050, 350 | 315 | 7.5 s | 0 |
 
-From the starting wallet, food earns the most out of Cradle and machinery on the way back; with 8,400 cr
-or more, electronics take over from food. A full hold of ore leaves 1 CU free, which a food item can fill.
+From the starting wallet, food earns the most out of Cradle and machinery on the way back; from 2,730 cr
+(13 items, 260), electronics take over from food. A full hold of ore leaves 1 CU free, which a food item can fill.
 
 **Risk.** Nothing in the game attacks or damages the ship yet (only debug keys do), and prices and stock are
 fixed. The one risk is money tied up in cargo: selling it back where it was bought loses the station's spread
