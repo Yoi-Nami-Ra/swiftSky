@@ -940,8 +940,9 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
         let interpolates = true
         #endif
         let tickPose = ShipPose(state.playerShip)
+        let tickFraction = interpolates ? accumulator.tickFraction : 1
         let shipPose = interpolates
-            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: accumulator.tickFraction)
+            ? ShipPose.blended(from: previousPose, to: tickPose, fraction: tickFraction)
             : tickPose
         // The latest tick at or behind the drawn pose, from the same switch, so the order overlay's
         // reached points always agree with the sprite (014 contract C4, FR-012).
@@ -993,6 +994,7 @@ extension FrameLoop: CAMetalDisplayLinkDelegate {
             state: state,
             shipPose: shipPose,
             poseTick: poseTick,
+            tickFraction: tickFraction,
             camera: camera,
             bodies: bodies,
             surface: surface,

@@ -29,8 +29,8 @@ public enum RendererError: Error, Equatable, Sendable {
     /// R7). One case and one diagnostic code for all of them; `reason` says which step failed.
     case shipImageUnavailable(reason: String)
 
-    /// A body image could not be used: missing from the app, not a readable image, not 1,024 × 1,024
-    /// pixels, or not placeable in graphics memory with its mip chain (024 FR-012, contract C28).
+    /// A body, shot or hit image could not be used: missing from the app, not a readable image, not its
+    /// expected size (1,024 × 1,024 pixels for a body), or not placeable in graphics memory with its mip chain (024 FR-012, contract C28).
     /// In `shipImageUnavailable`'s documented shape — one case and one diagnostic code for the
     /// family, `reason` naming the image and the step that failed.
     case bodyImageUnavailable(reason: String)

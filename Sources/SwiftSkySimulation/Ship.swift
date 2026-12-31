@@ -125,10 +125,12 @@ public struct Ship: Sendable, Equatable {
     public init(
         limits: ShipLimits = .default,
         hold: CargoHold = .launch,
-        shieldClass: ShieldClass = .continuous
+        shieldClass: ShieldClass = .continuous,
+        weapon: Weapon = .lightCannon
     ) {
         self.init(position: .zero, velocity: .zero, heading: 0, angularVelocity: 0, limits: limits, hold: hold)
         health = ShipHealth(shieldClass: shieldClass)
+        gun = Gun(weapon: weapon)
     }
 
     /// A ship mid-flight, for tests. The heading is wrapped into (−π, π]; the angular velocity is taken

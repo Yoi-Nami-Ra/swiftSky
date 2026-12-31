@@ -241,13 +241,21 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
   cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
-  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61) and nothing draws
-  shots (SKY-62). `finishTick()` ends every tick of both `Simulation.advance` loops, after the
+  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61).
+  `finishTick()` ends every tick of both `Simulation.advance` loops, after the
   motion: shots move and hit (a swept test against `Ship.hitRadius`), then the player's gun fires, then `tickSystems()`; SKY-63
   adds the other ships' guns, and their motion in `firstHit`. A shot hits any ship except its shooter, a docked
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
+- `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
+  flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
+  a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
+  whole (blue ring) from one that reached the hull (amber burst); armour hits and penetrations (SKY-121) go there and
+  in `swiftsky_projectile_fragment`. Shots sit at the ship pose's moment through `render`'s `tickFraction`. A full
+  pool's instances are exactly the 4 KB `setVertexBytes` takes, so a larger pool or instance needs a buffer. Reduce
+  Motion keeps flashes one size and dimmer. The images are byte-identical copies of
+  `design/sprites/{projectile,hit}.png`, which `verify.sh` checks.
 - `Sources/SwiftSkySimulation/Commodity.swift`, `CargoHold.swift` and `Resources/commodities.json` (022, SKY-52) —
   the commodity list (id, name, base price, and since SKY-129 `size`: cargo units per item, at least 1, 1 when
   missing) loaded once from the bundled JSON with `Bundle.module`, so it
@@ -528,8 +536,8 @@ artifacts, keep them consistent with these templates.
   with the channel suppressed and the model created docked (025's arguments, re-pointed at 027's
   docked screen). `--debug-shields=continuous|reset|on-demand` starts a new game with that shield class and turns
   on two keys: `h` hits the ship for 40 points and `g` asks for an on-demand regeneration, each logging a
-  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 600 units ahead; its
-  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
+  `debug shields …` line (SKY-120). `--debug-gun` starts a new game with an undrawn ship at rest 190 units ahead; its
+  key `f` starts and stops the gun with a `debug gun …` line, and every hit logs `projectile hit …` (SKY-60); `--debug-gun=rapid` keeps over 200 shots in flight (SKY-62). `--no-save` neither reads nor writes a save and `--reset-save` removes both slots before
   loading (032); `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, `--debug-shields` and `--debug-gun` imply `--no-save`, which wins.
   `--debug-text` draws the test string with live FPS, and
   `--debug-text-fill` fills the 1,024-character text capacity. Either one replaces the overlay.
