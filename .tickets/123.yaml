@@ -9,6 +9,33 @@ description: |
 
   Done when: tests cover proximity triggering, one-time discovery and saved
   progress; the first cache can be found in play.
+
+  Refine (2026-12-31):
+  Scope: encrypted coordinates stored in Lisia Lapa (SKY-122) that surface
+  by proximity to the marked place, never from a menu. First instance:
+  the cache near Haven Reach with spare parts, cash, a note and an
+  unlicensed chart fragment (chart states from SKY-117). Later coordinates
+  reuse the same mechanism; story content beyond the first cache is out
+  of scope.
+  Acceptance criteria:
+  - Proximity trigger is a stated radius/rule in simulation terms,
+    deterministic and tested at the boundary (just inside/outside).
+  - Discovery is one-time: found coordinates and collected cache contents
+    persist in the save (SKY-57, done) and never re-trigger or duplicate
+    rewards on reload.
+  - The chart fragment enters the chart model as an unlicensed chart,
+    with its legality consequences, not as a free licensed route.
+  - Undiscovered coordinates leak nothing: no map marker, menu entry or
+    save-visible hint beyond the encrypted store.
+  - Headless tests: proximity boundary, one-time discovery, save/load of
+    progress, reward grant exactly once.
+  Dependencies/blockers: SKY-117 charted/licensed lanes, SKY-122 starting
+  ship. SKY-57 done.
+  Open decisions: how many coordinates exist and their placement rules;
+  whether proximity means system, station area or exact point; note text
+  and presentation.
+  Done when: criteria pass headlessly and the first cache can be found in
+  play on macOS and iOS (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase2

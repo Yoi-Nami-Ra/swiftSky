@@ -36,6 +36,36 @@ description: |
   illegal ship AI and unauthorised off-lane arrival. The design must cover
   inspection, police response, hostiles waiting while the player is docked,
   and vulnerability just after undocking before shields come online.
+
+  Refine (2026-12-31):
+  Scope: safety standing per station area: an illegal-action list plus a
+  police response time. Illegal actions include firing, attacking,
+  ramming, contraband, unlicensed charts, cracked firmware, illegal ship
+  AI and unauthorised off-lane arrival. Detection, response timer and
+  police arrival are simulation rules; fines/reputation are consequences
+  decided in spec, not assumed here.
+  Acceptance criteria:
+  - Area bounds are explicit data (radius or named zones, decided in
+    spec) and standing is data-driven per station/faction/system.
+  - Committing a listed action starts exactly one response timer per
+    incident; repeat offences while police are en route follow a stated
+    rule (extend, escalate or ignore).
+  - Police arrival stops the aggressor by a stated means; police use the
+    same ship/AI models as other NPCs (SKY-63), no special physics.
+  - Nothing pauses while docked; a docked ship cannot be targeted or
+    damaged (SKY-95); hostiles waiting outside and the vulnerable window
+    after undocking before shields come online are covered explicitly.
+  - The player can see the current area's standing and illegal actions
+    before committing one (HUD, docked screen or map, decided in spec).
+  - Headless tests: detection per action type, timer, arrival, lawless
+    area (no response), docked player.
+  Dependencies/blockers: SKY-63, SKY-83 factions. SKY-49 and SKY-95 done.
+  Contraband scans (SKY-85) reuse the illegal-action list.
+  Open decisions: area geometry; standing granularity; consequence model
+  (disable, destroy, fine, reputation); inspection flow and detection
+  chances for hidden illegalities (charts, firmware, AI).
+  Done when: criteria pass headlessly and standing, offence, timer and
+  police arrival are visible in play on macOS and iOS (manual-test).
 platform: macos
 status: refine
 phase: Phase3

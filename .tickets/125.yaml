@@ -10,6 +10,32 @@ description: |
 
   Done when: tests cover instalment due dates, payment, missed payment and
   saved debt state.
+
+  Refine (2026-12-31):
+  Scope: inherited debt to the Quiet Hand paid in instalments on due
+  dates, with escalating consequences and collector visits for missed
+  payments, never instant game over. Working for the smugglers can pay
+  faster at a reputation cost (contract mechanics themselves are SKY-65).
+  Acceptance criteria:
+  - Debt state (principal, instalment size, due dates, missed count) is
+    simulation state, saved and loaded (SKY-57, done); due dates use the
+    game clock, deterministic across save/load and pause.
+  - Paying an instalment is atomic against the wallet: insufficient
+    credits reject with a named reason and change nothing.
+  - A missed payment triggers the stated consequence ladder (warning,
+    visitor, stronger measures), each step tested; no step ends the run
+    by itself.
+  - Early/extra payment and smuggler-work credit reduce the same balance;
+    reputation cost is applied through the faction model, not ad hoc.
+  - The player can always see balance, next instalment and due date.
+  - Headless tests: due-date boundaries, payment, insufficient funds,
+    missed-payment ladder, save/load mid-schedule.
+  Dependencies/blockers: SKY-65 contracts. SKY-57 done.
+  Open decisions: amounts, instalment count and period; consequence
+  ladder contents; whether interest accrues on missed payments; how
+  collectors behave if attacked (interacts with SKY-63/SKY-96).
+  Done when: criteria pass headlessly and an instalment cycle with a
+  missed payment plays out on macOS and iOS (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase2

@@ -10,6 +10,31 @@ description: |
 
   Done when: the locked and unlocked states save and load, the cache unlock
   works, and Ruda can present the next hidden-coordinate clue.
+
+  Refine (2026-12-31):
+  Scope: the ship AI is forbidden for civilians; Lisia Lapa's hidden AI
+  unlocks from an item in the first cache (SKY-123). Before unlock she is
+  absent: no hints, no decryption help, no UI trace. After unlock she
+  presents hidden-coordinate clues and remembers past voyages. Detection
+  risk during inspections belongs to SKY-85/SKY-96; this ticket only
+  exposes the locked/unlocked state they check.
+  Acceptance criteria:
+  - Locked and unlocked states save and load (SKY-57, done); a save from
+    before unlock never shows AI traces after load.
+  - Unlock happens exactly once, tied to the cache item, and survives
+    reload without duplicating rewards or clues.
+  - After unlock, the next hidden-coordinate clue can be presented; clue
+    content is data, not hard-coded dialogue branches.
+  - The AI grants no mechanical advantage beyond information in this
+    ticket (no autopilot, trading or combat assistance).
+  - Headless tests: locked state silence, unlock transition, save/load
+    both states, clue presentation for the next coordinate.
+  Dependencies/blockers: SKY-123. SKY-57 done.
+  Open decisions: presentation surface (panel, overlay, docked screen);
+  how much she knows before each cache; whether she can be hidden again
+  before an inspection, and at what cost.
+  Done when: criteria pass headlessly and the cache unlock and first clue
+  work in play on macOS and iOS (manual-test checklist).
 platform: macos
 status: refine
 phase: Phase2
