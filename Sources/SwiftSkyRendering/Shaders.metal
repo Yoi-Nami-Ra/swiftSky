@@ -553,7 +553,7 @@ struct ProjectileUniforms {
 };
 
 /// 0 is a shot, the rest `HitFlashKind`'s raw values.
-enum ProjectileKind : int { shot = 0, shieldHit = 1, hullHit = 2 };
+enum ProjectileKind : int { shot = 0, shieldHit = 1, armourHit = 2, penetration = 3 };
 
 struct ProjectileRasterizerData {
     float4 position [[position]];
@@ -614,7 +614,14 @@ fragment float4 swiftsky_projectile_fragment(
             const float coverage = saturate(ring + burst.a * 0.5);
             return float4(float3(0.25, 0.65, 1.0) * coverage, coverage) * in.opacity;
         }
-        // SKY-121's armour hit and penetration go here.
+        case swiftsky::armourHit: {
+            // The image's top half faces the shooter; the plate lies across the middle.
+            const float2 offset = abs(in.uv - float2(0.5, 0.53));
+            const float plate = (1.0 - smoothstep(0.025, 0.05, offset.y)) * (1.0 - smoothstep(0.32, 0.4, offset.x));
+            const float coverage = max(plate, in.uv.y < 0.53 ? burst.a : 0.0);
+            return float4(float3(0.85, 0.9, 0.95) * coverage, coverage) * in.opacity;
+        }
+        case swiftsky::penetration:
         default:
             return burst * in.opacity;
     }

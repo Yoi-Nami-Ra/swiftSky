@@ -6,15 +6,18 @@ import SwiftSkySimulation
 enum HitFlashKind: Float {
     /// The shields took all of it: a blue ring that opens around a faint burst.
     case shield = 1
-    /// Some of it reached the hull: the amber burst of SKY-87's `hit.png`.
-    case hull = 2
-
-    // SKY-121 (armour) adds its two kinds here, in the initialiser below and in
-    // `swiftsky_projectile_fragment`: an armour hit that stops at the plate, and a penetration into the
-    // ship. Until then both are `hull`.
+    /// The armour stopped it (SKY-121): a white half burst thrown back the way the shot came, off a flat
+    /// plate.
+    case armour = 2
+    /// It went through into the ship: the whole amber burst of SKY-87's `hit.png`.
+    case penetration = 3
 
     init(_ hit: ProjectileHit) {
-        self = hit.absorbedByShields >= hit.damage ? .shield : .hull
+        if hit.outcome.penetrated {
+            self = .penetration
+        } else {
+            self = hit.absorbedByShields >= hit.damage ? .shield : .armour
+        }
     }
 }
 
@@ -58,16 +61,19 @@ struct ProjectilePlacement {
             return SIMD2(Float(view.x * surface.backingScale), Float(view.y * surface.backingScale))
         }
 
+        /// Which way `velocity` points, and up when there is none.
+        func direction(_ velocity: Vector2) -> Vector2 {
+            let speed = (velocity.x * velocity.x + velocity.y * velocity.y).squareRoot()
+            return speed > 0 ? velocity * (1 / speed) : Vector2(x: 0, y: 1)
+        }
+
         let lag = (1 - tickFraction) * FixedTimestep.tickDuration
         while shotCount < min(projectiles.count, shots.count) {
             let shot = projectiles[shotCount]
-            let velocity = shot.velocity
-            let position = shot.position - velocity * lag
-            let speed = (velocity.x * velocity.x + velocity.y * velocity.y).squareRoot()
-            let forward = speed > 0 ? velocity * (1 / speed) : Vector2(x: 0, y: 1)
+            let position = shot.position - shot.velocity * lag
             let centre = pixels(position)
             shots[shotCount] = ShotInstance(
-                centre: centre, up: pixels(position + forward * (Self.shotSize / 2)) - centre
+                centre: centre, up: pixels(position + direction(shot.velocity) * (Self.shotSize / 2)) - centre
             )
             shotCount += 1
         }
@@ -83,7 +89,7 @@ struct ProjectilePlacement {
             let centre = pixels(hit.position)
             flashes[flashCount] = HitFlashInstance(
                 centre: centre,
-                up: pixels(hit.position + Vector2(x: 0, y: Self.flashSize / 2 * scale)) - centre,
+                up: pixels(hit.position - direction(hit.velocity) * (Self.flashSize / 2 * scale)) - centre,
                 opacity: Float(strength * (1 - progress)),
                 kind: HitFlashKind(hit).rawValue
             )
@@ -104,6 +110,7 @@ struct ShotInstance {
 /// Mirrors `swiftsky::HitFlashInstance` in Shaders.metal — 24 bytes.
 struct HitFlashInstance {
     var centre: SIMD2<Float>
+    /// From the centre to the middle of the image's top edge, back the way the shot came.
     var up: SIMD2<Float>
     var opacity: Float
     var kind: Float

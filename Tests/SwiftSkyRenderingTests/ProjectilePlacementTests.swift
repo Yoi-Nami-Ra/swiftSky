@@ -25,10 +25,12 @@ struct ProjectilePlacementTests {
         )
     }
 
-    private func hit(tick: UInt64, absorbed: Double) -> ProjectileHit {
-        ProjectileHit(
+    private func hit(tick: UInt64, absorbed: Double, penetrated: Bool = false) -> ProjectileHit {
+        var outcome = DamageOutcome(absorbedByShields: absorbed)
+        outcome.penetrated = penetrated
+        return ProjectileHit(
             tick: tick, shooter: ShipID(rawValue: 1), target: ShipID(rawValue: 2), position: Vector2(x: 100, y: 0),
-            velocity: Vector2(x: 600, y: 0), damage: 10, damageType: .kinetic, absorbedByShields: absorbed
+            velocity: Vector2(x: 600, y: 0), damage: 10, damageType: .kinetic, outcome: outcome
         )
     }
 
@@ -72,11 +74,13 @@ struct ProjectilePlacementTests {
         #expect(MemoryLayout<HitFlashInstance>.stride == 24)
     }
 
-    @Test("A flash is a shield hit only when the shields took all of it")
+    @Test("A flash tells shield hits, armour hits and penetrations apart")
     func kinds() {
         #expect(HitFlashKind(hit(tick: 1, absorbed: 10)) == .shield)
-        #expect(HitFlashKind(hit(tick: 1, absorbed: 4)) == .hull)
-        #expect(HitFlashKind(hit(tick: 1, absorbed: 0)) == .hull)
+        #expect(HitFlashKind(hit(tick: 1, absorbed: 4)) == .armour)
+        #expect(HitFlashKind(hit(tick: 1, absorbed: 0)) == .armour)
+        #expect(HitFlashKind(hit(tick: 1, absorbed: 0, penetrated: true)) == .penetration)
+        #expect(HitFlashKind(hit(tick: 1, absorbed: 4, penetrated: true)) == .penetration)
     }
 
     @Test("A flash grows and fades, then is gone, and only the recent ones are drawn")
@@ -91,7 +95,7 @@ struct ProjectilePlacementTests {
         #expect(start.flashes[0].kind == HitFlashKind.shield.rawValue)
         let half = try placement(pool, tickCount: 26, tickFraction: 0)
         #expect(half.flashes[0].opacity == 0.5)
-        #expect(half.flashes[0].up.y < start.flashes[0].up.y)
+        #expect(start.flashes[0].up == SIMD2(-28, 0) && half.flashes[0].up == SIMD2(-42, 0))
         #expect(try placement(pool, tickCount: 32, tickFraction: 0).flashCount == 0)
     }
 

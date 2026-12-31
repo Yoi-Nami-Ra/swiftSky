@@ -324,7 +324,7 @@ public final class Renderer {
             timestamp: timestamp, encoder: encoder
         )
 
-        // The shots and hit flashes over the ships, so a hit on a hull shows (SKY-62).
+        // The shots and hit flashes over the ships, so a hit shows on its ship (SKY-62).
         if let camera {
             projectileSprites.encode(
                 ProjectilePlacement(

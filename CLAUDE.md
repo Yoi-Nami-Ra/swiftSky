@@ -260,8 +260,8 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
   flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
   a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
-  whole (blue ring) from one that reached the hull (amber burst); armour hits and penetrations (SKY-121) go there and
-  in `swiftsky_projectile_fragment`. Shots sit at the ship pose's moment through `render`'s `tickFraction`. A full
+  whole (blue ring) from one the armour stopped (white half burst off a plate, facing the shooter) and a penetration
+  (whole amber burst); each is drawn in `swiftsky_projectile_fragment`. Shots sit at the ship pose's moment through `render`'s `tickFraction`. A full
   pool's instances are exactly the 4 KB `setVertexBytes` takes, so a larger pool or instance needs a buffer. Reduce
   Motion keeps flashes one size and dimmer. The images are byte-identical copies of
   `design/sprites/{projectile,hit}.png`, which `verify.sh` checks.

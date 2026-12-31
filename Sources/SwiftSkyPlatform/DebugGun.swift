@@ -15,7 +15,7 @@ struct DebugGunOption: Equatable {
     static let targetDistance: Double = 190
 
     /// Fills the space up to the target with more than 200 slow, weak shots and hits it on every tick: 1,000
-    /// hits on the shields, then 1,000 on the hull. For measuring a frame that draws that many (SKY-62).
+    /// hits on the shields, then armour hits and more and more penetrations. For measuring a frame that draws that many (SKY-62).
     static let rapidGun = Weapon(
         fireIntervalTicks: 1, projectileSpeed: 40, lifetimeTicks: 240, damage: 0.1,
         damageType: .kinetic, energyCost: 0
