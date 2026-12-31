@@ -69,7 +69,7 @@ struct OrderOverlay: Sendable {
     /// The sprite's whole-pixel centre, so ring and sprite never misalign (014 FR-005, research R8).
     let highlightCentre: Vector2
 
-    /// Points → pixels for every size.
+    /// World units → pixels for every size (the backing scale times the camera's zoom).
     let scale: Double
 
     /// The order carries a dock target (026 FR-011, contract C18): the destination marker draws as
@@ -134,7 +134,8 @@ struct OrderOverlay: Sendable {
         lineCount = count
         highlightCentre = sprite.centrePixels
         isDockOrder = order.dockTarget != nil
-        self.scale = scale
+        // Every size in the overlay is in world units, so it zooms with the world (SKY-45).
+        self.scale = scale * camera.zoom
         surfaceWidthPixels = Double(surface.widthPixels)
         surfaceHeightPixels = Double(surface.heightPixels)
     }
