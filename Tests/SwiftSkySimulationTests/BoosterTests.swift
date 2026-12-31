@@ -23,7 +23,7 @@ struct BoosterTests {
 
     /// Flies tick by tick until arrival and returns the state then, with the farthest the ship got past the
     /// destination along the launch line, and whether any braking or flipping tick drew energy.
-    private static func fly(_ start: SimulationState) -> (state: SimulationState, overshoot: Double) {
+    private static func fly(_ start: SimulationState, firing: Bool = false) -> (state: SimulationState, overshoot: Double) {
         var state = start
         let destination = state.autopilot.order!.destination
         let from = state.playerShip.position
@@ -35,7 +35,7 @@ struct BoosterTests {
             state = Simulation.advance(state, ticks: 1)
             let ship = state.playerShip
             overshoot = max(overshoot, ((ship.position.x - destination.x) * dx + (ship.position.y - destination.y) * dy) / length)
-            if state.autopilot.phase == .flipping || state.autopilot.phase == .braking {
+            if !firing, state.autopilot.phase == .flipping || state.autopilot.phase == .braking {
                 #expect(ship.energy.charge >= charge)
             }
             if state.autopilot.phase == .arrived { break }
@@ -137,6 +137,18 @@ struct BoosterTests {
         #expect(overshoot <= 1 && state.plannedPath.endTick == end.tickCount)
     }
 
+    @Test("The booster draws before the gun, and firing while boosting still arrives without overshoot")
+    func firing() {
+        var state = Self.boosted()
+        state.setFiring(true)
+        while state.booster.isOn, state.autopilot.phase != .arrived { state = Simulation.advance(state, ticks: 1) }
+        #expect(state.booster.rejection == .insufficientEnergy)
+        #expect(state.plannedPath.startTick == state.tickCount)
+        let (end, overshoot) = Self.fly(state, firing: true)
+        #expect(end.autopilot.phase == .arrived && overshoot <= 1)
+        #expect(state.plannedPath.endTick == end.tickCount)
+    }
+
     @Test("Advancing many ticks at once equals advancing them one by one, the battery stop included")
     func determinism() {
         let start = Self.boosted(charge: 10)
@@ -163,7 +175,7 @@ struct BoosterTests {
         #expect(!docked.booster.isOn && docked.toggleBoost() == .docked)
 
         var jumping = SimulationState()
-        jumping.jump = JumpOrder(originIndex: 0, destinationIndex: 1, heading: 0, reduceMotion: false, phase: .aligning)
+        jumping.jump = JumpOrder(originIndex: 0, destinationIndex: 1, heading: 0, reduceMotion: false, isIllegal: false, phase: .aligning)
         #expect(jumping.toggleBoost() == .jumping)
 
         var destroyed = Self.ordered()

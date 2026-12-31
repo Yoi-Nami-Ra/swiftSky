@@ -379,6 +379,22 @@ struct Instrumentation {
         )
     }
 
+    /// Logs one applied `--debug-gun` key (SKY-60): `debug gun firing=true accepted=true shots=0
+    /// battery=… tick=…`. Called after the counted stretch, like `recordOrder`.
+    func recordDebugGun(_ line: DebugGunLogLine) {
+        Self.log.notice(
+            "debug gun firing=\(line.isFiring, privacy: .public) accepted=\(line.accepted, privacy: .public) shots=\(line.shots, privacy: .public) battery=\(line.charge, privacy: .public) tick=\(line.tickCount, privacy: .public)"
+        )
+    }
+
+    /// Logs one shot that hit a ship (SKY-60): `projectile hit ship=2 damage=10 absorbed=10 tick=…`. Called
+    /// after the counted stretch.
+    func recordHit(_ hit: ProjectileHit) {
+        Self.log.notice(
+            "projectile hit ship=\(hit.target.rawValue, privacy: .public) damage=\(hit.damage, privacy: .public) absorbed=\(hit.absorbedByShields, privacy: .public) tick=\(hit.tick, privacy: .public)"
+        )
+    }
+
     #else
 
     // Release: every member is an empty inlinable no-op, so the optimiser leaves nothing behind for

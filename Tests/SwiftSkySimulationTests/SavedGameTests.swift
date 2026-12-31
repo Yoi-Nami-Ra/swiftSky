@@ -294,6 +294,17 @@ struct SavedGameTests {
     }
 
     /// A save from before SKY-120 keeps its shields and delay; only the new fields get defaults.
+    @Test func shotsAndTheGunAreNotSaved() throws {
+        var state = flying()
+        state.setFiring(true)
+        state = Simulation.advance(state, ticks: 20)
+        #expect(state.projectiles.count == 2)
+        let loaded = try reload(state)
+        #expect(loaded.projectiles == ProjectilePool())
+        #expect(loaded.playerShip.gun == Gun())
+        #expect(loaded.playerShip.energy == state.playerShip.energy)
+    }
+
     @Test func olderSavesLoadWithContinuousShieldsOnline() throws {
         let health = try SavedGame.decode(Data(file(ship: #", "shields": 40, "shieldDelayTicks": 90"#).utf8))
             .state(galaxy: galaxy, commodities: commodities).playerShip.health

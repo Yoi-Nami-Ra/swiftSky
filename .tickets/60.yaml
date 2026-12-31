@@ -16,7 +16,7 @@ description: |
   ship-energy model in SKY-119. Hit events carry the data SKY-121 needs for
   armour penetration and internal damage.
 platform: macos
-status: ready
+status: done
 phase: Phase1
 priority: medium
 parent: 58

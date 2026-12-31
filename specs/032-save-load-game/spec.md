@@ -107,7 +107,7 @@ to after the ship is destroyed.
 - **FR-003**: Every key except the essential ones (version, current system, ship position) MUST be
   optional with a safe default equal to the new game's value.
 - **FR-004**: Only the player's ship is stored. The planned path, the market screen, the last trade
-  receipt and the arrival fade are not.
+  receipt, the arrival fade and, since SKY-60, the shots in flight and the gun's state are not.
 - **FR-005**: A save MUST be rejected whole, by a named reason, when it is not readable, lacks an
   essential key, holds a value outside its rule, names an unknown id, or has a newer version.
 
@@ -147,8 +147,8 @@ to after the ship is destroyed.
 
 - **FR-017**: Instrumented builds only: `--no-save` neither loads, writes, renames nor removes;
   `--reset-save` removes both slots at launch and then saves as usual; `--no-save` wins.
-  `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin` and, since SKY-120, `--debug-shields`
-  imply `--no-save`. The capture
+  `--debug-docked`, `--debug-docked-quiet`, `--debug-ship-spin`, since SKY-120, `--debug-shields`
+  and, since SKY-60, `--debug-gun` imply `--no-save`. The capture
   probe scripts pass `--no-save`. Plain Release has none of these arguments.
 
 ## Success Criteria
