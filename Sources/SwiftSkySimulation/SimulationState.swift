@@ -58,6 +58,16 @@ public struct SimulationState: Sendable, Equatable {
     /// The shots in flight and the latest hits (SKY-60). Not saved.
     public internal(set) var projectiles: ProjectilePool
 
+    /// The loot canisters drifting in the current system (SKY-64). Not saved,
+    /// like the shots: a loaded game starts with none.
+    public internal(set) var loot: LootField
+
+    /// Whether the player's ship has been destroyed (SKY-64): the run is over
+    /// and the platform layer restores the docked checkpoint. Set only by the
+    /// destruction transition in `Loot.swift`; not saved, and a loaded ship at
+    /// zero hull sets it on its first tick.
+    public internal(set) var playerDestroyed: Bool
+
     /// The selected combat target (SKY-61), by `ShipID`, or `nil`. Changed only by
     /// `tapCombatTarget(at:)` and the clears beside it (`CombatTarget.swift`); not saved, like
     /// the shots, so a loaded game starts with no target.
@@ -72,6 +82,7 @@ public struct SimulationState: Sendable, Equatable {
     public mutating func unshareStorage() {
         ships.unshare()
         projectiles.unshare()
+        loot.unshare()
     }
 
     /// What the player's engines did on the last tick (031 FR-001, SKY-41), recorded
@@ -190,6 +201,8 @@ public struct SimulationState: Sendable, Equatable {
         self.nextShipID = ShipID(rawValue: 2)
         self.playerShipSlot = 0
         self.projectiles = ProjectilePool()
+        self.loot = LootField()
+        self.playerDestroyed = false
         self.combatTargetID = nil
         self.random = SimulationRandom(seed: 0)
         self.lastEngineActivity = .zero
@@ -308,7 +321,7 @@ public struct SimulationState: Sendable, Equatable {
     ///   is transitioning (029).
     @discardableResult
     public mutating func setOrder(to destination: Vector2) -> Bool {
-        guard !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
+        guard !playerDestroyed, !isJumpTransitioning, let order = MoveOrder(destination: destination) else { return false }
         fly(order)
         return true
     }
@@ -330,7 +343,7 @@ public struct SimulationState: Sendable, Equatable {
     ///   transitioning (029) — the state unchanged.
     @discardableResult
     public mutating func setOrder(to destination: Vector2, system: StarSystem?) -> MoveOrder? {
-        guard !isJumpTransitioning else { return nil }
+        guard !playerDestroyed, !isJumpTransitioning else { return nil }
         let target = system.flatMap { Docking.dockTarget(under: destination, in: $0) }
         guard let order = MoveOrder(destination: target?.centre ?? destination, dockTarget: target) else {
             return nil

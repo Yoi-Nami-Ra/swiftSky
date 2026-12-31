@@ -265,6 +265,7 @@ extension SimulationState {
         ships[playerShipSlot].heading = heading
         ships[playerShipSlot].angularVelocity = 0
         projectiles.clear()
+        loot.clear()
         clearCombatTarget()
         var slot = 0
         while slot < ShipTable.capacity {

@@ -76,6 +76,13 @@ public struct CargoHold: Sendable, Equatable {
         isKnown(index) ? amounts[index] : 0
     }
 
+    /// Cargo units per item of the commodity at `index`, as last added or
+    /// restored; 0 for an unknown index or an empty slot. What a loot
+    /// canister carries so pickup respects the item's size (SKY-64).
+    public func size(of index: Int) -> Int {
+        isKnown(index) ? sizes[index] : 0
+    }
+
     /// Whether `amount` more items of `size` cargo units each fit. Never while the hold is over capacity,
     /// not even 0 items, and never for a size below 1. Dividing the free space forms no product that could
     /// overflow.
