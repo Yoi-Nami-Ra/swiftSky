@@ -4,10 +4,10 @@
 ///
 /// Whole units, so no rounding ever decides whether a jump is affordable.
 public struct JumpFuel: Sendable, Equatable {
-    /// The launch ship's tank and consumption, the only place they are written. Placeholders until
-    /// SKY-122 defines the starting ship: a full tank flies to the farthest shipped system and back.
-    public static let defaultCapacity = 120
-    public static let defaultUnitsPerMapUnit = 0.2
+    /// The starting ship's tank and consumption, from her data (SKY-122): a full
+    /// tank flies to the farthest shipped system and back.
+    public static let defaultCapacity = StartingShip.lisiaLapa.fuelCapacity
+    public static let defaultUnitsPerMapUnit = StartingShip.lisiaLapa.fuelUnitsPerMapUnit
 
     /// The launch ship: a full tank.
     public static let launch = JumpFuel()

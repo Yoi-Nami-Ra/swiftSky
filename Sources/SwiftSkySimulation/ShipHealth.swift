@@ -2,9 +2,10 @@
 /// their `ShieldClass` (SKY-120), the hull takes what gets past the armour (SKY-121) and never recovers. A hull at zero is a destroyed ship; what happens
 /// then is SKY-64's.
 public struct ShipHealth: Sendable, Equatable {
-    /// The launch ship's full hull and full shields, in points.
-    public static let defaultHull: Double = 100
-    public static let defaultShields: Double = 100
+    /// The starting ship's full hull and full shields, in points, from her
+    /// data (SKY-122).
+    public static let defaultHull: Double = StartingShip.lisiaLapa.maxHull
+    public static let defaultShields: Double = StartingShip.lisiaLapa.maxShields
 
     /// How long after the last damage the continuous class's shields start to recharge: 3 s.
     public static let rechargeDelayTicks = 3 * FixedTimestep.tickRate

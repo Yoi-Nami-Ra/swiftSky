@@ -33,7 +33,7 @@ struct BalanceTests {
         let index = try #require(commodities.index(ofID: route.commodity))
         let buy = try #require(market.prices(ofStation: route.from)).buy[index]
         let sell = try #require(market.prices(ofStation: route.to)).sell[index]
-        let items = CargoHold.defaultCapacity / commodities[index].size
+        let items = StartingShip.lisiaLapa.cargoCapacity / commodities[index].size
 
         #expect(items == route.items)
         #expect(items * buy == route.capital)

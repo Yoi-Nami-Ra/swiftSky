@@ -169,7 +169,7 @@ public struct SimulationState: Sendable, Equatable {
     /// Creates a state with an explicit tick count and the launch ship. Useful for tests that start
     /// mid-run.
     public init(tickCount: UInt64) {
-        self.init(tickCount: tickCount, ship: Ship())
+        self.init(tickCount: tickCount, ship: StartingShip.lisiaLapa.makeShip())
     }
 
     /// Creates a state with an explicit tick count and ship. Useful for tests that start mid-flight.
@@ -181,7 +181,7 @@ public struct SimulationState: Sendable, Equatable {
     /// the logic layer's only way of opening a screen in this feature (025 C18, C20). The one thing
     /// that ever passes `screenOpen: true` is the instrumented-builds-only `--debug-docked` (and its
     /// quiet twin), parsed in the platform layer; in every other build the state starts closed.
-    public init(tickCount: UInt64 = 0, ship: Ship = Ship(), screenOpen: Bool) {
+    public init(tickCount: UInt64 = 0, ship: Ship = StartingShip.lisiaLapa.makeShip(), screenOpen: Bool) {
         self.tickCount = tickCount
         // The launch ship is ID 1 and the only active ship, selected as the player's;
         // the next insert mints ID 2 (030 FR-002).
