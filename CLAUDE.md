@@ -258,13 +258,27 @@ artifacts, keep them consistent with these templates.
 - `Sources/SwiftSkySimulation/Weapon.swift` and `Projectiles.swift` (SKY-60) — `Weapon` (a gun's data, with energy
   cost and `DamageType`; the launch ship's `lightCannon` holds the placeholder numbers), `Ship.gun` and
   `SimulationState.projectiles`: 256 shots and the latest 32 hits in array buffers, which `unshareStorage()` covers
-  too. `SimulationState.setFiring(_:)` is the trigger; no player control calls it yet (SKY-61).
+  too. `SimulationState.setFiring(_:)` is the trigger; the player's tap control is SKY-61 (below).
   `finishTick()` ends every tick of both `Simulation.advance` loops, after the
   motion: shots move and hit (a swept test against `Ship.hitRadius`), then the player's gun fires, then `tickSystems()`; SKY-63
   adds the other ships' guns, and their motion in `firstHit`. A shot hits any ship except its shooter, a docked
   player and a destroyed ship. A reader finds new hits by remembering `hitCount` (`hit(_:)`). Docking and a jump's
   transition stop the gun, shots fly on through both, and arrival clears them; a pause holds everything; neither
   shots nor the gun's state are saved.
+- `Sources/SwiftSkySimulation/CombatTarget.swift` (SKY-61) — `SimulationState.tapCombatTarget(at:radius:)`:
+  a tap or click hit-tests the active ships (nearest within the radius, ties to the earlier
+  slot, destroyed ships skipped) before any move or dock order, so a ship hit wins over both. Tap
+  another ship to select it (firing stops), tap the target again to order fire or cease fire through
+  `setFiring(_:)`, tap the player's own ship to clear; a tap on empty space is the caller's move or
+  dock order and keeps the target, so the ship can manoeuvre while firing. The radius is the ship's
+  hit circle plus a 10 pt finger tolerance converted through the drawn frame's zoom
+  (`combatTapTolerance`, SKY-45), so the tolerance on screen is zoom-invariant. The gun fires along
+  the heading (SKY-60): turning to face the target is out of scope, noted in the ticket. The
+  selection (`combatTargetID`) is not saved and clears itself when the target is removed or
+  destroyed, on a player-ship switch, and on jump arrival. `Sources/SwiftSkyRendering/TargetOverlay.swift`
+  draws the red ring with shield, armour and hull bars under the target (an empty bar draws no fill;
+  sizes in world units, zooming with the ship), and the SKY-40 arrow placement in target red while
+  the target is off screen; other ships themselves are drawn from SKY-63.
 - `Sources/SwiftSkyRendering/ProjectilePlacement.swift` and `ProjectileSprites.swift` (SKY-62) — the shots and hit
   flashes, one instanced draw over the ships and none when there are none. The placement is tested and stateless:
   a flash's age is the drawn tick minus the hit's, so a pause holds it. `HitFlashKind` tells a hit the shields took
@@ -372,7 +386,7 @@ artifacts, keep them consistent with these templates.
   `GameSpace.shipLength` (40 units), with the sprite-orientation note for SKY-27. The rendering tests
   also depend on the logic layer, to name `Vector2`.
 - Zoom (SKY-45): `Camera.zoom` is view points per world unit (default 1), and every world, view and clip
-  conversion and every world-sized drawing (ship, flames, bodies, order overlay, grid) uses it; the
+  conversion and every world-sized drawing (ship, flames, bodies, order and target overlays, grid) uses it; the
   background, HUD and text do not. `CameraZoom.swift` (rendering) holds the clamped target (0.5…2) and the
   smoothed value, instant under Reduce Motion; `FrameLoop` owns one, not saved. It takes a factor
   (`SurfaceEvent.zoomRequested`), so iOS pinch can post the same; only macOS scrolling does so far

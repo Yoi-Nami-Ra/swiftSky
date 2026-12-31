@@ -58,6 +58,11 @@ public struct SimulationState: Sendable, Equatable {
     /// The shots in flight and the latest hits (SKY-60). Not saved.
     public internal(set) var projectiles: ProjectilePool
 
+    /// The selected combat target (SKY-61), by `ShipID`, or `nil`. Changed only by
+    /// `tapCombatTarget(at:)` and the clears beside it (`CombatTarget.swift`); not saved, like
+    /// the shots, so a loaded game starts with no target.
+    public internal(set) var combatTargetID: ShipID?
+
     /// The one source of chance in the simulation (SKY-121). Saved.
     public internal(set) var random: SimulationRandom
 
@@ -185,6 +190,7 @@ public struct SimulationState: Sendable, Equatable {
         self.nextShipID = ShipID(rawValue: 2)
         self.playerShipSlot = 0
         self.projectiles = ProjectilePool()
+        self.combatTargetID = nil
         self.random = SimulationRandom(seed: 0)
         self.lastEngineActivity = .zero
         self.autopilot = Autopilot()
@@ -238,7 +244,10 @@ public struct SimulationState: Sendable, Equatable {
     @discardableResult
     public mutating func removeShip(_ id: ShipID) -> ShipRemovalRejection? {
         if id == playerShipID { return .playerShip }
-        return ships.remove(id) ? nil : .notFound
+        guard ships.remove(id) else { return .notFound }
+        // A removed target is no target (SKY-61), and the gun stops with it.
+        if id == combatTargetID { clearCombatTarget() }
+        return nil
     }
 
     /// Makes the active ship under `id` the player's ship (030 FR-005): motion,
@@ -258,7 +267,9 @@ public struct SimulationState: Sendable, Equatable {
         plannedPath = .empty
         booster = .off
         lastEngineActivity = .zero
-        setFiring(false)
+        // The target was the old ship's selection (SKY-61); it does not carry over, and the
+        // gun stops with it.
+        clearCombatTarget()
         playerShipID = id
         playerShipSlot = slot
         return true

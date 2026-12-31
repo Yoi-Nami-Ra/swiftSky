@@ -253,8 +253,8 @@ extension SimulationState {
         }
     }
 
-    /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over and
-    /// the old system's shots gone (SKY-60).
+    /// The arrival placement: the destination system, its edge, at rest, facing inward, the jump over,
+    /// the old system's shots gone (SKY-60) and the combat target left behind cleared (SKY-61).
     /// Arms no fade, so a loaded jump (032) has none.
     mutating func arrive(in destinationIndex: Int, heading: Double) {
         currentSystemIndex = destinationIndex
@@ -263,6 +263,7 @@ extension SimulationState {
         ships[playerShipSlot].heading = heading
         ships[playerShipSlot].angularVelocity = 0
         projectiles.clear()
+        clearCombatTarget()
         jump = nil
     }
 }
