@@ -69,6 +69,10 @@ public struct SavedGame: Codable, Equatable, Sendable {
     var docked: String?
     var order: Order?
     var jump: Jump?
+    /// Chart states that differ from the new game's (SKY-117), by system id and
+    /// by lane key. Absent in older saves: the new game's all-licensed chart.
+    var chartSystems: [String: String]
+    var chartLanes: [String: String]
 
     private static let aligning = "aligning"
     private static let transitioning = "transitioning"
@@ -128,6 +132,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
                 order = Order(destination: Point(flown.destination), dockBody: nil)
             }
         }
+        chartSystems = state.chart.systems.mapValues(\.rawValue)
+        chartLanes = state.chart.lanes.mapValues(\.rawValue)
         if let current = state.jump {
             jump = Jump(
                 destination: try systemID(current.destinationIndex),
@@ -219,6 +225,17 @@ public struct SavedGame: Codable, Equatable, Sendable {
         state.playerShipID = ShipID(rawValue: playerShipID)
         state.nextShipID = ShipID(rawValue: nextShipID)
         state.ships = ShipTable(playerID: state.playerShipID, ship: player)
+        for id in chartSystems.keys { _ = try systemIndex(id) }
+        for key in chartLanes.keys {
+            let ids = key.split(separator: "|", omittingEmptySubsequences: false)
+            guard ids.count == 2 else { throw .invalidValue(key: "chartLanes") }
+            _ = try systemIndex(String(ids[0]))
+            _ = try systemIndex(String(ids[1]))
+        }
+        state.chart = GalaxyChart(
+            systems: chartSystems.compactMapValues(ChartState.init(rawValue:)),
+            lanes: chartLanes.compactMapValues(ChartState.init(rawValue:))
+        )
 
         if let docked {
             state.docked = try dockTarget(docked)
@@ -285,6 +302,8 @@ public struct SavedGame: Codable, Equatable, Sendable {
         if let jump {
             try require(jump.phase == Self.aligning || jump.phase == Self.transitioning, "jump.phase")
         }
+        try require(chartSystems.values.allSatisfy { ChartState(rawValue: $0) != nil }, "chartSystems")
+        try require(chartLanes.values.allSatisfy { ChartState(rawValue: $0) != nil }, "chartLanes")
         try require(order == nil || docked == nil, "order")
         try require(jump == nil || (docked == nil && order == nil), "jump")
     }
@@ -307,6 +326,8 @@ extension SavedGame {
         docked = try keys.decodeIfPresent(String.self, forKey: .docked)
         order = try keys.decodeIfPresent(Order.self, forKey: .order)
         jump = try keys.decodeIfPresent(Jump.self, forKey: .jump)
+        chartSystems = try keys.decodeIfPresent([String: String].self, forKey: .chartSystems) ?? [:]
+        chartLanes = try keys.decodeIfPresent([String: String].self, forKey: .chartLanes) ?? [:]
     }
 }
 

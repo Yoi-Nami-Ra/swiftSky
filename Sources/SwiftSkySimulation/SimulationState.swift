@@ -128,6 +128,10 @@ public struct SimulationState: Sendable, Equatable {
     /// new move order while aligning.
     public internal(set) var jump: JumpOrder?
 
+    /// The player's chart of systems and lanes (SKY-117). All-licensed at launch;
+    /// saved with the game.
+    public var chart: GalaxyChart
+
     /// Arrival fade countdown for the renderer (029): ticks left and the total it
     /// started from, armed at jump arrival, counted down per tick. Zero at launch.
     public internal(set) var jumpFadeTicksRemaining: Int
@@ -170,6 +174,7 @@ public struct SimulationState: Sendable, Equatable {
         // wallet, the market closed and the zero receipt — every init path lands here, so every
         // state the game or a test builds starts with exactly these.
         self.currentSystemIndex = 0
+        self.chart = .newGame
         self.jump = nil
         self.jumpFadeTicksRemaining = 0
         self.jumpFadeTotalTicks = 0
